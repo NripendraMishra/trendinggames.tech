@@ -229,7 +229,7 @@ export function drawHud(ctx, area, hud) {
   ctx.textAlign = 'right';
   const s = hud.deathPop > 0 ? 1 + hud.deathPop * 0.35 : 1;
   ctx.save();
-  ctx.translate(area.x + area.w - t * 0.4, y);
+  ctx.translate(area.x + area.w - (hud.inset ?? t * 0.4), y); // inset leaves room for the icons
   ctx.scale(s, s);
   ctx.strokeText(right, 0, 0);
   ctx.fillText(right, 0, 0);
@@ -297,13 +297,155 @@ export function drawMessage(ctx, area, title, sub) {
   ctx.fillText(sub, area.x + area.w / 2, area.y + area.h * 0.58);
 }
 
-/** Death burst: little shirt-coloured squares flying out. */
+/** Particles: death burst squares, falling-floor debris, round dust puffs. */
 export function drawBits(ctx, area, bits) {
   const t = area.tile;
   for (const b of bits) {
-    ctx.globalAlpha = Math.max(0, 1 - b.life / b.max);
+    const k = b.life / b.max;
+    ctx.globalAlpha = Math.max(0, 1 - k) * (b.alpha ?? 1);
     ctx.fillStyle = b.color;
-    ctx.fillRect(area.x + b.x * t - b.s * t * 0.5, area.y + b.y * t - b.s * t * 0.5, b.s * t, b.s * t);
+    if (b.round) {
+      // dust: puffs that grow as they fade
+      ctx.beginPath();
+      ctx.arc(area.x + b.x * t, area.y + b.y * t, b.s * t * (0.6 + k), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillRect(area.x + b.x * t - b.s * t * 0.5, area.y + b.y * t - b.s * t * 0.5, b.s * t, b.s * t);
+    }
   }
   ctx.globalAlpha = 1;
+}
+
+// ---------------- screens and UI ----------------
+
+/** Pause + mute icons in the top wall (row 0), right side. */
+export function iconRects(area) {
+  const t = area.tile;
+  const s = Math.max(22, t * 0.8);
+  const y = area.y + (t - s) / 2;
+  const pause = { name: 'pause', x: area.x + area.w - t * 0.15 - s, y, w: s, h: s };
+  const mute = { name: 'mute', x: pause.x - s - t * 0.15, y, w: s, h: s };
+  return { pause, mute };
+}
+
+export function drawIcons(ctx, icons, { muted, showPause }) {
+  const draw = (b, fn) => {
+    ctx.fillStyle = 'rgba(42,29,20,0.55)';
+    rr(ctx, b.x, b.y, b.w, b.h, b.w * 0.25);
+    ctx.fill();
+    ctx.fillStyle = COLORS.text;
+    ctx.strokeStyle = COLORS.text;
+    fn(b.x + b.w / 2, b.y + b.h / 2, b.w);
+  };
+  if (showPause) {
+    draw(icons.pause, (cx, cy, s) => {
+      ctx.fillRect(cx - s * 0.2, cy - s * 0.22, s * 0.13, s * 0.44);
+      ctx.fillRect(cx + s * 0.07, cy - s * 0.22, s * 0.13, s * 0.44);
+    });
+  }
+  draw(icons.mute, (cx, cy, s) => {
+    // speaker
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.28, cy - s * 0.09);
+    ctx.lineTo(cx - s * 0.15, cy - s * 0.09);
+    ctx.lineTo(cx, cy - s * 0.24);
+    ctx.lineTo(cx, cy + s * 0.24);
+    ctx.lineTo(cx - s * 0.15, cy + s * 0.09);
+    ctx.lineTo(cx - s * 0.28, cy + s * 0.09);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, s * 0.07);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (muted) {
+      ctx.moveTo(cx + s * 0.08, cy - s * 0.12);
+      ctx.lineTo(cx + s * 0.3, cy + s * 0.12);
+      ctx.moveTo(cx + s * 0.3, cy - s * 0.12);
+      ctx.lineTo(cx + s * 0.08, cy + s * 0.12);
+    } else {
+      ctx.arc(cx + s * 0.02, cy, s * 0.14, -0.9, 0.9);
+      ctx.moveTo(cx + s * 0.02 + Math.cos(-0.9) * s * 0.26, cy + Math.sin(-0.9) * s * 0.26);
+      ctx.arc(cx + s * 0.02, cy, s * 0.26, -0.9, 0.9);
+    }
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  });
+}
+
+/** Little speech bubble (death quips), centred at (x, y). */
+export function drawQuip(ctx, area, x, y, text, alpha) {
+  if (alpha <= 0) return;
+  const t = area.tile;
+  const size = Math.max(12, Math.round(t * 0.4));
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.font = `800 ${size}px system-ui, sans-serif`;
+  const bw = ctx.measureText(text).width + t * 0.6;
+  const bh = size * 1.8;
+  const bx = Math.min(Math.max(x - bw / 2, area.x + t * 0.2), area.x + area.w - bw - t * 0.2);
+  const by = Math.min(Math.max(y - bh / 2, area.y + t * 1.1), area.y + area.h - bh - t * 0.2);
+  ctx.fillStyle = '#fff3dc';
+  rr(ctx, bx, by, bw, bh, bh / 2);
+  ctx.fill();
+  ctx.fillStyle = '#7a2b16';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + bw / 2, by + bh / 2 + 1);
+  ctx.globalAlpha = 1;
+}
+
+/** Stacked menu buttons centred in the play area, starting at fraction `top` of its height. */
+export function layoutMenu(area, items, top = 0.56) {
+  const t = area.tile;
+  const w = Math.min(area.w * 0.6, t * 7.5);
+  const h = Math.max(36, t * 1.05);
+  const gap = h * 0.28;
+  return items.map((it, i) => ({ ...it, x: area.x + (area.w - w) / 2, y: area.y + area.h * top + i * (h + gap), w, h }));
+}
+
+/**
+ * Dark panel over the play area: title, sub line, buttons and a small footer.
+ * opts = { title, sub, buttons, footer, titleColor, titleSize, time }
+ */
+export function drawPanel(ctx, area, opts) {
+  const t = area.tile;
+  const cx = area.x + area.w / 2;
+  ctx.fillStyle = 'rgba(20,12,6,0.78)';
+  ctx.fillRect(area.x, area.y, area.w, area.h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const ts = Math.round(t * (opts.titleSize ?? 1.0));
+  ctx.font = `900 ${ts}px system-ui, sans-serif`;
+  const wob = opts.time ? Math.sin(opts.time * 2) * 0.03 : 0;
+  ctx.save();
+  ctx.translate(cx, area.y + area.h * (opts.titleY ?? 0.28));
+  ctx.rotate(wob);
+  ctx.lineWidth = Math.max(3, ts * 0.12);
+  ctx.strokeStyle = '#3a2412';
+  ctx.strokeText(opts.title, 0, 0);
+  ctx.fillStyle = opts.titleColor ?? COLORS.text;
+  ctx.fillText(opts.title, 0, 0);
+  ctx.restore();
+
+  if (opts.sub) {
+    ctx.fillStyle = 'rgba(255,243,220,0.85)';
+    ctx.font = `600 ${Math.max(12, Math.round(t * 0.45))}px system-ui, sans-serif`;
+    const lines = Array.isArray(opts.sub) ? opts.sub : [opts.sub];
+    lines.forEach((line, i) => ctx.fillText(line, cx, area.y + area.h * (opts.subY ?? 0.42) + i * t * 0.62));
+  }
+
+  for (const b of opts.buttons ?? []) {
+    ctx.fillStyle = b.primary ? '#ffd36e' : 'rgba(255,243,220,0.16)';
+    rr(ctx, b.x, b.y, b.w, b.h, b.h * 0.3);
+    ctx.fill();
+    ctx.fillStyle = b.primary ? '#2a1d14' : COLORS.text;
+    ctx.font = `800 ${Math.max(13, Math.round(b.h * 0.42))}px system-ui, sans-serif`;
+    ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+  }
+
+  if (opts.footer) {
+    ctx.fillStyle = 'rgba(255,243,220,0.55)';
+    ctx.font = `600 ${Math.max(11, Math.round(t * 0.34))}px system-ui, sans-serif`;
+    ctx.fillText(opts.footer, cx, area.y + area.h - t * 0.55);
+  }
 }

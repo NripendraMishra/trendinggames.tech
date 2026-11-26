@@ -27,6 +27,7 @@ export function createTraps(level) {
     fakeDoors: level.fakeDoors.map(({ c, r }) => ({ c, r, state: 'idle', t: 0 })), // idle | sprung
     door: { c: level.door.c, r: level.door.r, from: { ...level.door }, to: level.doorTarget, state: 'still', t: 0 }, // still | moving | moved
     shake: 0, // asks main to shake the screen (crusher landing, boulder start)
+    events: [], // [{ type, x, y }] for sounds/effects — main empties it every step
   };
 }
 
@@ -58,7 +59,12 @@ export function makeSolid(level, traps) {
 
 /** Called by the physics when the player bumps a solid cell (reveals invisible blocks). */
 export function onBump(traps, c, r) {
-  for (const b of traps.invisibles) if (b.c === c && b.r === r) b.seen = true;
+  for (const b of traps.invisibles) {
+    if (b.c === c && b.r === r && !b.seen) {
+      b.seen = true;
+      traps.events.push({ type: 'reveal', x: c + 0.5, y: r + 0.5 });
+    }
+  }
 }
 
 const centerX = (p) => p.x + p.w / 2;
@@ -70,21 +76,28 @@ function circleHitsBox(cx, cy, rad, b) {
 }
 
 /**
- * Advance all traps by dt. Returns 'die' if a trap killed the player this step.
+ * Advance all traps by dt. Returns what killed the player this step ('spikes' | 'crusher' | 'fake' | 'boulder'), or null.
  * solid = makeSolid(...) (used by crushers and boulders).
  */
 export function updateTraps(traps, p, dt, solid) {
-  let dead = false;
+  let dead = null;
+  const ev = (type, x, y) => traps.events.push({ type, x, y });
   const feet = p.y + p.h;
 
   // falling floor: standing on it starts a short shake, then it drops away
   for (const f of traps.falls) {
     if (f.state === 'idle') {
       const standing = p.onGround && Math.abs(feet - f.r) < 0.02 && p.x < f.c + 1 && p.x + p.w > f.c;
-      if (standing) for (const g of traps.falls) if (g.group === f.group && g.state === 'idle') g.state = 'shaking';
+      if (standing) {
+        for (const g of traps.falls) if (g.group === f.group && g.state === 'idle') g.state = 'shaking';
+        ev('crumble', f.c + 0.5, f.r);
+      }
     } else if (f.state === 'shaking') {
       f.t += dt;
-      if (f.t >= TUNE.fallDelay) f.state = 'falling';
+      if (f.t >= TUNE.fallDelay) {
+        f.state = 'falling';
+        ev('debris', f.c + 0.5, f.r + 0.5);
+      }
     } else if (f.state === 'falling') {
       f.vy += TUNE.gravity * dt;
       f.dy += f.vy * dt;
@@ -97,11 +110,14 @@ export function updateTraps(traps, p, dt, solid) {
     if (s.state === 'hidden') {
       const near = centerX(p) > s.c - TUNE.spikeReach && centerX(p) < s.c + 1 + TUNE.spikeReach;
       const low = feet > s.r - 0.2 && feet <= s.r + 1.05;
-      if (near && low) s.state = 'rising';
+      if (near && low) {
+        s.state = 'rising';
+        ev('spikes', s.c + 0.5, s.r + 1);
+      }
     } else {
       s.t += dt;
       if (s.state === 'rising' && s.t >= TUNE.spikeRise) s.state = 'up';
-      if (overlap(p, spikeBox(s))) dead = true;
+      if (overlap(p, spikeBox(s))) dead = 'hidden';
     }
   }
 
@@ -118,9 +134,10 @@ export function updateTraps(traps, p, dt, solid) {
         k.y = below - 1;
         k.state = 'landed';
         traps.shake = Math.max(traps.shake, 0.8);
+        ev('crusherLand', k.c + 0.5, k.y + 1);
       }
       if (k.y > 14) k.state = 'landed';
-      if (overlap(p, { x: k.c + 0.05, y: k.y, w: 0.9, h: 1 })) dead = true;
+      if (overlap(p, { x: k.c + 0.05, y: k.y, w: 0.9, h: 1 })) dead = 'crusher';
     }
   }
 
@@ -128,7 +145,8 @@ export function updateTraps(traps, p, dt, solid) {
   for (const d of traps.fakeDoors) {
     if (d.state === 'idle' && overlap(p, doorBox(d.c, d.r))) {
       d.state = 'sprung';
-      dead = true;
+      dead = 'fake';
+      ev('spikes', d.c + 0.5, d.r);
     }
     if (d.state === 'sprung') d.t += dt;
   }
@@ -138,7 +156,10 @@ export function updateTraps(traps, p, dt, solid) {
   if (door.to) {
     if (door.state === 'still') {
       const dist = Math.hypot(centerX(p) - (door.c + 0.5), feet - (door.r + 1));
-      if (dist < TUNE.doorReach) door.state = 'moving';
+      if (dist < TUNE.doorReach) {
+        door.state = 'moving';
+        ev('doorRun', door.c + 0.5, door.r);
+      }
     } else if (door.state === 'moving') {
       door.t += dt;
       const k = Math.min(1, door.t / TUNE.doorMove);
@@ -159,6 +180,7 @@ export function updateTraps(traps, p, dt, solid) {
         b.state = 'rumble';
         b.vx = Math.sign(centerX(p) - b.x) * TUNE.boulderSpeed || -TUNE.boulderSpeed;
         traps.shake = Math.max(traps.shake, 0.4);
+        ev('boulder', b.x, b.y);
       }
     } else if (b.state === 'rumble') {
       b.t += dt;
@@ -167,7 +189,10 @@ export function updateTraps(traps, p, dt, solid) {
       b.vy = Math.min(b.vy + TUNE.gravity * dt, 20);
       const dir = Math.sign(b.vx);
       b.x += b.vx * dt;
-      if (solid(Math.floor(b.x + dir * b.rad), Math.floor(b.y))) b.state = 'broken';
+      if (solid(Math.floor(b.x + dir * b.rad), Math.floor(b.y))) {
+        b.state = 'broken';
+        ev('crusherLand', b.x, b.y + b.rad); // crash into the wall
+      }
       b.y += b.vy * dt;
       if (solid(Math.floor(b.x), Math.floor(b.y + b.rad))) {
         b.y = Math.floor(b.y + b.rad) - b.rad;
@@ -176,10 +201,10 @@ export function updateTraps(traps, p, dt, solid) {
       b.rot += (b.vx * dt) / b.rad;
       if (b.y > 14) b.state = 'broken';
     }
-    if ((b.state === 'rolling' || b.state === 'rumble') && circleHitsBox(b.x, b.y, b.rad * 0.9, p)) dead = true;
+    if ((b.state === 'rolling' || b.state === 'rumble') && circleHitsBox(b.x, b.y, b.rad * 0.9, p)) dead = 'boulder';
   }
 
-  return dead ? 'die' : null;
+  return dead;
 }
 
 /** Where the (possibly runaway) door is now — used for the win check and drawing. */

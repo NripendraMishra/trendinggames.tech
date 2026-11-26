@@ -1,4 +1,5 @@
-// Trap Temple — game state, levels, death/restart, main loop.
+// Trap Temple — game state, screens, levels, death/restart, save, main loop.
+import { initAudio, isMuted, setMuted, sfx } from './audio.js';
 import { createInput } from './input.js';
 import { COLS, ROWS, doorBox, fellOut, overlap, parseLevel, touchesSpike } from './level.js';
 import { LEVELS } from './levels.js';
@@ -13,23 +14,70 @@ import {
   drawDoor,
   drawFade,
   drawHud,
-  drawMessage,
+  drawIcons,
   drawPage,
+  drawPanel,
   drawPlayer,
   drawPointer,
+  drawQuip,
   drawSpikes,
   drawTiles,
+  iconRects,
+  layoutMenu,
 } from './render.js';
 
 const STEP = 1 / 120; // fixed physics step → same jump on every device
 const RESPAWN_DELAY = 0.55; // seconds between dying and trying again
 const EXIT_FADE = 0.45;
+const QUIP_TIME = 1.4;
+const SAVE_KEY = 'trapTemple.progress.v1';
+const deathsText = (n) => `${n} death${n === 1 ? '' : 's'}`;
+
+// one-liners after a death, by what killed you
+const QUIPS = {
+  pit: ['Mind the gap!', 'Gravity wins.', 'Long way down...'],
+  crumble: ['The floor had other plans.', 'Crumbly!', 'Should have jumped.'],
+  spikes: ['Pointy.', 'Ouch!', 'Those were always there.'],
+  hidden: ['Surprise!', "Didn't see that coming?", 'Sneaky spikes.'],
+  crusher: ['Look up next time.', 'Flat explorer.', 'Squish!'],
+  fake: ['Not that door!', 'Too easy, right?', 'Wrong door!'],
+  boulder: ['Rock beats explorer.', 'Run faster!', 'Bowled over!'],
+};
+
+/** Saved progress: level to continue from, deaths so far in this run, fewest deaths for a full clear, mute. */
+function loadProgress() {
+  const fresh = { level: 0, deaths: 0, best: null, muted: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!saved || typeof saved !== 'object') return fresh;
+    return {
+      level: Number.isInteger(saved.level) && saved.level >= 0 && saved.level < LEVELS.length ? saved.level : 0,
+      deaths: Number.isInteger(saved.deaths) && saved.deaths >= 0 ? saved.deaths : 0,
+      best: Number.isInteger(saved.best) && saved.best >= 0 ? saved.best : null,
+      muted: saved.muted === true,
+    };
+  } catch {
+    return fresh;
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+  } catch {
+    // private mode / storage full — the game still works, it just won't remember
+  }
+}
+
+const progress = loadProgress();
+setMuted(progress.muted);
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const view = { w: 0, h: 0, dpr: 1 };
 const area = { x: 0, y: 0, w: 0, h: 0, tile: 0 }; // play area in CSS px
-let buttons = []; // [{ name, x, y, r }]
+let buttons = []; // touch buttons: [{ name, x, y, r }]
+let menu = []; // buttons of the screen on show, rebuilt every frame: [{ label, action, primary, x, y, w, h }]
 
 const input = createInput(canvas, () => buttons);
 
@@ -39,15 +87,18 @@ const game = {
   player: null,
   traps: null, // trap runtime state (fresh on every spawn)
   solid: null, // stone + trap cells
-  state: 'play', // 'play' | 'dead' | 'exit' | 'done'
+  state: 'title', // 'title' | 'play' | 'dead' | 'exit' | 'paused' | 'done'
   timer: 0,
   fadeIn: 0,
   deaths: 0,
   deathPop: 0,
   shake: 0,
-  bits: [], // death burst particles (tile units)
+  bits: [], // particles (tile units): death burst, debris, dust, sparkles
   time: 0,
   moved: false, // has the player pressed anything yet (hides the controls hint)
+  quip: null, // { text, x, y, t } — death one-liner
+  lastQuip: '',
+  newBest: false,
 };
 
 function spawn() {
@@ -57,46 +108,201 @@ function spawn() {
   game.solid = makeSolid(game.level, game.traps);
 }
 
-function loadLevel(index) {
+function loadLevel(index, state = 'play') {
   game.index = index;
   game.level = parseLevel(LEVELS[index]);
   spawn();
-  game.state = 'play';
+  game.state = state;
   game.fadeIn = 1;
+  game.quip = null;
+  progress.level = index;
+  progress.deaths = game.deaths;
+  saveProgress();
 }
 
-function die() {
+// ---------------- effects ----------------
+
+function burst(x, y, n, { colors, speed = 5, up = 4, size = 0.15, max = 0.6, g = 30, round = false, alpha = 1 }) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+    const sp = speed * (0.5 + Math.random() * 0.6);
+    game.bits.push({
+      x,
+      y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - up,
+      s: size * (0.7 + Math.random() * 0.6),
+      color: colors[i % colors.length],
+      life: 0,
+      max: max * (0.8 + Math.random() * 0.4),
+      g,
+      round,
+      alpha,
+    });
+  }
+}
+
+const DUST = ['#e2c48c', '#c9a46a'];
+const dust = (x, y, n = 5) => burst(x, y, n, { colors: DUST, speed: 2, up: 0.6, size: 0.16, max: 0.4, g: -2, round: true, alpha: 0.7 });
+const sparkle = (x, y) => burst(x, y, 10, { colors: ['#ffd36e', '#fff3dc'], speed: 4, up: 1, size: 0.1, max: 0.5, g: 4 });
+
+function onTrapEvent(e) {
+  if (e.type === 'crumble') sfx.crumble();
+  else if (e.type === 'debris') burst(e.x, e.y, 3, { colors: DUST, speed: 1.5, up: 0, size: 0.18, max: 0.7, g: 25 });
+  else if (e.type === 'spikes') sfx.spikes();
+  else if (e.type === 'crusherLand') {
+    sfx.crusherLand();
+    dust(e.x - 0.4, e.y, 4);
+    dust(e.x + 0.4, e.y, 4);
+  } else if (e.type === 'doorRun') {
+    sfx.doorRun();
+    sparkle(e.x, e.y);
+  } else if (e.type === 'boulder') sfx.boulder();
+  else if (e.type === 'reveal') {
+    sfx.reveal();
+    sparkle(e.x, e.y);
+  }
+}
+
+// ---------------- death / exit ----------------
+
+function die(cause) {
   const p = game.player;
   game.state = 'dead';
   game.timer = RESPAWN_DELAY;
   game.deaths++;
   game.deathPop = 1;
   game.shake = 1;
+  progress.deaths = game.deaths;
+  saveProgress();
+  sfx.die();
   const cx = p.x + p.w / 2;
   const cy = p.y + p.h / 2;
-  const colors = [COLORS.shirt, COLORS.skin, COLORS.hat, COLORS.pants];
-  game.bits = Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 14) * Math.PI * 2;
-    const sp = 4 + Math.random() * 5;
-    return { x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4, s: 0.12 + Math.random() * 0.1, color: colors[i % 4], life: 0, max: 0.6 };
-  });
+  burst(cx, cy, 14, { colors: [COLORS.shirt, COLORS.skin, COLORS.hat, COLORS.pants], speed: 7 });
+
+  const lines = QUIPS[cause] ?? QUIPS.spikes;
+  let text = lines[Math.floor(Math.random() * lines.length)];
+  if (text === game.lastQuip) text = lines[(lines.indexOf(text) + 1) % lines.length];
+  game.lastQuip = text;
+  game.quip = { text, x: cx, y: Math.min(cy, game.level.rows - 1) - 1.3, t: QUIP_TIME };
 }
 
 function reachDoor() {
   game.state = 'exit';
   game.timer = EXIT_FADE;
+  sfx.door();
 }
 
-// taps outside the touch buttons (and Space/Up via the jump queue) restart after the final screen
-input.onTap = () => {
-  if (game.state === 'done') restartRun();
+function finishRun() {
+  game.state = 'done';
+  game.newBest = progress.best === null || game.deaths < progress.best;
+  if (game.newBest) progress.best = game.deaths;
+  progress.level = 0; // the next visit starts a new run
+  progress.deaths = 0;
+  saveProgress();
+  sfx.victory();
+}
+
+// ---------------- screens ----------------
+
+function startRun(fromSaved) {
+  game.deaths = fromSaved ? progress.deaths : 0;
+  game.moved = false;
+  loadLevel(fromSaved ? progress.level : 0);
+}
+
+function toTitle() {
+  game.deaths = progress.deaths;
+  loadLevel(progress.level, 'title');
+}
+
+function toggleMute() {
+  setMuted(!isMuted());
+  progress.muted = isMuted();
+  saveProgress();
+  sfx.click();
+}
+
+const playing = () => game.state === 'play' || game.state === 'dead' || game.state === 'exit';
+
+function pause() {
+  if (!playing()) return;
+  game.pausedFrom = game.state;
+  game.state = 'paused';
+  sfx.click();
+}
+
+const ACTIONS = {
+  play: () => startRun(false),
+  continue: () => startRun(true),
+  newGame: () => startRun(false),
+  resume: () => (game.state = game.pausedFrom ?? 'play'),
+  restart: () => {
+    spawn();
+    game.state = 'play';
+    game.fadeIn = 0.6;
+  },
+  menu: () => toTitle(),
+  again: () => startRun(false),
 };
 
-function restartRun() {
-  game.deaths = 0;
-  game.moved = false;
-  loadLevel(0);
+function runAction(name) {
+  sfx.click();
+  ACTIONS[name]();
 }
+
+/** The buttons of the screen on show (title / pause / end). */
+function menuItems() {
+  if (game.state === 'title') {
+    return progress.level > 0
+      ? [
+          { label: `Continue · Level ${progress.level + 1}`, action: 'continue', primary: true },
+          { label: 'New Game', action: 'newGame' },
+        ]
+      : [{ label: 'Play', action: 'play', primary: true }];
+  }
+  if (game.state === 'paused') {
+    return [
+      { label: 'Resume', action: 'resume', primary: true },
+      { label: 'Restart Level', action: 'restart' },
+      { label: 'Main Menu', action: 'menu' },
+    ];
+  }
+  if (game.state === 'done') {
+    return [
+      { label: 'Play Again', action: 'again', primary: true },
+      { label: 'Main Menu', action: 'menu' },
+    ];
+  }
+  return [];
+}
+
+const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+// clicks / taps outside the touch buttons: icons and menu buttons
+input.onTap = (x, y) => {
+  const icons = iconRects(area);
+  if (inside(icons.mute, x, y)) return toggleMute();
+  if (playing() && inside(icons.pause, x, y)) return pause();
+  const b = menu.find((m) => inside(m, x, y));
+  if (b) runAction(b.action);
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'KeyM') toggleMute();
+  else if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (playing()) pause();
+    else if (game.state === 'paused') runAction('resume');
+  } else if (e.code === 'Enter') {
+    const primary = menuItems().find((m) => m.primary);
+    if (primary) runAction(primary.action);
+  }
+});
+
+// sound can only start after a user gesture
+window.addEventListener('pointerdown', initAudio);
+window.addEventListener('keydown', initAudio);
 
 /**
  * Layout option A: the play area keeps its 20:11 shape.
@@ -169,14 +375,22 @@ function update(dt) {
 
   for (const b of game.bits) {
     b.life += dt;
-    b.vy += 30 * dt;
+    b.vy += (b.g ?? 30) * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
   }
   game.bits = game.bits.filter((b) => b.life < b.max);
+  if (game.quip) {
+    game.quip.t -= dt;
+    if (game.quip.t <= 0) game.quip = null;
+  }
 
-  if (game.state === 'done') {
-    if (pendingJump) restartRun();
+  if (game.state === 'title' || game.state === 'paused' || game.state === 'done') {
+    // Space / Up / the jump button = the main button of the screen
+    if (pendingJump) {
+      const primary = menuItems().find((m) => m.primary);
+      if (primary) runAction(primary.action);
+    }
     pendingJump = false;
     acc = 0;
     return;
@@ -193,7 +407,7 @@ function update(dt) {
       } else if (game.index + 1 < LEVELS.length) {
         loadLevel(game.index + 1);
       } else {
-        game.state = 'done';
+        finishRun();
       }
     }
     return;
@@ -206,16 +420,29 @@ function update(dt) {
   const bump = (c, r) => onBump(traps, c, r);
   while (acc >= STEP && game.state === 'play') {
     const inp = { left: input.left, right: input.right, jump: input.jump, jumpPressed: pendingJump };
+    const fallSpeed = p.vy;
     stepPlayer(p, inp, STEP, game.solid, bump);
     pendingJump = false; // a press counts once
     acc -= STEP;
+    if (p.justJumped) {
+      sfx.jump();
+      dust(p.x + p.w / 2, p.y + p.h, 4);
+    }
+    if (p.justLanded && fallSpeed > 6) {
+      sfx.land();
+      dust(p.x + p.w / 2, p.y + p.h, fallSpeed > 14 ? 6 : 3);
+    }
     const trapHit = updateTraps(traps, p, STEP, game.solid);
+    for (const e of traps.events) onTrapEvent(e);
+    traps.events.length = 0;
     if (traps.shake) {
       game.shake = Math.max(game.shake, traps.shake);
       traps.shake = 0;
     }
     const d = doorCell(traps);
-    if (trapHit || touchesSpike(lv, p) || fellOut(lv, p)) die();
+    if (trapHit) die(trapHit);
+    else if (touchesSpike(lv, p)) die('spikes');
+    else if (fellOut(lv, p)) die(traps.falls.some((f) => f.state !== 'idle') ? 'crumble' : 'pit');
     else if (doorReady(traps) && overlap(p, doorBox(d.c, d.r))) reachDoor();
   }
 }
@@ -228,33 +455,48 @@ function draw() {
     ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
   }
   const lv = game.level;
+  const t = area.tile;
   drawBackdrop(ctx, area);
   drawDoor(ctx, area, doorCell(game.traps), game.time);
   drawSpikes(ctx, area, lv.spikes);
   drawTiles(ctx, area, { rows: ROWS, cols: COLS, solid: lv.stone });
   drawTraps(ctx, area, game.traps, game.time, drawDoor);
-  if (game.state === 'play' || game.state === 'exit') drawPlayer(ctx, area, game.player);
+  if (game.state !== 'dead') drawPlayer(ctx, area, game.player);
   drawBits(ctx, area, game.bits);
 
   // level-1 style hints: point at the door, and show the keys until the player moves
-  if (lv.hint && game.state !== 'done') {
-    const t = area.tile;
+  if (lv.hint && playing()) {
     const d = doorCell(game.traps);
     drawPointer(ctx, area, area.x + (d.c + 0.5) * t, area.y + (d.r - 0.75) * t, lv.hint, game.time);
   }
-  if (game.index === 0 && !game.moved && !input.touchMode) {
-    const t = area.tile;
+  if (game.index === 0 && !game.moved && !input.touchMode && playing()) {
     drawCaption(ctx, area, area.x + (lv.start.x + 3.2) * t, area.y + (lv.start.y - 1.2) * t, '← → to run   ·   Space to jump');
   }
+  if (game.quip) {
+    drawQuip(ctx, area, area.x + game.quip.x * t, area.y + game.quip.y * t, game.quip.text, game.quip.t / 0.35);
+  }
 
-  drawHud(ctx, area, { level: game.index + 1, name: lv.name, deaths: game.deaths, deathPop: game.deathPop });
+  const icons = iconRects(area);
+  if (game.state !== 'title') {
+    const inset = area.x + area.w - icons.mute.x + t * 0.25;
+    drawHud(ctx, area, { level: game.index + 1, name: lv.name, deaths: game.deaths, deathPop: game.deathPop, inset });
+  }
 
   if (game.state === 'exit') drawFade(ctx, area, 1 - game.timer / EXIT_FADE);
   drawFade(ctx, area, game.fadeIn);
-  if (game.state === 'done') {
-    const how = input.touchMode ? 'Tap to play again' : 'Press Space to play again';
-    drawMessage(ctx, area, 'Temple Cleared!', `Deaths: ${game.deaths}   ·   ${how}`);
+
+  menu = layoutMenu(area, menuItems(), game.state === 'paused' ? 0.42 : 0.56);
+  const keysHelp = input.touchMode ? '' : '← → run  ·  Space jump  ·  Esc pause  ·  M sound';
+  if (game.state === 'title') {
+    const sub = progress.best === null ? 'Nothing here is what it seems.' : `Best clear: ${deathsText(progress.best)}`;
+    drawPanel(ctx, area, { title: 'TRAP TEMPLE', titleSize: 1.7, titleColor: '#ffd36e', titleY: 0.26, sub, buttons: menu, footer: keysHelp, time: game.time });
+  } else if (game.state === 'paused') {
+    drawPanel(ctx, area, { title: 'Paused', titleY: 0.24, buttons: menu, footer: keysHelp });
+  } else if (game.state === 'done') {
+    const sub = [`Deaths: ${game.deaths}`, game.newBest ? 'New best!' : `Best: ${deathsText(progress.best)}`];
+    drawPanel(ctx, area, { title: 'Temple Cleared!', titleColor: '#ffd36e', titleY: 0.22, subY: 0.36, sub, buttons: menu, time: game.time });
   }
+  drawIcons(ctx, icons, { muted: isMuted(), showPause: playing() });
 
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawButtons(ctx, buttons, { left: input.left, right: input.right, jump: input.jump });
@@ -275,8 +517,21 @@ function frame(now) {
 }
 
 window.addEventListener('resize', resize);
-loadLevel(0);
+game.deaths = progress.deaths;
+loadLevel(progress.level, 'title');
 resize();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) window.__tt = { game, input, area, resize, loadLevel };
+if (import.meta.env.DEV) {
+  window.__tt = {
+    game,
+    input,
+    area,
+    progress,
+    resize,
+    loadLevel,
+    get menu() {
+      return menu;
+    },
+  };
+}

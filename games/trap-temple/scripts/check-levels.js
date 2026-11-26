@@ -33,6 +33,7 @@ function runChunk(level, s, act) {
     stepPlayer(s.p, input, STEP, solid, bump);
     input.jumpPressed = false;
     const hit = updateTraps(s.traps, s.p, STEP, solid);
+    s.traps.events.length = 0;
     if (hit || touchesSpike(level, s.p) || fellOut(level, s.p)) return 'die';
     const d = doorCell(s.traps);
     if (doorReady(s.traps) && overlap(s.p, doorBox(d.c, d.r))) return 'win';
