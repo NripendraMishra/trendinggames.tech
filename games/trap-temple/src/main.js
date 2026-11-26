@@ -1,43 +1,28 @@
-// Trap Temple — step 1: layout (16:9-ish play area + touch controls), player movement, test room.
+// Trap Temple — game state, levels, death/restart, main loop.
 import { createInput } from './input.js';
+import { COLS, ROWS, fellOut, parseLevel, touchesDoor, touchesSpike } from './level.js';
+import { LEVELS } from './levels.js';
 import { createPlayer, stepPlayer } from './player.js';
-import { drawBackdrop, drawButtons, drawPage, drawPlayer, drawTiles } from './render.js';
+import {
+  COLORS,
+  drawBackdrop,
+  drawBits,
+  drawButtons,
+  drawCaption,
+  drawDoor,
+  drawFade,
+  drawHud,
+  drawMessage,
+  drawPage,
+  drawPlayer,
+  drawPointer,
+  drawSpikes,
+  drawTiles,
+} from './render.js';
 
-const COLS = 20;
-const ROWS = 11;
 const STEP = 1 / 120; // fixed physics step → same jump on every device
-
-// Step-1 test room: '#' = stone, 'P' = player start.
-const TEST_ROOM = [
-  '####################',
-  '#..................#',
-  '#..................#',
-  '#..................#',
-  '#...........###....#',
-  '#..................#',
-  '#.......###........#',
-  '#..................#',
-  '#...##.........##..#',
-  '#P.................#',
-  '####################',
-];
-
-function parseMap(rows) {
-  let start = { x: 1, y: 1 };
-  const solid = rows.map((line, r) =>
-    [...line].map((ch, c) => {
-      if (ch === 'P') start = { x: c, y: r };
-      return ch === '#';
-    }),
-  );
-  return {
-    cols: COLS,
-    rows: ROWS,
-    start,
-    // outside the map counts as solid for now (step 2 adds pits / falling out)
-    solid: (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? true : solid[r][c]),
-  };
-}
+const RESPAWN_DELAY = 0.55; // seconds between dying and trying again
+const EXIT_FADE = 0.45;
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -46,8 +31,67 @@ const area = { x: 0, y: 0, w: 0, h: 0, tile: 0 }; // play area in CSS px
 let buttons = []; // [{ name, x, y, r }]
 
 const input = createInput(canvas, () => buttons);
-const map = parseMap(TEST_ROOM);
-const player = createPlayer(map.start.x + 0.15, map.start.y + 0.1);
+
+const game = {
+  index: 0,
+  level: null,
+  player: null,
+  state: 'play', // 'play' | 'dead' | 'exit' | 'done'
+  timer: 0,
+  fadeIn: 0,
+  deaths: 0,
+  deathPop: 0,
+  shake: 0,
+  bits: [], // death burst particles (tile units)
+  time: 0,
+  moved: false, // has the player pressed anything yet (hides the controls hint)
+};
+
+function spawn() {
+  const { start } = game.level;
+  game.player = createPlayer(start.x + 0.15, start.y + 0.1);
+}
+
+function loadLevel(index) {
+  game.index = index;
+  game.level = parseLevel(LEVELS[index]);
+  spawn();
+  game.state = 'play';
+  game.fadeIn = 1;
+}
+
+function die() {
+  const p = game.player;
+  game.state = 'dead';
+  game.timer = RESPAWN_DELAY;
+  game.deaths++;
+  game.deathPop = 1;
+  game.shake = 1;
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  const colors = [COLORS.shirt, COLORS.skin, COLORS.hat, COLORS.pants];
+  game.bits = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2;
+    const sp = 4 + Math.random() * 5;
+    return { x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4, s: 0.12 + Math.random() * 0.1, color: colors[i % 4], life: 0, max: 0.6 };
+  });
+}
+
+function reachDoor() {
+  game.state = 'exit';
+  game.timer = EXIT_FADE;
+}
+
+// taps outside the touch buttons (and Space/Up via the jump queue) restart after the final screen
+input.onTap = () => {
+  if (game.state === 'done') restartRun();
+};
+
+function restartRun() {
+  game.deaths = 0;
+  game.moved = false;
+  loadLevel(0);
+}
 
 /**
  * Layout option A: the play area keeps its 20:11 shape.
@@ -109,22 +153,94 @@ function resize() {
 
 let acc = 0;
 let pendingJump = false; // kept until a physics step uses it (a frame can run zero steps on 120 Hz+ screens)
+
 function update(dt) {
-  acc += dt;
+  game.time += dt;
   if (input.consumeJump()) pendingJump = true;
-  while (acc >= STEP) {
-    stepPlayer(player, { left: input.left, right: input.right, jump: input.jump, jumpPressed: pendingJump }, STEP, map.solid);
+  if (input.left || input.right || input.jump) game.moved = true;
+  game.deathPop = Math.max(0, game.deathPop - dt * 3);
+  game.shake = Math.max(0, game.shake - dt * 4);
+  game.fadeIn = Math.max(0, game.fadeIn - dt * 3.5);
+
+  for (const b of game.bits) {
+    b.life += dt;
+    b.vy += 30 * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+  }
+  game.bits = game.bits.filter((b) => b.life < b.max);
+
+  if (game.state === 'done') {
+    if (pendingJump) restartRun();
+    pendingJump = false;
+    acc = 0;
+    return;
+  }
+
+  if (game.state === 'dead' || game.state === 'exit') {
+    game.timer -= dt;
+    pendingJump = false;
+    acc = 0;
+    if (game.timer <= 0) {
+      if (game.state === 'dead') {
+        spawn();
+        game.state = 'play';
+      } else if (game.index + 1 < LEVELS.length) {
+        loadLevel(game.index + 1);
+      } else {
+        game.state = 'done';
+      }
+    }
+    return;
+  }
+
+  acc += dt;
+  const p = game.player;
+  const lv = game.level;
+  while (acc >= STEP && game.state === 'play') {
+    stepPlayer(p, { left: input.left, right: input.right, jump: input.jump, jumpPressed: pendingJump }, STEP, lv.solid);
     pendingJump = false; // a press counts once
     acc -= STEP;
+    if (touchesSpike(lv, p) || fellOut(lv, p)) die();
+    else if (touchesDoor(lv, p)) reachDoor();
   }
 }
 
 function draw() {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawPage(ctx, view);
+  if (game.shake > 0) {
+    const s = game.shake * area.tile * 0.15;
+    ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  }
+  const lv = game.level;
   drawBackdrop(ctx, area);
-  drawTiles(ctx, area, map);
-  drawPlayer(ctx, area, player);
+  drawDoor(ctx, area, lv.door, game.time);
+  drawSpikes(ctx, area, lv.spikes);
+  drawTiles(ctx, area, lv);
+  if (game.state === 'play' || game.state === 'exit') drawPlayer(ctx, area, game.player);
+  drawBits(ctx, area, game.bits);
+
+  // level-1 style hints: point at the door, and show the keys until the player moves
+  if (lv.hint && game.state !== 'done') {
+    const t = area.tile;
+    drawPointer(ctx, area, area.x + (lv.door.c + 0.5) * t, area.y + (lv.door.r - 0.75) * t, lv.hint, game.time);
+  }
+  if (game.index === 0 && !game.moved && !input.touchMode) {
+    const t = area.tile;
+    drawCaption(ctx, area, area.x + (lv.start.x + 3.2) * t, area.y + (lv.start.y - 1.2) * t, '← → to run   ·   Space to jump');
+  }
+
+  drawHud(ctx, area, { level: game.index + 1, name: lv.name, deaths: game.deaths, deathPop: game.deathPop });
+
+  if (game.state === 'exit') drawFade(ctx, area, 1 - game.timer / EXIT_FADE);
+  drawFade(ctx, area, game.fadeIn);
+  if (game.state === 'done') {
+    const how = input.touchMode ? 'Tap to play again' : 'Press Space to play again';
+    drawMessage(ctx, area, 'Temple Cleared!', `Deaths: ${game.deaths}   ·   ${how}`);
+  }
+
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawButtons(ctx, buttons, { left: input.left, right: input.right, jump: input.jump });
 }
 
@@ -143,7 +259,8 @@ function frame(now) {
 }
 
 window.addEventListener('resize', resize);
+loadLevel(0);
 resize();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) window.__tt = { player, input, area, map, resize };
+if (import.meta.env.DEV) window.__tt = { game, input, area, resize, loadLevel };
