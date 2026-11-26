@@ -1,0 +1,40 @@
+body {
+  margin: 0;
+  overflow: hidden;
+  background-color: #87CEEB; /* Sky blue */
+  font-family: monospace;
+}
+
+canvas {
+  display: block;
+}
+
+#ui-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none; /* Let clicks pass through to canvas */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: white;
+}
+
+#crosshair {
+  position: absolute;
+  font-size: 24px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-shadow: 1px 1px 2px black;
+}
+
+#instructions {
+  background: rgba(0, 0, 0, 0.7);
+  padding: 20px;
+  border-radius: 10px;
+  text-align: center;
+  pointer-events: auto; /* Let it be clickable if needed */
+}

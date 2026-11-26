@@ -1,0 +1,221 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'Courier New', monospace;
+  color: #fff;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+/* ── Lock overlay ─────────────────────────────────────────── */
+#lock-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  cursor: pointer;
+}
+#lock-overlay.hidden { display: none; }
+.lock-box {
+  background: rgba(0,0,0,.8);
+  border: 2px solid #5a3;
+  border-radius: 8px;
+  padding: 32px 48px;
+  text-align: center;
+  max-width: 380px;
+}
+.lock-box h1 { font-size: 2rem; margin-bottom: 8px; color: #8f6; }
+.lock-box p  { margin-bottom: 16px; opacity: .8; }
+.lock-box ul { text-align: left; list-style: none; }
+.lock-box li { padding: 4px 0; font-size: .9rem; }
+
+/* ── Loading overlay ──────────────────────────────────────── */
+#loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  transition: opacity .4s;
+}
+#loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loading-box { text-align: center; width: 320px; }
+.loading-box h2 { margin-bottom: 16px; color: #8f6; }
+#loading-bar-wrap {
+  background: #333;
+  border-radius: 4px;
+  height: 12px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+#loading-bar {
+  background: #5a3;
+  height: 100%;
+  width: 0%;
+  transition: width .3s;
+}
+#loading-msg { font-size: .85rem; opacity: .7; }
+
+/* ── HUD ──────────────────────────────────────────────────── */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+#hud.hidden { display: none; }
+
+/* Crosshair */
+#crosshair {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 24px;
+  font-weight: bold;
+  color: rgba(255,255,255,.8);
+  text-shadow: 0 0 4px #000;
+  user-select: none;
+}
+
+/* Health */
+#health-wrap {
+  position: absolute;
+  bottom: 56px; left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+#health-bar-bg {
+  width: 160px; height: 10px;
+  background: #333;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#health-bar {
+  height: 100%;
+  width: 100%;
+  background: #e33;
+  transition: width .2s, background .2s;
+}
+
+/* Ammo */
+#ammo-display {
+  position: absolute;
+  bottom: 56px; right: 16px;
+  font-size: 16px;
+  background: rgba(0,0,0,.5);
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+/* Ore panel */
+#ore-panel {
+  position: absolute;
+  bottom: 16px; left: 16px;
+  display: flex;
+  gap: 8px;
+}
+.ore-slot {
+  background: rgba(0,0,0,.6);
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 52px;
+}
+.ore-name { font-size: 10px; opacity: .7; }
+.ore-count { font-size: 15px; font-weight: bold; color: #ff6; }
+
+/* Loot panel */
+#loot-panel {
+  position: absolute;
+  bottom: 16px; right: 16px;
+  display: flex;
+  gap: 8px;
+}
+.loot-slot {
+  background: rgba(0,0,0,.6);
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* Kill feed */
+#kill-feed {
+  position: absolute;
+  top: 16px; right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+.kill-entry {
+  background: rgba(0,0,0,.65);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  animation: fadeOut 3s forwards;
+}
+@keyframes fadeOut {
+  0%   { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Mining progress */
+#mine-progress {
+  position: absolute;
+  bottom: 140px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,.7);
+  padding: 6px 16px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
+  width: 180px;
+}
+#mine-bar {
+  background: #fa0;
+  height: 6px;
+  border-radius: 3px;
+  width: 0%;
+  margin-bottom: 4px;
+  transition: width .05s linear;
+}
+
+/* Interact prompt */
+#interact-prompt {
+  position: absolute;
+  bottom: 140px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,.7);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  display: none;
+}

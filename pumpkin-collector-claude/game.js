@@ -462,7 +462,7 @@ class PumpkinCollectorGame {
             if (e.code === 'KeyE' && this.isLocked) this.interact();
             if (e.code === 'KeyC' && this.isLocked) this.watchAdForReward('coins');
             if (e.code === 'KeyF' && this.isLocked) this.attack();
-            if (e.code === 'KeyB' && this.isLocked) this.toggleShop();
+            if (e.code === 'KeyB' && (this.isLocked || this.shopOpen)) this.toggleShop();
             // Weapon switching: 0=Sword, 1=Pistol, 2=Shotgun, 3=Rifle, 4=Sniper
             if (e.code === 'Digit0' && this.isLocked) this.switchWeapon(0);
             if (e.code === 'Digit1' && this.isLocked) this.switchWeapon(1);

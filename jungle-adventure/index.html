@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jungle Adventure</title>
+  <link rel="stylesheet" href="/style.css" />
+  <!-- Physics engines via CDN — must load before module -->
+  <script src="https://cdn.jsdelivr.net/gh/kripken/ammo.js@main/builds/ammo.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/oimo@1.0.9/build/oimo.js"></script>
+</head>
+<body>
+  <!-- Three.js canvas inserted here by SceneSetup -->
+  <div id="canvas-container"></div>
+
+  <!-- Click-to-play overlay -->
+  <div id="lock-overlay">
+    <div class="lock-box">
+      <h1>🌴 Jungle Adventure</h1>
+      <p>Click to play</p>
+      <ul>
+        <li><b>WASD</b> — Move</li>
+        <li><b>Mouse</b> — Look</li>
+        <li><b>Space</b> — Jump</li>
+        <li><b>LMB</b> — Shoot</li>
+        <li><b>E</b> — Mine ore / collect item</li>
+        <li><b>Escape</b> — Pause</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Loading screen -->
+  <div id="loading-overlay">
+    <div class="loading-box">
+      <h2>Generating World…</h2>
+      <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+      <p id="loading-msg">Initialising physics…</p>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <!-- Crosshair -->
+    <div id="crosshair">+</div>
+
+    <!-- Health -->
+    <div id="health-wrap">
+      <span>❤️</span>
+      <div id="health-bar-bg"><div id="health-bar"></div></div>
+      <span id="health-text">100</span>
+    </div>
+
+    <!-- Ammo -->
+    <div id="ammo-display">🔫 <span id="ammo-count">30</span></div>
+
+    <!-- Ore inventory -->
+    <div id="ore-panel">
+      <div class="ore-slot" id="slot-iron">   <span class="ore-icon">🪨</span><span class="ore-name">Iron</span><span class="ore-count" id="count-iron">0</span></div>
+      <div class="ore-slot" id="slot-gold">   <span class="ore-icon">🟡</span><span class="ore-name">Gold</span><span class="ore-count" id="count-gold">0</span></div>
+      <div class="ore-slot" id="slot-silver"> <span class="ore-icon">⚪</span><span class="ore-name">Silver</span><span class="ore-count" id="count-silver">0</span></div>
+      <div class="ore-slot" id="slot-bronze"> <span class="ore-icon">🟠</span><span class="ore-name">Bronze</span><span class="ore-count" id="count-bronze">0</span></div>
+    </div>
+
+    <!-- Loot inventory -->
+    <div id="loot-panel">
+      <div class="loot-slot"><span>🥩</span> Meat <span class="ore-count" id="count-meat">0</span></div>
+      <div class="loot-slot"><span>🧶</span> Wool <span class="ore-count" id="count-wool">0</span></div>
+      <div class="loot-slot"><span>🪶</span> Feather <span class="ore-count" id="count-feather">0</span></div>
+      <div class="loot-slot"><span>🦔</span> Hide <span class="ore-count" id="count-hide">0</span></div>
+    </div>
+
+    <!-- Kill feed -->
+    <div id="kill-feed"></div>
+
+    <!-- Mining progress -->
+    <div id="mine-progress" style="display:none">
+      <div id="mine-bar"></div>
+      <span>Mining…</span>
+    </div>
+
+    <!-- Interaction prompt -->
+    <div id="interact-prompt"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
