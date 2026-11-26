@@ -1,32 +1,41 @@
 import './style.css';
-import { createGame, stepGame, STEP } from './physics.js';
+import { createGame, stepGame, delivered, groundYAt, STEP } from './physics.js';
 import { createInput } from './input.js';
 import { drawSky, worldTransform, drawGround, drawFlag, drawBodies, drawHud, drawBanner } from './render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-let game = createGame();
-const restart = () => {
+const cam = { x: 0, y: 2, ppm: 40, w: 0, h: 0 };
+let game;
+function restart() {
   game = createGame();
-  cam.x = 0;
-  cam.y = 2;
-};
+  const p = game.tractor.chassis.getPosition();
+  cam.x = p.x + 2;
+  cam.y = p.y + 1.5;
+}
+restart();
 
 const input = createInput((code) => {
   if (code === 'KeyR') restart();
+  else if ((code === 'Enter' || code === 'Space') && game.status !== 'drive' && game.time - game.endAt > 0.6) restart();
 });
 
-const cam = { x: 0, y: 2, ppm: 40, w: 0, h: 0 };
 function resize() {
   const dpr = devicePixelRatio || 1;
   cam.w = canvas.width = Math.round(innerWidth * dpr);
   cam.h = canvas.height = Math.round(innerHeight * dpr);
-  // about 14 m of world visible vertically, at least 16 m horizontally
-  cam.ppm = Math.min(cam.h / 14, cam.w / 16);
+  // about 14 m of world visible vertically, at least 18 m horizontally
+  cam.ppm = Math.min(cam.h / 14, cam.w / 18);
 }
 addEventListener('resize', resize);
 resize();
+
+const END_TEXT = {
+  won: ['Delivered!', '#ffd36e'],
+  crashed: ['Crashed!', '#ff6b5a'],
+  empty: ['All pumpkins lost!', '#ff6b5a'],
+};
 
 let acc = 0;
 let last = performance.now();
@@ -40,27 +49,36 @@ function frame(now) {
     stepGame(game, input);
     acc -= STEP;
   }
+  game.events.length = 0; // effects and sound hook in here later
 
-  // camera: follow the chassis, look a bit ahead in the driving direction
-  const c = game.car.chassis;
+  // camera: follow the tractor, look a bit ahead in the driving direction
+  const c = game.tractor.chassis;
   const p = c.getPosition();
   const vx = c.getLinearVelocity().x;
   const k = 1 - Math.exp(-dt * 4);
-  cam.x += (p.x + Math.max(-3, Math.min(5, vx * 0.35)) - cam.x) * k;
+  cam.x += (p.x + 1.5 + Math.max(-2, Math.min(4, vx * 0.3)) - cam.x) * k;
   cam.y += (p.y + 1.5 - cam.y) * k;
 
   drawSky(ctx, cam.w, cam.h);
   worldTransform(ctx, cam);
   drawGround(ctx, cam, game.pts);
-  drawFlag(ctx, game.finishX, game.pts.find((q) => q.x >= game.finishX)?.y ?? 0);
+  drawFlag(ctx, game.finishX, groundYAt(game.pts, game.finishX));
   drawBodies(ctx, game.world, cam.ppm);
   drawHud(ctx, [
+    `Pumpkins ${delivered(game)} / ${game.cargo.length}`,
     `Distance ${Math.max(0, p.x).toFixed(0)} / ${game.finishX.toFixed(0)} m`,
-    `Speed ${Math.abs(vx * 3.6).toFixed(0)} km/h`,
+    `Speed ${Math.abs(vx * 3.6).toFixed(0)} km/h   Time ${(game.status === 'drive' ? game.time : game.endAt).toFixed(1)} s`,
     `FPS ${fps.toFixed(0)}`,
     '→ / D: gas   ← / A: brake & reverse   R: restart',
   ]);
-  if (game.won) drawBanner(ctx, cam.w, cam.h, 'Finish!');
+  if (game.status !== 'drive') {
+    const [title, color] = END_TEXT[game.status];
+    const sub =
+      game.status === 'won'
+        ? `${delivered(game)} of ${game.cargo.length} pumpkins in ${game.endAt.toFixed(1)} s  ·  Enter: drive again`
+        : 'Enter / R: try again';
+    drawBanner(ctx, cam.w, cam.h, title, sub, color);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -73,6 +91,5 @@ if (import.meta.env.DEV) {
     input,
     cam,
     restart,
-    stepGame,
   };
 }

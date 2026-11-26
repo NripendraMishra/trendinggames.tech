@@ -45,42 +45,73 @@ export function drawFlag(ctx, x, y) {
   ctx.fill();
 }
 
+// Placeholder colours per fixture kind — the drawn tractor art replaces this in the "feel" step.
+const COLORS = {
+  body: ['#d8402f', '#7a1d14'],
+  hood: ['#e85a3f', '#7a1d14'],
+  cab: ['#9cc9d8', '#3d4f57'],
+  hitch: ['#555', '#222'],
+  bed: ['#a8743f', '#5a3a1c'],
+  drawbar: ['#555', '#222'],
+  pumpkin: ['#f08a24', '#8a4310'],
+  tyre: ['#2f2f2f', '#111'],
+};
+
 export function drawBodies(ctx, world, ppm) {
   ctx.lineWidth = 2 / ppm;
+  ctx.lineJoin = 'round';
   for (let b = world.getBodyList(); b; b = b.getNext()) {
     if (!b.isDynamic()) continue;
     const p = b.getPosition();
+    const lost = b.getUserData()?.lost;
     ctx.save();
+    ctx.globalAlpha = lost ? 0.55 : 1;
     ctx.translate(p.x, p.y);
     ctx.rotate(b.getAngle());
     for (let f = b.getFixtureList(); f; f = f.getNext()) {
       const s = f.getShape();
-      const type = s.getType();
-      if (type === 'circle') {
+      const kind = f.getUserData()?.kind;
+      const [fill, line] = COLORS[kind] || ['#d8402f', '#7a1d14'];
+      if (s.getType() === 'circle') {
         const c = s.getCenter();
         const r = s.getRadius();
         ctx.beginPath();
         ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#2f2f2f';
+        ctx.fillStyle = fill;
         ctx.fill();
-        ctx.strokeStyle = '#111';
+        ctx.strokeStyle = line;
         ctx.stroke();
-        // spoke so the rotation is visible
+        // hub + spoke so the rotation is visible
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = '#e8b931';
+        ctx.fill();
         ctx.beginPath();
         ctx.moveTo(c.x, c.y);
         ctx.lineTo(c.x + r * 0.9, c.y);
-        ctx.strokeStyle = '#ffd36e';
+        ctx.strokeStyle = '#e8b931';
+        ctx.lineWidth = 4 / ppm;
         ctx.stroke();
-      } else if (type === 'polygon') {
+        ctx.lineWidth = 2 / ppm;
+      } else if (s.getType() === 'polygon') {
         const v = s.m_vertices;
         ctx.beginPath();
         ctx.moveTo(v[0].x, v[0].y);
         for (let i = 1; i < s.m_count; i++) ctx.lineTo(v[i].x, v[i].y);
         ctx.closePath();
-        ctx.fillStyle = '#d8402f';
+        ctx.fillStyle = fill;
         ctx.fill();
-        ctx.strokeStyle = '#7a1d14';
+        ctx.strokeStyle = line;
         ctx.stroke();
+        if (kind === 'pumpkin') {
+          ctx.beginPath();
+          ctx.moveTo(0, v[2].y * 0.9);
+          ctx.lineTo(0.03, v[2].y + 0.1);
+          ctx.strokeStyle = '#3f7a2a';
+          ctx.lineWidth = 5 / ppm;
+          ctx.stroke();
+          ctx.lineWidth = 2 / ppm;
+        }
       }
     }
     ctx.restore();
@@ -100,14 +131,20 @@ export function drawHud(ctx, lines) {
   });
 }
 
-export function drawBanner(ctx, w, h, text) {
+export function drawBanner(ctx, w, h, text, sub, color = '#ffd36e') {
+  const d = devicePixelRatio;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(0, h / 2 - 40 * devicePixelRatio, w, 80 * devicePixelRatio);
-  ctx.fillStyle = '#ffd36e';
-  ctx.font = `800 ${Math.round(32 * devicePixelRatio)}px system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(0, h / 2 - 54 * d, w, 108 * d);
+  ctx.fillStyle = color;
+  ctx.font = `800 ${Math.round(34 * d)}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2);
+  ctx.fillText(text, w / 2, h / 2 - 14 * d);
+  if (sub) {
+    ctx.fillStyle = '#fff';
+    ctx.font = `600 ${Math.round(16 * d)}px system-ui, sans-serif`;
+    ctx.fillText(sub, w / 2, h / 2 + 26 * d);
+  }
   ctx.textAlign = 'left';
 }
