@@ -16,7 +16,9 @@ const REAR = { x: -0.6, y: -0.15, r: 0.65 };
 const FRONT = { x: 0.95, y: -0.35, r: 0.42 };
 
 // Trailer (origin at the middle of the bed floor)
-export const BED = { hx: 1.2, floor: 0.06, wall: 0.3, wallT: 0.06 };
+export const BED = { hx: 1.2, floor: 0.06, wall: 0.3, wallT: 0.06 }; // wall = half height
+// How lively the load is (tuned with the level checker)
+export const TUNE = { bounce: 0.35, trailerHz: 5, trailerDamp: 0.8 };
 const DRAWBAR = { hx: 0.4, hy: 0.05, x: 1.55, y: -0.05 };
 const T_HITCH = { x: 1.95, y: -0.05 };
 const T_WHEEL = { x: -0.2, y: -0.35, r: 0.4 };
@@ -54,7 +56,7 @@ export function createTractor(world, x, groundY) {
   tfix(Box(DRAWBAR.hx, DRAWBAR.hy, Vec2(DRAWBAR.x, DRAWBAR.y)), 'drawbar');
   const tWheel = world.createBody({ type: 'dynamic', position: Vec2(tx + T_WHEEL.x, ty + T_WHEEL.y) });
   tWheel.createFixture(Circle(T_WHEEL.r), { density: 1, friction: 0.8, ...VEHICLE, userData: { kind: 'tyre' } });
-  const tWheelJoint = world.createJoint(new WheelJoint({ frequencyHz: 5, dampingRatio: 0.8 }, bed, tWheel, tWheel.getPosition(), Vec2(0, 1)));
+  const tWheelJoint = world.createJoint(new WheelJoint({ frequencyHz: TUNE.trailerHz, dampingRatio: TUNE.trailerDamp }, bed, tWheel, tWheel.getPosition(), Vec2(0, 1)));
   const hitch = world.createJoint(
     new RevoluteJoint({ enableLimit: true, lowerAngle: -0.7, upperAngle: 0.7 }, chassis, bed, Vec2(hitchX, hitchY)),
   );

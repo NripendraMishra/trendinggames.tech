@@ -1,6 +1,6 @@
 // Loose pumpkins in the trailer bed. Squat octagons: they roll, but less than perfect circles.
 import { Vec2, Polygon } from 'planck';
-import { BED, CAT_GROUND, CAT_VEHICLE, CAT_CARGO } from './vehicle.js';
+import { BED, TUNE, CAT_GROUND, CAT_VEHICLE, CAT_CARGO } from './vehicle.js';
 
 const RX = 0.26;
 const RY = 0.22;
@@ -31,7 +31,7 @@ export function createPumpkins(world, bed, count) {
     body.createFixture(pumpkinShape(s), {
       density: 0.8,
       friction: 0.75,
-      restitution: 0.1,
+      restitution: TUNE.bounce,
       filterCategoryBits: CAT_CARGO,
       filterMaskBits: CAT_GROUND | CAT_VEHICLE | CAT_CARGO,
       userData: { kind: 'pumpkin' },

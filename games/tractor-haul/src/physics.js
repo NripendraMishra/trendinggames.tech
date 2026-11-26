@@ -1,27 +1,12 @@
 // Game rules on top of planck.js (Box2D port). Units are metres, y points UP.
-import { World, Vec2, Chain } from 'planck';
-import { createTractor, touchingGround, CAT_GROUND } from './vehicle.js';
+import { World, Vec2, Chain, Box, RevoluteJoint } from 'planck';
+import { createTractor, touchingGround, CAT_GROUND, CAT_VEHICLE, CAT_CARGO } from './vehicle.js';
 import { createPumpkins, markLost } from './cargo.js';
+import { LEVELS, buildRoad } from './levels.js';
 
 export const STEP = 1 / 60;
 const VEL_ITERS = 8;
-const POS_ITERS = 3;
-
-// Test road: flat start, then hills that slowly get bigger, flat finish, walls at both ends.
-export function terrainPoints(length = 420) {
-  const pts = [
-    { x: -20, y: 12 },
-    { x: -20, y: 0 },
-  ];
-  for (let x = -19; x <= length; x += 1) {
-    const ramp = Math.min(1, Math.max(0, (x - 12) / 60)) * Math.min(1, Math.max(0, (length - 15 - x) / 20));
-    const amp = 1.2 + (x / length) * 2.5;
-    const y = ramp * amp * (Math.sin(x * 0.08) + 0.5 * Math.sin(x * 0.19 + 1) + 0.25 * Math.sin(x * 0.41 + 2));
-    pts.push({ x, y });
-  }
-  pts.push({ x: length, y: 12 });
-  return pts;
-}
+const POS_ITERS = 4;
 
 export const groundYAt = (pts, x) => {
   for (let i = 1; i < pts.length; i++) {
@@ -32,28 +17,58 @@ export const groundYAt = (pts, x) => {
   return 0;
 };
 
-export function createGame({ pumpkins = 6 } = {}) {
+// Plank bridge hinged to the ground at both ends. It sags and bounces under the tractor.
+function createBridge(world, ground, { x0, x1, y }) {
+  const n = Math.ceil((x1 - x0) / 0.8);
+  const w = (x1 - x0) / n;
+  const planks = [];
+  let prev = ground;
+  for (let i = 0; i < n; i++) {
+    const plank = world.createBody({ type: 'dynamic', position: Vec2(x0 + w * (i + 0.5), y - 0.08) });
+    plank.createFixture(Box(w / 2, 0.08), {
+      density: 4,
+      friction: 0.9,
+      filterCategoryBits: CAT_GROUND,
+      filterMaskBits: CAT_VEHICLE | CAT_CARGO,
+      userData: { kind: 'plank' },
+    });
+    world.createJoint(new RevoluteJoint({}, prev, plank, Vec2(x0 + w * i, y - 0.08)));
+    planks.push(plank);
+    prev = plank;
+  }
+  world.createJoint(new RevoluteJoint({}, prev, ground, Vec2(x1, y - 0.08)));
+  return planks;
+}
+
+export function createGame(levelIndex = 0) {
+  const level = LEVELS[levelIndex];
   const world = new World({ gravity: Vec2(0, -10) });
-  const pts = terrainPoints();
+  const road = buildRoad(level);
   const ground = world.createBody();
-  ground.createFixture(Chain(pts.map((p) => Vec2(p.x, p.y)), false), {
+  ground.createFixture(Chain(road.pts.map((p) => Vec2(p.x, p.y)), false), {
     friction: 0.9,
     filterCategoryBits: CAT_GROUND,
     userData: { kind: 'ground' },
   });
+  const planks = road.bridges.flatMap((b) => createBridge(world, ground, b));
   const tractor = createTractor(world, 4, 0);
-  const cargo = createPumpkins(world, tractor.bed, pumpkins);
+  const cargo = createPumpkins(world, tractor.bed, level.pumpkins);
   const g = {
+    levelIndex,
+    level,
     world,
-    pts,
+    pts: road.pts,
+    bridges: road.bridges,
+    planks,
     tractor,
     cargo,
-    finishX: pts[pts.length - 2].x - 8,
+    finishX: road.finishX,
     time: 0,
-    status: 'drive', // drive | won | crashed | empty
+    status: 'drive', // drive | won | crashed | spilled
+    stars: 0,
     endAt: 0,
     flippedFor: 0,
-    events: [], // {type:'lost'|'crash'|'finish'} for effects and sound later
+    events: [], // {type:'lost'|'crashed'|'spilled'|'won'} for effects and sound later
     pendingLost: new Set(),
     cabHit: false,
   };
@@ -66,13 +81,20 @@ export function createGame({ pumpkins = 6 } = {}) {
     const pair = (x, y) => (ka === x && kb === y ? [a, b] : kb === x && ka === y ? [b, a] : null);
     const pg = pair('pumpkin', 'ground');
     if (pg) g.pendingLost.add(pg[0].getBody().getUserData());
-    if (pair('cab', 'ground')) g.cabHit = true;
+    if (pair('cab', 'ground') || pair('cab', 'plank')) g.cabHit = true;
   });
   return g;
 }
 
 export const delivered = (g) => g.cargo.filter((p) => !p.lost).length;
 export const wrapAngle = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+
+// 1 star: finished with at least `need` pumpkins. 2: all pumpkins. 3: all pumpkins within par time.
+export function starsFor(level, left, time) {
+  if (left < level.need) return 0;
+  if (left < level.pumpkins) return 1;
+  return time <= level.par ? 3 : 2;
+}
 
 const GAS_SPEED = 17; // rear wheel rad/s (r 0.65 m → ~40 km/h top speed)
 const REAR_TORQUE = 48;
@@ -128,8 +150,11 @@ export function stepGame(g, input) {
   const a = Math.abs(wrapAngle(t.chassis.getAngle()));
   g.flippedFor = a > 1.75 ? g.flippedFor + STEP : 0;
   if (g.cabHit || g.flippedFor > 1.2) end(g, 'crashed');
-  else if (g.cargo.length && delivered(g) === 0) end(g, 'empty');
-  else if (t.chassis.getPosition().x >= g.finishX) end(g, 'won');
+  else if (delivered(g) < g.level.need) end(g, 'spilled');
+  else if (t.chassis.getPosition().x >= g.finishX) {
+    g.stars = starsFor(g.level, delivered(g), g.time);
+    end(g, 'won');
+  }
 }
 
 function end(g, status) {

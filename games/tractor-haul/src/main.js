@@ -1,5 +1,6 @@
 import './style.css';
 import { createGame, stepGame, delivered, groundYAt, STEP } from './physics.js';
+import { LEVELS } from './levels.js';
 import { createInput } from './input.js';
 import { drawSky, worldTransform, drawGround, drawFlag, drawBodies, drawHud, drawBanner } from './render.js';
 
@@ -8,8 +9,10 @@ const ctx = canvas.getContext('2d');
 
 const cam = { x: 0, y: 2, ppm: 40, w: 0, h: 0 };
 let game;
-function restart() {
-  game = createGame();
+let levelIndex = 0;
+function restart(index = levelIndex) {
+  levelIndex = (index + LEVELS.length) % LEVELS.length;
+  game = createGame(levelIndex);
   const p = game.tractor.chassis.getPosition();
   cam.x = p.x + 2;
   cam.y = p.y + 1.5;
@@ -18,7 +21,11 @@ restart();
 
 const input = createInput((code) => {
   if (code === 'KeyR') restart();
-  else if ((code === 'Enter' || code === 'Space') && game.status !== 'drive' && game.time - game.endAt > 0.6) restart();
+  else if ((code === 'Enter' || code === 'Space') && game.status !== 'drive' && game.time - game.endAt > 0.6)
+    restart(game.status === 'won' ? levelIndex + 1 : levelIndex);
+  // level skipping for testing; the level select screen comes in step 4
+  else if (import.meta.env.DEV && code === 'BracketRight') restart(levelIndex + 1);
+  else if (import.meta.env.DEV && code === 'BracketLeft') restart(levelIndex - 1);
 });
 
 function resize() {
@@ -34,7 +41,7 @@ resize();
 const END_TEXT = {
   won: ['Delivered!', '#ffd36e'],
   crashed: ['Crashed!', '#ff6b5a'],
-  empty: ['All pumpkins lost!', '#ff6b5a'],
+  spilled: ['Too many pumpkins lost!', '#ff6b5a'],
 };
 
 let acc = 0;
@@ -64,19 +71,21 @@ function frame(now) {
   drawGround(ctx, cam, game.pts);
   drawFlag(ctx, game.finishX, groundYAt(game.pts, game.finishX));
   drawBodies(ctx, game.world, cam.ppm);
+  const L = game.level;
   drawHud(ctx, [
-    `Pumpkins ${delivered(game)} / ${game.cargo.length}`,
+    `Level ${levelIndex + 1}: ${L.name}`,
+    `Pumpkins ${delivered(game)} / ${game.cargo.length}   (need ${L.need})   Par ${L.par} s`,
     `Distance ${Math.max(0, p.x).toFixed(0)} / ${game.finishX.toFixed(0)} m`,
     `Speed ${Math.abs(vx * 3.6).toFixed(0)} km/h   Time ${(game.status === 'drive' ? game.time : game.endAt).toFixed(1)} s`,
     `FPS ${fps.toFixed(0)}`,
-    '→ / D: gas   ← / A: brake & reverse   R: restart',
+    '→ / D: gas   ← / A: brake & reverse   R: restart' + (import.meta.env.DEV ? '   [ ]: level' : ''),
   ]);
   if (game.status !== 'drive') {
     const [title, color] = END_TEXT[game.status];
-    const sub =
-      game.status === 'won'
-        ? `${delivered(game)} of ${game.cargo.length} pumpkins in ${game.endAt.toFixed(1)} s  ·  Enter: drive again`
-        : 'Enter / R: try again';
+    const won = game.status === 'won';
+    const sub = won
+      ? `${'★'.repeat(game.stars)}${'☆'.repeat(3 - game.stars)}   ${delivered(game)} of ${game.cargo.length} pumpkins in ${game.endAt.toFixed(1)} s  ·  Enter: next level  ·  R: retry`
+      : 'Enter / R: try again';
     drawBanner(ctx, cam.w, cam.h, title, sub, color);
   }
   requestAnimationFrame(frame);
@@ -91,5 +100,8 @@ if (import.meta.env.DEV) {
     input,
     cam,
     restart,
+    get levelIndex() {
+      return levelIndex;
+    },
   };
 }

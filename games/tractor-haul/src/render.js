@@ -55,6 +55,7 @@ const COLORS = {
   drawbar: ['#555', '#222'],
   pumpkin: ['#f08a24', '#8a4310'],
   tyre: ['#2f2f2f', '#111'],
+  plank: ['#b98a52', '#5a3a1c'],
 };
 
 export function drawBodies(ctx, world, ppm) {
