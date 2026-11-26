@@ -52,7 +52,8 @@ const player = createPlayer(map.start.x + 0.15, map.start.y + 0.1);
 /**
  * Layout option A: the play area keeps its 20:11 shape.
  * Portrait phone → play area on top, controls in the free space below.
- * Landscape / desktop → play area as large as fits, touch buttons float over its bottom corners.
+ * Landscape phone → side strips for the buttons (left: ← →, right: jump), so nothing covers the level.
+ * Desktop (no touch) → play area as large as fits.
  */
 function resize() {
   view.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -63,36 +64,45 @@ function resize() {
 
   const aspect = COLS / ROWS;
   const portraitControls = input.touchMode && view.h > view.w * 1.1;
-  let maxH = view.h;
-  if (portraitControls) maxH = view.h * 0.62; // leave room for the controls below
+  const sideControls = input.touchMode && !portraitControls;
 
-  area.w = Math.min(view.w, maxH * aspect);
+  // free region the play area must fit in
+  let left = 0;
+  let right = view.w;
+  let maxH = view.h;
+  let r = 0; // landscape button radius
+  if (portraitControls) maxH = view.h * 0.62; // leave room for the controls below
+  if (sideControls) {
+    r = Math.min(view.h * 0.1, 52);
+    left = r * 4.4; // two buttons side by side + margins
+    right = view.w - r * 2.6; // one bigger jump button + margin
+  }
+
+  area.w = Math.min(right - left, maxH * aspect);
   area.tile = Math.floor(area.w / COLS);
   area.w = area.tile * COLS;
   area.h = area.tile * ROWS;
-  area.x = Math.round((view.w - area.w) / 2);
+  area.x = Math.round(left + (right - left - area.w) / 2);
   // portrait: play area near the top (a slim band above it is kept for the HUD), controls below
   area.y = portraitControls ? Math.round(view.h * 0.08) : Math.round((view.h - area.h) / 2);
 
   buttons = [];
-  if (!input.touchMode) return;
   if (portraitControls) {
     const top = area.y + area.h;
     const zoneH = view.h - top;
-    const r = Math.min(zoneH * 0.28, view.w * 0.13);
+    const br = Math.min(zoneH * 0.28, view.w * 0.13);
     const cy = top + zoneH * 0.5;
     buttons = [
-      { name: 'left', x: view.w * 0.17, y: cy, r },
-      { name: 'right', x: view.w * 0.17 + r * 2.4, y: cy, r },
-      { name: 'jump', x: view.w * 0.82, y: cy, r: r * 1.1 },
+      { name: 'left', x: view.w * 0.17, y: cy, r: br },
+      { name: 'right', x: view.w * 0.17 + br * 2.4, y: cy, r: br },
+      { name: 'jump', x: view.w * 0.82, y: cy, r: br * 1.1 },
     ];
-  } else {
-    const r = Math.min(view.h * 0.11, 64);
-    const cy = view.h - r * 1.35;
+  } else if (sideControls) {
+    const cy = view.h - r * 1.6;
     buttons = [
-      { name: 'left', x: r * 1.4, y: cy, r },
-      { name: 'right', x: r * 1.4 + r * 2.3, y: cy, r },
-      { name: 'jump', x: view.w - r * 1.5, y: cy, r: r * 1.1 },
+      { name: 'left', x: r * 1.1, y: cy, r },
+      { name: 'right', x: r * 3.25, y: cy, r },
+      { name: 'jump', x: view.w - r * 1.3, y: cy, r: r * 1.1 },
     ];
   }
 }
