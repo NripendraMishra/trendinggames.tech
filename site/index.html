@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TrendingGames.tech – Free Online Games, No Download</title>
+    <meta name="description" content="Free browser games you can play instantly on your phone or computer. No download, no sign-up. Puzzle and platformer games like Rickshaw Jam and Trap Temple." />
+    <link rel="canonical" href="https://trendinggames.tech/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#1c1410" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TrendingGames.tech" />
+    <meta property="og:title" content="TrendingGames.tech – Free Online Games, No Download" />
+    <meta property="og:description" content="Free browser games you can play instantly on your phone or computer. No download, no sign-up." />
+    <meta property="og:url" content="https://trendinggames.tech/" />
+    <meta property="og:image" content="https://trendinggames.tech/img/trap-temple.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "Free online games",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "item": { "@type": "VideoGame", "name": "Trap Temple", "url": "https://trendinggames.tech/trap-temple/", "genre": "Platformer", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/trap-temple.jpg" } },
+          { "@type": "ListItem", "position": 2, "item": { "@type": "VideoGame", "name": "Rickshaw Jam", "url": "https://trendinggames.tech/rickshaw-jam/", "genre": "Puzzle", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/rickshaw-jam.jpg" } }
+        ]
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #1c1410;
+        --card: #2a1f18;
+        --line: rgba(255, 243, 220, 0.1);
+        --text: #fff3dc;
+        --muted: rgba(255, 243, 220, 0.66);
+        --gold: #ffd36e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      header .wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 64px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 20px;
+        text-decoration: none;
+        letter-spacing: -0.01em;
+      }
+      .logo span {
+        color: var(--gold);
+      }
+      .hero {
+        padding: 44px 0 28px;
+      }
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: clamp(28px, 5vw, 44px);
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+      }
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 18px;
+        max-width: 560px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 20px;
+        padding-bottom: 48px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        text-decoration: none;
+        transition:
+          transform 0.15s ease,
+          border-color 0.15s ease;
+      }
+      a.card:hover,
+      a.card:focus-visible {
+        transform: translateY(-3px);
+        border-color: rgba(255, 211, 110, 0.6);
+        outline: none;
+      }
+      .thumb {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: #000;
+      }
+      .thumb img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        padding: 3px 9px;
+        border-radius: 99px;
+        background: var(--gold);
+        color: #2a1d14;
+        font-size: 12px;
+        font-weight: 800;
+      }
+      .body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 16px 18px 18px;
+        flex: 1;
+      }
+      .body h2 {
+        margin: 0;
+        font-size: 21px;
+      }
+      .body p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        flex: 1;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .tags span {
+        padding: 2px 9px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .play {
+        align-self: flex-start;
+        margin-top: 10px;
+        padding: 9px 22px;
+        border-radius: 10px;
+        background: var(--gold);
+        color: #2a1d14;
+        font-weight: 800;
+      }
+      .soon {
+        justify-content: center;
+        align-items: center;
+        min-height: 240px;
+        padding: 24px;
+        text-align: center;
+        border-style: dashed;
+        background: transparent;
+      }
+      .soon h2 {
+        margin: 0 0 6px;
+        font-size: 19px;
+      }
+      .soon p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 22px 0 32px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="logo" href="/">
+          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ffd36e" /><path d="M11 10l13 6-13 6z" fill="#2a1d14" /></svg>
+          <b>Trending<span>Games</span></b>
+        </a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero">
+        <h1>Free games. No download. No sign-up.</h1>
+        <p>Quick puzzle and action games that play great on your phone and your computer. Tap a game and you are playing in seconds.</p>
+      </section>
+
+      <section class="grid" aria-label="Games">
+        <a class="card" href="/trap-temple/">
+          <div class="thumb">
+            <img src="/img/trap-temple.jpg" width="640" height="360" alt="Trap Temple: an explorer in a sandstone temple with two doors" />
+            <span class="badge">New</span>
+          </div>
+          <div class="body">
+            <h2>Trap Temple</h2>
+            <p>A temple where nothing is what it seems. Fake doors, falling floors and sneaky spikes. Can you clear all 15 rooms?</p>
+            <div class="tags"><span>Platformer</span><span>15 levels</span><span>Phone &amp; PC</span></div>
+            <span class="play">Play</span>
+          </div>
+        </a>
+
+        <a class="card" href="/rickshaw-jam/">
+          <div class="thumb">
+            <img src="/img/rickshaw-jam.jpg" width="640" height="360" alt="Rickshaw Jam: a grid full of colourful auto-rickshaws in a traffic jam" />
+          </div>
+          <div class="body">
+            <h2>Rickshaw Jam</h2>
+            <p>Clear the traffic jam! Tap each auto-rickshaw to drive it out, but pick the order well: a crash costs you a heart.</p>
+            <div class="tags"><span>Puzzle</span><span>30 levels</span><span>Phone &amp; PC</span></div>
+            <span class="play">Play</span>
+          </div>
+        </a>
+
+        <div class="card soon">
+          <div>
+            <h2>More games coming soon</h2>
+            <p>New games are added regularly. Bookmark this page!</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">© 2026 TrendingGames.tech · Free online games</div>
+    </footer>
+  </body>
+</html>
