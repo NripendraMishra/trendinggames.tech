@@ -118,34 +118,3 @@ export function drawBodies(ctx, world, ppm) {
     ctx.restore();
   }
 }
-
-export function drawHud(ctx, lines) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.font = `600 ${Math.round(14 * devicePixelRatio)}px system-ui, sans-serif`;
-  ctx.textBaseline = 'top';
-  lines.forEach((t, i) => {
-    const y = (10 + i * 20) * devicePixelRatio;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillText(t, 13 * devicePixelRatio, y + devicePixelRatio);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(t, 12 * devicePixelRatio, y);
-  });
-}
-
-export function drawBanner(ctx, w, h, text, sub, color = '#ffd36e') {
-  const d = devicePixelRatio;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  ctx.fillRect(0, h / 2 - 54 * d, w, 108 * d);
-  ctx.fillStyle = color;
-  ctx.font = `800 ${Math.round(34 * d)}px system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 - 14 * d);
-  if (sub) {
-    ctx.fillStyle = '#fff';
-    ctx.font = `600 ${Math.round(16 * d)}px system-ui, sans-serif`;
-    ctx.fillText(sub, w / 2, h / 2 + 26 * d);
-  }
-  ctx.textAlign = 'left';
-}

@@ -63,7 +63,8 @@ export function createGame(levelIndex = 0) {
     tractor,
     cargo,
     finishX: road.finishX,
-    time: 0,
+    time: 0, // level clock: starts at the first gas / brake press
+    started: false,
     status: 'drive', // drive | won | crashed | spilled
     stars: 0,
     endAt: 0,
@@ -131,8 +132,9 @@ export function stepGame(g, input) {
   const inAir = !touchingGround(t.rear) && !touchingGround(t.front) && !touchingGround(t.chassis);
   if (inAir && (gas || brake)) t.chassis.applyTorque(gas ? AIR_TORQUE : -AIR_TORQUE, true);
 
+  if (!g.started && (gas || brake)) g.started = true;
   g.world.step(STEP, VEL_ITERS, POS_ITERS);
-  g.time += STEP;
+  if (g.started) g.time += STEP;
 
   // pumpkins: lost when they touch the ground or end up far from the bed
   const bedPos = t.bed.getPosition();
