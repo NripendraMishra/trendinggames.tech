@@ -1,8 +1,9 @@
 // Trap Temple — game state, levels, death/restart, main loop.
 import { createInput } from './input.js';
-import { COLS, ROWS, fellOut, parseLevel, touchesDoor, touchesSpike } from './level.js';
+import { COLS, ROWS, doorBox, fellOut, overlap, parseLevel, touchesSpike } from './level.js';
 import { LEVELS } from './levels.js';
 import { createPlayer, stepPlayer } from './player.js';
+import { createTraps, doorCell, doorReady, drawTraps, makeSolid, onBump, updateTraps } from './traps.js';
 import {
   COLORS,
   drawBackdrop,
@@ -36,6 +37,8 @@ const game = {
   index: 0,
   level: null,
   player: null,
+  traps: null, // trap runtime state (fresh on every spawn)
+  solid: null, // stone + trap cells
   state: 'play', // 'play' | 'dead' | 'exit' | 'done'
   timer: 0,
   fadeIn: 0,
@@ -50,6 +53,8 @@ const game = {
 function spawn() {
   const { start } = game.level;
   game.player = createPlayer(start.x + 0.15, start.y + 0.1);
+  game.traps = createTraps(game.level); // dying resets every trap
+  game.solid = makeSolid(game.level, game.traps);
 }
 
 function loadLevel(index) {
@@ -197,12 +202,21 @@ function update(dt) {
   acc += dt;
   const p = game.player;
   const lv = game.level;
+  const traps = game.traps;
+  const bump = (c, r) => onBump(traps, c, r);
   while (acc >= STEP && game.state === 'play') {
-    stepPlayer(p, { left: input.left, right: input.right, jump: input.jump, jumpPressed: pendingJump }, STEP, lv.solid);
+    const inp = { left: input.left, right: input.right, jump: input.jump, jumpPressed: pendingJump };
+    stepPlayer(p, inp, STEP, game.solid, bump);
     pendingJump = false; // a press counts once
     acc -= STEP;
-    if (touchesSpike(lv, p) || fellOut(lv, p)) die();
-    else if (touchesDoor(lv, p)) reachDoor();
+    const trapHit = updateTraps(traps, p, STEP, game.solid);
+    if (traps.shake) {
+      game.shake = Math.max(game.shake, traps.shake);
+      traps.shake = 0;
+    }
+    const d = doorCell(traps);
+    if (trapHit || touchesSpike(lv, p) || fellOut(lv, p)) die();
+    else if (doorReady(traps) && overlap(p, doorBox(d.c, d.r))) reachDoor();
   }
 }
 
@@ -215,16 +229,18 @@ function draw() {
   }
   const lv = game.level;
   drawBackdrop(ctx, area);
-  drawDoor(ctx, area, lv.door, game.time);
+  drawDoor(ctx, area, doorCell(game.traps), game.time);
   drawSpikes(ctx, area, lv.spikes);
-  drawTiles(ctx, area, lv);
+  drawTiles(ctx, area, { rows: ROWS, cols: COLS, solid: lv.stone });
+  drawTraps(ctx, area, game.traps, game.time, drawDoor);
   if (game.state === 'play' || game.state === 'exit') drawPlayer(ctx, area, game.player);
   drawBits(ctx, area, game.bits);
 
   // level-1 style hints: point at the door, and show the keys until the player moves
   if (lv.hint && game.state !== 'done') {
     const t = area.tile;
-    drawPointer(ctx, area, area.x + (lv.door.c + 0.5) * t, area.y + (lv.door.r - 0.75) * t, lv.hint, game.time);
+    const d = doorCell(game.traps);
+    drawPointer(ctx, area, area.x + (d.c + 0.5) * t, area.y + (d.r - 0.75) * t, lv.hint, game.time);
   }
   if (game.index === 0 && !game.moved && !input.touchMode) {
     const t = area.tile;

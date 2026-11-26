@@ -37,9 +37,10 @@ const approach = (v, target, step) => (v < target ? Math.min(v + step, target) :
 
 /**
  * One fixed physics step.
- * input = { left, right, jump, jumpPressed }, solidAt(col, row) → boolean.
+ * input = { left, right, jump, jumpPressed }, solidAt(col, row) → boolean,
+ * onBump(col, row) → optional, called for each solid cell the player runs or jumps into.
  */
-export function stepPlayer(p, input, dt, solidAt) {
+export function stepPlayer(p, input, dt, solidAt, onBump) {
   p.justLanded = false;
   p.justJumped = false;
 
@@ -68,7 +69,7 @@ export function stepPlayer(p, input, dt, solidAt) {
 
   // move X, resolve against tiles
   p.x += p.vx * dt;
-  forEachSolid(p, solidAt, (c) => {
+  forEachSolid(p, solidAt, onBump, (c) => {
     if (p.vx > 0) p.x = c - p.w;
     else if (p.vx < 0) p.x = c + 1;
     p.vx = 0;
@@ -78,7 +79,7 @@ export function stepPlayer(p, input, dt, solidAt) {
   const wasGround = p.onGround;
   p.onGround = false;
   p.y += p.vy * dt;
-  forEachSolid(p, solidAt, (c, r) => {
+  forEachSolid(p, solidAt, onBump, (c, r) => {
     if (p.vy > 0) {
       p.y = r - p.h;
       p.onGround = true;
@@ -97,7 +98,7 @@ export function stepPlayer(p, input, dt, solidAt) {
 }
 
 /** Calls hit(col, row) for every solid tile overlapping the player box. */
-function forEachSolid(p, solidAt, hit) {
+function forEachSolid(p, solidAt, onBump, hit) {
   const e = 1e-6;
   const c0 = Math.floor(p.x);
   const c1 = Math.floor(p.x + p.w - e);
@@ -106,6 +107,7 @@ function forEachSolid(p, solidAt, hit) {
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
       if (solidAt(c, r)) {
+        onBump?.(c, r);
         hit(c, r);
         return; // one resolve per axis is enough at these step sizes
       }
