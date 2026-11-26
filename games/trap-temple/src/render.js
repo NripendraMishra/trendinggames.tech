@@ -318,16 +318,6 @@ export function drawBits(ctx, area, bits) {
 
 // ---------------- screens and UI ----------------
 
-/** Pause + mute icons in the top wall (row 0), right side. */
-export function iconRects(area) {
-  const t = area.tile;
-  const s = Math.max(22, t * 0.8);
-  const y = area.y + (t - s) / 2;
-  const pause = { name: 'pause', x: area.x + area.w - t * 0.15 - s, y, w: s, h: s };
-  const mute = { name: 'mute', x: pause.x - s - t * 0.15, y, w: s, h: s };
-  return { pause, mute };
-}
-
 export function drawIcons(ctx, icons, { muted, showPause }) {
   const draw = (b, fn) => {
     ctx.fillStyle = 'rgba(42,29,20,0.55)';
@@ -397,7 +387,7 @@ export function drawQuip(ctx, area, x, y, text, alpha) {
 export function layoutMenu(area, items, top = 0.56) {
   const t = area.tile;
   const w = Math.min(area.w * 0.6, t * 7.5);
-  const h = Math.max(36, t * 1.05);
+  const h = Math.max(44, t * 1.05); // at least finger-sized
   const gap = h * 0.28;
   return items.map((it, i) => ({ ...it, x: area.x + (area.w - w) / 2, y: area.y + area.h * top + i * (h + gap), w, h }));
 }
@@ -409,13 +399,18 @@ export function layoutMenu(area, items, top = 0.56) {
 export function drawPanel(ctx, area, opts) {
   const t = area.tile;
   const cx = area.x + area.w / 2;
-  ctx.fillStyle = 'rgba(20,12,6,0.78)';
+  ctx.fillStyle = area.opaque ? 'rgba(20,12,6,0.9)' : 'rgba(20,12,6,0.78)';
   ctx.fillRect(area.x, area.y, area.w, area.h);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const ts = Math.round(t * (opts.titleSize ?? 1.0));
+  let ts = Math.round(t * (opts.titleSize ?? 1.0));
   ctx.font = `900 ${ts}px system-ui, sans-serif`;
+  const fit = (area.w * 0.86) / ctx.measureText(opts.title).width; // narrow phones: shrink to fit
+  if (fit < 1) {
+    ts = Math.floor(ts * fit);
+    ctx.font = `900 ${ts}px system-ui, sans-serif`;
+  }
   const wob = opts.time ? Math.sin(opts.time * 2) * 0.03 : 0;
   ctx.save();
   ctx.translate(cx, area.y + area.h * (opts.titleY ?? 0.28));

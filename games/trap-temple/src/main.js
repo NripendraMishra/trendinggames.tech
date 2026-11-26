@@ -22,7 +22,6 @@ import {
   drawQuip,
   drawSpikes,
   drawTiles,
-  iconRects,
   layoutMenu,
 } from './render.js';
 
@@ -77,9 +76,14 @@ const ctx = canvas.getContext('2d');
 const view = { w: 0, h: 0, dpr: 1 };
 const area = { x: 0, y: 0, w: 0, h: 0, tile: 0 }; // play area in CSS px
 let buttons = []; // touch buttons: [{ name, x, y, r }]
+let mode = 'desktop'; // 'desktop' | 'portrait' | 'landscape' (the last two = touch layouts)
+const icons = { pause: null, mute: null }; // [x, y, w, h] rects of the pause / sound icons
+const panel = { x: 0, y: 0, w: 0, h: 0, tile: 0 }; // where menus are drawn (whole screen on touch)
+let rotateHint = null; // portrait: { x, y } of the "turn your phone" hint
 let menu = []; // buttons of the screen on show, rebuilt every frame: [{ label, action, primary, x, y, w, h }]
 
-const input = createInput(canvas, () => buttons);
+// touch buttons only work while playing — on menus a tap goes to the menu buttons
+const input = createInput(canvas, () => (playing() ? buttons : []));
 
 const game = {
   index: 0,
@@ -225,12 +229,17 @@ function toggleMute() {
 
 const playing = () => game.state === 'play' || game.state === 'dead' || game.state === 'exit';
 
-function pause() {
+function pause(silent = false) {
   if (!playing()) return;
   game.pausedFrom = game.state;
   game.state = 'paused';
-  sfx.click();
+  if (!silent) sfx.click();
 }
+
+// switching apps / tabs pauses the game (phones: a call, a notification...)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause(true);
+});
 
 const ACTIONS = {
   play: () => startRun(false),
@@ -277,13 +286,14 @@ function menuItems() {
   return [];
 }
 
-const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+// pad = extra forgiving margin for fingers
+const inside = (b, x, y, pad = 0) => x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
 
 // clicks / taps outside the touch buttons: icons and menu buttons
 input.onTap = (x, y) => {
-  const icons = iconRects(area);
-  if (inside(icons.mute, x, y)) return toggleMute();
-  if (playing() && inside(icons.pause, x, y)) return pause();
+  const pad = mode === 'desktop' ? 0 : 8;
+  if (inside(icons.mute, x, y, pad)) return toggleMute();
+  if (playing() && inside(icons.pause, x, y, pad)) return pause();
   const b = menu.find((m) => inside(m, x, y));
   if (b) runAction(b.action);
 };
@@ -320,6 +330,8 @@ function resize() {
   const aspect = COLS / ROWS;
   const portraitControls = input.touchMode && view.h > view.w * 1.1;
   const sideControls = input.touchMode && !portraitControls;
+  mode = portraitControls ? 'portrait' : sideControls ? 'landscape' : 'desktop';
+  const safe = safeInsets(); // notch / home bar
 
   // free region the play area must fit in
   let left = 0;
@@ -329,8 +341,8 @@ function resize() {
   if (portraitControls) maxH = view.h * 0.62; // leave room for the controls below
   if (sideControls) {
     r = Math.min(view.h * 0.1, 52);
-    left = r * 4.4; // two buttons side by side + margins
-    right = view.w - r * 2.6; // one bigger jump button + margin
+    left = safe.left + r * 4.4; // two buttons side by side + margins
+    right = view.w - safe.right - r * 2.6; // one bigger jump button + margin
   }
 
   area.w = Math.min(right - left, maxH * aspect);
@@ -339,27 +351,70 @@ function resize() {
   area.h = area.tile * ROWS;
   area.x = Math.round(left + (right - left - area.w) / 2);
   // portrait: play area near the top (a slim band above it is kept for the HUD), controls below
-  area.y = portraitControls ? Math.round(view.h * 0.08) : Math.round((view.h - area.h) / 2);
+  area.y = portraitControls ? Math.round(Math.max(view.h * 0.08, safe.top + 48)) : Math.round((view.h - area.h) / 2);
+
+  // pause / sound icons: in the top wall on desktop; finger-sized and outside the level on touch
+  if (portraitControls) {
+    const s = 40;
+    const y = area.y - s - 4;
+    icons.pause = { x: view.w - safe.right - 8 - s, y, w: s, h: s };
+    icons.mute = { x: icons.pause.x - s - 10, y, w: s, h: s };
+  } else if (sideControls) {
+    const s = Math.min(44, r * 1.1);
+    const x = view.w - safe.right - r * 1.3 - s / 2; // above the jump button
+    icons.pause = { x, y: safe.top + 10, w: s, h: s };
+    icons.mute = { x, y: safe.top + 20 + s, w: s, h: s };
+  } else {
+    const t = area.tile;
+    const s = Math.max(22, t * 0.8);
+    const y = area.y + (t - s) / 2;
+    icons.pause = { x: area.x + area.w - t * 0.15 - s, y, w: s, h: s };
+    icons.mute = { x: icons.pause.x - s - t * 0.15, y, w: s, h: s };
+  }
+
+  // menus: inside the play area on desktop, the whole screen on touch (the play area can be tiny there)
+  if (input.touchMode) {
+    Object.assign(panel, { x: 0, y: 0, w: view.w, h: view.h, opaque: true });
+    panel.tile = Math.floor(Math.min(view.w / 13, view.h / 11, 44));
+  } else {
+    Object.assign(panel, area, { opaque: false });
+  }
 
   buttons = [];
+  rotateHint = null;
   if (portraitControls) {
     const top = area.y + area.h;
-    const zoneH = view.h - top;
+    const zoneH = view.h - top - safe.bottom;
     const br = Math.min(zoneH * 0.28, view.w * 0.13);
-    const cy = top + zoneH * 0.5;
+    const cy = top + zoneH * 0.55;
+    rotateHint = { x: view.w / 2, y: top + Math.min(zoneH * 0.14, 40) };
     buttons = [
       { name: 'left', x: view.w * 0.17, y: cy, r: br },
       { name: 'right', x: view.w * 0.17 + br * 2.4, y: cy, r: br },
       { name: 'jump', x: view.w * 0.82, y: cy, r: br * 1.1 },
     ];
   } else if (sideControls) {
-    const cy = view.h - r * 1.6;
+    const cy = view.h - safe.bottom - r * 1.6;
     buttons = [
-      { name: 'left', x: r * 1.1, y: cy, r },
-      { name: 'right', x: r * 3.25, y: cy, r },
-      { name: 'jump', x: view.w - r * 1.3, y: cy, r: r * 1.1 },
+      { name: 'left', x: safe.left + r * 1.1, y: cy, r },
+      { name: 'right', x: safe.left + r * 3.25, y: cy, r },
+      { name: 'jump', x: view.w - safe.right - r * 1.3, y: cy, r: r * 1.1 },
     ];
   }
+}
+
+/** Safe-area insets (notch, rounded corners, home bar) in CSS px — read through a hidden probe element. */
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
 }
 
 let acc = 0;
@@ -476,30 +531,31 @@ function draw() {
     drawQuip(ctx, area, area.x + game.quip.x * t, area.y + game.quip.y * t, game.quip.text, game.quip.t / 0.35);
   }
 
-  const icons = iconRects(area);
   if (game.state !== 'title') {
-    const inset = area.x + area.w - icons.mute.x + t * 0.25;
+    const inset = mode === 'desktop' ? area.x + area.w - icons.mute.x + t * 0.25 : undefined;
     drawHud(ctx, area, { level: game.index + 1, name: lv.name, deaths: game.deaths, deathPop: game.deathPop, inset });
   }
 
   if (game.state === 'exit') drawFade(ctx, area, 1 - game.timer / EXIT_FADE);
   drawFade(ctx, area, game.fadeIn);
 
-  menu = layoutMenu(area, menuItems(), game.state === 'paused' ? 0.42 : 0.56);
-  const keysHelp = input.touchMode ? '' : '← → run  ·  Space jump  ·  Esc pause  ·  M sound';
+  // controls zone (portrait): nudge toward landscape, where the level is much bigger
+  if (rotateHint && playing()) drawCaption(ctx, area, rotateHint.x, rotateHint.y, '↻ Turn your phone sideways for a bigger view', 0.7);
+
+  menu = layoutMenu(panel, menuItems(), game.state === 'paused' ? 0.42 : 0.56);
+  const keysHelp = mode === 'desktop' ? '← → run  ·  Space jump  ·  Esc pause  ·  M sound' : mode === 'portrait' ? '↻ Turn your phone sideways for a bigger view' : '';
   if (game.state === 'title') {
     const sub = progress.best === null ? 'Nothing here is what it seems.' : `Best clear: ${deathsText(progress.best)}`;
-    drawPanel(ctx, area, { title: 'TRAP TEMPLE', titleSize: 1.7, titleColor: '#ffd36e', titleY: 0.26, sub, buttons: menu, footer: keysHelp, time: game.time });
+    drawPanel(ctx, panel, { title: 'TRAP TEMPLE', titleSize: 1.7, titleColor: '#ffd36e', titleY: 0.26, sub, buttons: menu, footer: keysHelp, time: game.time });
   } else if (game.state === 'paused') {
-    drawPanel(ctx, area, { title: 'Paused', titleY: 0.24, buttons: menu, footer: keysHelp });
+    drawPanel(ctx, panel, { title: 'Paused', titleY: 0.24, buttons: menu, footer: keysHelp });
   } else if (game.state === 'done') {
     const sub = [`Deaths: ${game.deaths}`, game.newBest ? 'New best!' : `Best: ${deathsText(progress.best)}`];
-    drawPanel(ctx, area, { title: 'Temple Cleared!', titleColor: '#ffd36e', titleY: 0.22, subY: 0.36, sub, buttons: menu, time: game.time });
+    drawPanel(ctx, panel, { title: 'Temple Cleared!', titleColor: '#ffd36e', titleY: 0.22, subY: 0.36, sub, buttons: menu, time: game.time });
   }
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); // UI below does not shake
   drawIcons(ctx, icons, { muted: isMuted(), showPause: playing() });
-
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  drawButtons(ctx, buttons, { left: input.left, right: input.right, jump: input.jump });
+  if (playing()) drawButtons(ctx, buttons, { left: input.left, right: input.right, jump: input.jump });
 }
 
 let lastT = performance.now();
@@ -527,6 +583,14 @@ if (import.meta.env.DEV) {
     game,
     input,
     area,
+    panel,
+    icons,
+    get mode() {
+      return mode;
+    },
+    get buttons() {
+      return buttons;
+    },
     progress,
     resize,
     loadLevel,

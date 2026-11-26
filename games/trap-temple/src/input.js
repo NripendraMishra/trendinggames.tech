@@ -57,6 +57,8 @@ export function createInput(canvas, getButtons) {
     return b ? b.name : null;
   }
 
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // long press on Android
+
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch' && !input.touchMode) input.touchMode = true;
     const name = buttonAt(e.clientX, e.clientY);
