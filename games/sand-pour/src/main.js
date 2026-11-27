@@ -8,7 +8,7 @@ import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube, PER_
 import { setMuted, setSceneVolume, setSand, sfx } from './sound.js';
 import { createPours, clearPours, startPour, updatePours, busy, poseTarget, drawStream, STREAM_G } from './pour.js';
 import { layout, hitSpot, drawBackdrop, drawBottleShadow, drawBottle } from './render.js';
-import { drawTopBar, drawCard, drawTitle, titleDemoArea, drawSelect, hitButton, createFx, burst, updateFx, drawFx } from './ui.js';
+import { unit, drawTopBar, topBarText, drawCard, drawTitle, titleDemoArea, drawSelect, hitButton, createFx, burst, updateFx, drawFx } from './ui.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -53,7 +53,7 @@ const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
 const continueLevel = () => Math.max(Math.min(progress.last, unlockedCount() - 1), unlockedCount() - 1);
 
 // ---------- state ----------
-const ui = { w: 0, h: 0, dpr: 1 };
+const ui = { w: 0, h: 0, dpr: 1, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
 const P = createPours();
 const fx = createFx();
 let screen = 'title'; // title | select | game
@@ -214,6 +214,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (i >= 0) tapBottle(i);
   else picked = -1;
 });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // long press on Android
 canvas.addEventListener('pointermove', (e) => {
   const b = buttonAt(e.clientX, e.clientY);
   hotButton = b ? b.id : null;
@@ -260,12 +261,26 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'game' && phase === 'play') setPaused(true);
 });
 
+/** Safe-area insets (notch, rounded corners, home bar) in CSS px — read through a hidden probe element. */
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+}
 function resize() {
   ui.dpr = Math.min(2, window.devicePixelRatio || 1);
   ui.w = window.innerWidth;
   ui.h = window.innerHeight;
   canvas.width = Math.round(ui.w * ui.dpr);
   canvas.height = Math.round(ui.h * ui.dpr);
+  ui.safe = safeInsets();
 }
 addEventListener('resize', resize);
 resize();
@@ -391,9 +406,15 @@ let last = performance.now();
 
 function bottleArea() {
   if (screen === 'title') return titleDemoArea(ui);
-  const top = Math.min(ui.h * 0.16, 110);
-  return { x: ui.w * 0.04, y: top, w: ui.w * 0.92, h: ui.h - top - ui.h * 0.04 };
+  // below the top bar (its text moves under the buttons on narrow screens) and inside the safe area
+  const S = ui.safe;
+  const bar = topBarText(ctx, ui, levelTitle(), `${TXT.movesLeft}: 99`).bottom;
+  const top = Math.max(Math.min(ui.h * 0.16, 110), bar + unit(ui) * 0.4);
+  const w = ui.w - S.left - S.right;
+  return { x: S.left + w * 0.04, y: top, w: w * 0.92, h: ui.h - S.bottom - top - ui.h * 0.04 };
 }
+
+const levelTitle = () => `${TXT.level} ${levelIndex + 1}: ${game.level.name}`;
 
 function update(dt) {
   screenT += dt;
@@ -504,7 +525,7 @@ function draw() {
     ctx,
     ui,
     {
-      title: `${TXT.level} ${levelIndex + 1}: ${game.level.name}`,
+      title: levelTitle(),
       movesLabel: TXT.movesLeft,
       left: Math.max(0, L.max - game.moves),
       stars: starsFor(game.level, game.moves),

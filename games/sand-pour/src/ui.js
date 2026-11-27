@@ -202,31 +202,62 @@ export function drawStars(ctx, x, y, size, lit) {
 /** A rounded corner button size for the current screen. */
 const buttonH = (u) => Math.round(Math.max(36, Math.min(52, u * 2)));
 
+/** Safe-area insets (notch, rounded corners, home bar) in CSS px; main.js keeps ui.safe up to date. */
+const safeOf = (ui) => ui.safe || { top: 0, right: 0, bottom: 0, left: 0 };
+/** y of the row of buttons at the top of every screen. */
+const topY = (ui) => safeOf(ui).top + Math.max(10, Math.min(ui.h * 0.03, 22));
+const sidePad = (u) => Math.round(Math.max(10, u * 0.6));
+
+/**
+ * Where the top bar's text goes: between the buttons when it fits, else on its own lines under them (upright
+ * phones). Returns { y, bottom }: the y of the level name and the bottom of the whole bar.
+ */
+export function topBarText(ctx, ui, title, movesLine) {
+  const u = unit(ui);
+  const S = safeOf(ui);
+  const top = topY(ui);
+  const bh = buttonH(u);
+  const pad = sidePad(u);
+  const left = S.left + pad + Math.round(bh * 2.6); // undo's right edge
+  const right = ui.w - S.right - pad - bh * 3 - pad * 1.2; // mute's left edge
+  const free = Math.min(ui.w / 2 - left, right - ui.w / 2) - u * 0.4;
+  ctx.save();
+  ctx.font = `800 ${Math.round(u * 1.15)}px ${FONT}`;
+  let need = ctx.measureText(title).width;
+  ctx.font = `700 ${Math.round(u * 0.85)}px ${FONT}`;
+  need = Math.max(need, ctx.measureText(movesLine).width + u * 0.42 * 6.8);
+  ctx.restore();
+  const y = need / 2 <= free ? top : top + bh + u * 0.5;
+  return { y, bottom: y + u * 2.5 };
+}
+
 /**
  * The top bar while playing: level name, moves left and a little star meter showing how many stars the moves
  * so far still allow; undo at the top left, restart and pause at the top right. Returns its buttons.
  */
 export function drawTopBar(ctx, ui, info, hot) {
   const u = unit(ui);
-  const top = Math.max(10, Math.min(ui.h * 0.03, 22));
+  const S = safeOf(ui);
+  const top = topY(ui);
+  const line = `${info.movesLabel}: ${info.left}`;
+  const ty = topBarText(ctx, ui, info.title, line).y;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillStyle = COL.text;
   ctx.font = `800 ${Math.round(u * 1.15)}px ${FONT}`;
-  ctx.fillText(info.title, ui.w / 2, top);
+  ctx.fillText(info.title, ui.w / 2, ty);
   ctx.font = `700 ${Math.round(u * 0.85)}px ${FONT}`;
   ctx.fillStyle = info.left <= 3 ? COL.textBad : COL.textSoft;
-  const line = `${info.movesLabel}: ${info.left}`;
   const lw = ctx.measureText(line).width;
   const ss = u * 0.42;
   const sx = ui.w / 2 - (lw + ss * 6.8) / 2;
   ctx.textAlign = 'left';
-  ctx.fillText(line, sx, top + u * 1.6);
-  for (let i = 0; i < 3; i++) drawStar(ctx, sx + lw + ss * 1.7 + i * ss * 2.3, top + u * 1.6 + u * 0.47, ss, i < info.stars ? 1 : 0);
+  ctx.fillText(line, sx, ty + u * 1.6);
+  for (let i = 0; i < 3; i++) drawStar(ctx, sx + lw + ss * 1.7 + i * ss * 2.3, ty + u * 1.6 + u * 0.47, ss, i < info.stars ? 1 : 0);
   const bh = buttonH(u);
-  const pad = Math.round(Math.max(10, u * 0.6));
-  const undo = { id: 'undo', x: pad, y: top, w: Math.round(bh * 2.6), h: bh };
-  const pause = { id: 'pause', x: ui.w - pad - bh, y: top, w: bh, h: bh };
+  const pad = sidePad(u);
+  const undo = { id: 'undo', x: S.left + pad, y: top, w: Math.round(bh * 2.6), h: bh };
+  const pause = { id: 'pause', x: ui.w - S.right - pad - bh, y: top, w: bh, h: bh };
   const retry = { id: 'retry', x: pause.x - bh - pad * 0.6, y: top, w: bh, h: bh };
   const mute = { id: 'mute', x: retry.x - bh - pad * 0.6, y: top, w: bh, h: bh };
   drawButton(ctx, mute, '', { kind: 'soft', icon: info.muted ? 'mute' : 'sound', hot: hot === 'mute' });
@@ -348,7 +379,7 @@ function drawSandTitle(ctx, text, x, y, size) {
 export function drawTitle(ctx, ui, t, info, hot) {
   const u = unit(ui);
   const size = Math.min(ui.w * 0.13, ui.h * 0.13, 110);
-  const ty = Math.max(size * 0.75, ui.h * 0.13);
+  const ty = safeOf(ui).top + Math.max(size * 0.75, ui.h * 0.13);
   drawSandTitle(ctx, t.title, ui.w / 2, ty, size);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -375,9 +406,8 @@ export function drawTitle(ctx, ui, t, info, hot) {
     ctx.textAlign = 'left';
     ctx.fillText(line, lx + ss * 2.6, ly + u * 0.05);
   }
-  const top = Math.max(10, Math.min(ui.h * 0.03, 22));
   const sb = buttonH(u);
-  const mute = { id: 'mute', x: ui.w - Math.round(Math.max(10, u * 0.6)) - sb, y: top, w: sb, h: sb };
+  const mute = { id: 'mute', x: ui.w - safeOf(ui).right - sidePad(u) - sb, y: topY(ui), w: sb, h: sb };
   drawButton(ctx, mute, '', { kind: 'soft', icon: info.muted ? 'mute' : 'sound', hot: hot === 'mute' });
   return [play, levels, mute];
 }
@@ -385,10 +415,12 @@ export function drawTitle(ctx, ui, t, info, hot) {
 /** Where the title's demo bottles go: below the buttons. */
 export function titleDemoArea(ui) {
   const u = unit(ui);
+  const S = safeOf(ui);
   const size = Math.min(ui.w * 0.13, ui.h * 0.13, 110);
-  const ty = Math.max(size * 0.75, ui.h * 0.13);
+  const ty = S.top + Math.max(size * 0.75, ui.h * 0.13);
   const top = ty + size * 0.62 + u * 1.6 + Math.max(44, Math.min(62, u * 2.5)) + u * 2.2;
-  return { x: ui.w * 0.08, y: top, w: ui.w * 0.84, h: Math.max(60, ui.h - top - ui.h * 0.03) };
+  const w = ui.w - S.left - S.right;
+  return { x: S.left + w * 0.08, y: top, w: w * 0.84, h: Math.max(60, ui.h - S.bottom - top - ui.h * 0.03) };
 }
 
 /**
@@ -397,10 +429,11 @@ export function titleDemoArea(ui) {
  */
 export function drawSelect(ctx, ui, t, s, hot) {
   const u = unit(ui);
-  const top = Math.max(10, Math.min(ui.h * 0.03, 22));
+  const S = safeOf(ui);
+  const top = topY(ui);
   const bh = buttonH(u);
-  const pad = Math.round(Math.max(10, u * 0.6));
-  const back = { id: 'back', x: pad, y: top, w: bh, h: bh };
+  const pad = sidePad(u);
+  const back = { id: 'back', x: S.left + pad, y: top, w: bh, h: bh };
   drawButton(ctx, back, '', { kind: 'soft', icon: 'home', hot: hot === 'back' });
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -414,18 +447,18 @@ export function drawSelect(ctx, ui, t, s, hot) {
   const lw = ctx.measureText(line).width;
   ctx.textAlign = 'right';
   ctx.fillStyle = COL.textSoft;
-  ctx.fillText(line, ui.w - pad, top + bh / 2);
-  drawStar(ctx, ui.w - pad - lw - ss * 1.4, top + bh / 2, ss, 1);
+  ctx.fillText(line, ui.w - S.right - pad, top + bh / 2);
+  drawStar(ctx, ui.w - S.right - pad - lw - ss * 1.4, top + bh / 2, ss, 1);
 
   const n = s.stars.length;
   const cols = ui.w >= ui.h ? 5 : 4;
   const rows = Math.ceil(n / cols);
   const areaY = top + bh + u * 1.2;
-  const areaH = ui.h - areaY - u * 1.2;
-  const areaW = Math.min(ui.w - pad * 2, u * 40);
+  const areaH = ui.h - S.bottom - areaY - u * 1.2;
+  const areaW = Math.min(ui.w - S.left - S.right - pad * 2, u * 40);
   const gap = u * 0.7;
   const tile = Math.min((areaW - gap * (cols - 1)) / cols, (areaH - gap * (rows - 1)) / rows, u * 6.5);
-  const gx = ui.w / 2 - (cols * tile + (cols - 1) * gap) / 2;
+  const gx = S.left + (ui.w - S.left - S.right) / 2 - (cols * tile + (cols - 1) * gap) / 2;
   const gy = areaY + (areaH - (rows * tile + (rows - 1) * gap)) / 2;
   const out = [back];
   for (let i = 0; i < n; i++) {
