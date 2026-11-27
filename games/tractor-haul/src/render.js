@@ -56,17 +56,23 @@ const COLORS = {
   pumpkin: ['#f08a24', '#8a4310'],
   tyre: ['#2f2f2f', '#111'],
   plank: ['#b98a52', '#5a3a1c'],
+  chunk: ['#f08a24', '#8a4310'],
 };
 
-export function drawBodies(ctx, world, ppm) {
+// clock: game simulation time, used to fade out the halves of broken pumpkins
+export function drawBodies(ctx, world, ppm, clock = 0, chunkLife = 3) {
   ctx.lineWidth = 2 / ppm;
   ctx.lineJoin = 'round';
   for (let b = world.getBodyList(); b; b = b.getNext()) {
     if (!b.isDynamic()) continue;
     const p = b.getPosition();
-    const lost = b.getUserData()?.lost;
+    const data = b.getUserData();
+    const cargo = data && 'lostAt' in data ? data : null;
+    let alpha = cargo?.lost ? 0.55 : 1; // fallen out: faded
+    if (data?.chunk) alpha = Math.max(0, Math.min(1, chunkLife - (clock - data.born)));
+    if (alpha <= 0) continue;
     ctx.save();
-    ctx.globalAlpha = lost ? 0.55 : 1;
+    ctx.globalAlpha = alpha;
     ctx.translate(p.x, p.y);
     ctx.rotate(b.getAngle());
     for (let f = b.getFixtureList(); f; f = f.getNext()) {
@@ -104,6 +110,28 @@ export function drawBodies(ctx, world, ppm) {
         ctx.fill();
         ctx.strokeStyle = line;
         ctx.stroke();
+        if (kind === 'chunk') {
+          // the cut face: pale flesh with a few seeds, near the straight edge at local x = 0
+          // (planck re-orders polygon vertices, so find the cut edge by value)
+          const vs = v.slice(0, s.m_count);
+          const far = vs.reduce((m, q) => (Math.abs(q.x) > Math.abs(m.x) ? q : m));
+          const dir = Math.sign(far.x);
+          const edge = vs.filter((q) => Math.abs(q.x) < 1e-4).map((q) => q.y);
+          const top = Math.max(...edge);
+          const bottom = Math.min(...edge);
+          ctx.beginPath();
+          ctx.moveTo(0, top * 0.8);
+          ctx.quadraticCurveTo(dir * 0.17, 0, 0, bottom * 0.8);
+          ctx.closePath();
+          ctx.fillStyle = '#ffd27a';
+          ctx.fill();
+          ctx.fillStyle = '#fff6dc';
+          for (const sy of [-0.07, 0, 0.07]) {
+            ctx.beginPath();
+            ctx.ellipse(dir * 0.05, sy, 0.025, 0.017, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         if (kind === 'pumpkin') {
           ctx.beginPath();
           ctx.moveTo(0, v[2].y * 0.9);

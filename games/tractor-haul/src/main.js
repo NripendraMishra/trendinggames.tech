@@ -1,8 +1,9 @@
 import './style.css';
-import { createGame, stepGame, delivered, groundYAt, STEP } from './physics.js';
+import { createGame, stepGame, delivered, groundYAt, STEP, CHUNK_LIFE } from './physics.js';
 import { LEVELS } from './levels.js';
 import { createInput } from './input.js';
 import { drawSky, worldTransform, drawGround, drawFlag, drawBodies } from './render.js';
+import { createFx, spawnCrack, updateFx, clearFx, shakeOffset, drawFx, drawPops } from './fx.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint } from './ui.js';
 
 const canvas = document.getElementById('game');
@@ -48,6 +49,7 @@ const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
 // ---------- state ----------
 const ui = { w: 0, h: 0, dpr: 1 };
 const cam = { x: 0, y: 2, ppm: 40, w: 0, h: 0 };
+const fx = createFx();
 let state = 'title'; // title | select | play | paused | result
 let levelIndex = progress.last;
 let game;
@@ -65,6 +67,7 @@ function loadLevel(i) {
   cam.y = p.y + 1.5;
   endReal = 0;
   result = null;
+  clearFx(fx);
 }
 loadLevel(levelIndex);
 
@@ -158,7 +161,7 @@ function rawScreen() {
     const left = delivered(game);
     if (game.status === 'won') {
       const tips = {
-        1: 'Deliver every pumpkin for ★★',
+        1: 'Deliver every pumpkin, none cracked, for ★★',
         2: `Every pumpkin within ${L.par} s for ★★★`,
         3: result.newBest ? 'New best time!' : 'Perfect delivery!',
       };
@@ -181,7 +184,7 @@ function rawScreen() {
       titleColor: UI.red,
       sub: crashed
         ? ['The tractor flipped over.', 'Ease off the gas on steep hills.']
-        : [`You need at least ${L.need} pumpkins.`, 'Slow down before bumps and hill tops.'],
+        : [`You need at least ${L.need} whole pumpkins.`, 'Hard bumps and jumps crack them: slow down!'],
       buttons: [
           { label: 'Try Again', action: 'restart', primary: true },
           { label: 'Levels', action: 'levels' },
@@ -262,7 +265,9 @@ function update(dt) {
     stepGame(game, state === 'play' ? input : IDLE);
     acc -= STEP;
   }
-  game.events.length = 0; // effects and sound hook in here later
+  for (const e of game.events) if (e.type === 'crack') spawnCrack(fx, e.x, e.y, e.vx, e.vy);
+  game.events.length = 0; // sound hooks in here later
+  updateFx(fx, dt);
   if (game.status !== 'drive') {
     if (!result) recordResult();
     endReal += dt;
@@ -281,10 +286,13 @@ function update(dt) {
 function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the UI pass below leaves a dpr scale behind
   drawSky(ctx, cam.w, cam.h);
-  worldTransform(ctx, cam);
-  drawGround(ctx, cam, game.pts);
+  const sh = shakeOffset(fx);
+  const view = { ...cam, x: cam.x + sh.x, y: cam.y + sh.y };
+  worldTransform(ctx, view);
+  drawGround(ctx, view, game.pts);
   drawFlag(ctx, game.finishX, groundYAt(game.pts, game.finishX));
-  drawBodies(ctx, game.world, cam.ppm);
+  drawBodies(ctx, game.world, cam.ppm, game.clock, CHUNK_LIFE);
+  drawFx(ctx, fx);
 
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   const L = game.level;
@@ -298,9 +306,15 @@ function draw() {
       progress: Math.max(0, Math.min(1, (game.tractor.chassis.getPosition().x - 4) / (game.finishX - 4))),
       time: game.status === 'drive' ? game.time : game.endAt,
       par: L.par,
+      icons: hudIcons(),
     });
+    const toScreen = (x, y) => ({
+      x: ((x - view.x) * view.ppm + view.w / 2) / ui.dpr,
+      y: (view.h / 2 - (y - view.y) * view.ppm) / ui.dpr,
+    });
+    drawPops(ctx, fx, toScreen, unit(ui));
   }
-  if (state === 'play' && levelIndex === 0 && !game.started) drawHint(ctx, ui, 'Hold → or D to drive. Go slow over bumps!', 1);
+  if (state === 'play' && levelIndex === 0 && !game.started) drawHint(ctx, ui, 'Hold → or D to drive. Hard bumps crack pumpkins!', 1);
   if (state === 'select') {
     drawLevels(ctx, ui, levelGrid(), {
       stars: progress.stars,
@@ -315,6 +329,16 @@ function draw() {
     if (s) drawPanel(ctx, ui, { ...s, hover });
   }
   drawIcons(ctx, icons(), { muted: progress.muted, showPause: state === 'play' });
+}
+
+// HUD pumpkins: whole ones first, then lost ones in the order they went; a just-lost one flashes
+function hudIcons() {
+  const ok = game.cargo.filter((p) => !p.lost);
+  const gone = game.cargo.filter((p) => p.lost).sort((a, b) => a.lostAt - b.lostAt);
+  return [
+    ...ok.map(() => ({ state: 'ok', flash: 0 })),
+    ...gone.map((p) => ({ state: p.cracked ? 'cracked' : 'lost', flash: Math.max(0, 1 - (game.time - p.lostAt) / 0.7) })),
+  ];
 }
 
 function frame(now) {

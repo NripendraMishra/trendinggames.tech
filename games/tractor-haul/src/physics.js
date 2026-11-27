@@ -1,10 +1,15 @@
 // Game rules on top of planck.js (Box2D port). Units are metres, y points UP.
 import { World, Vec2, Chain, Box, RevoluteJoint } from 'planck';
 import { createTractor, touchingGround, CAT_GROUND, CAT_VEHICLE, CAT_CARGO } from './vehicle.js';
-import { createPumpkins, markLost } from './cargo.js';
+import { createPumpkins, markLost, splitPumpkin } from './cargo.js';
 import { LEVELS, buildRoad } from './levels.js';
 
 export const STEP = 1 / 60;
+// A pumpkin cracks (and no longer counts) on a hit that is both fast (approach speed at the contact,
+// m/s) and hard (speed change from the contact impulse, m/s). Needing both filters out the impulse
+// noise of pumpkins resting in a stacked load, which can be large while nothing actually hits.
+// An object so the level checker can try other values.
+export const CRACK = { speed: 4.5, dv: 7 };
 const VEL_ITERS = 8;
 const POS_ITERS = 4;
 
@@ -64,6 +69,7 @@ export function createGame(levelIndex = 0) {
     cargo,
     finishX: road.finishX,
     time: 0, // level clock: starts at the first gas / brake press
+    clock: 0, // simulation time since the level was created (drives effects)
     started: false,
     status: 'drive', // drive | won | crashed | spilled
     stars: 0,
@@ -71,6 +77,8 @@ export function createGame(levelIndex = 0) {
     flippedFor: 0,
     events: [], // {type:'lost'|'crashed'|'spilled'|'won'} for effects and sound later
     pendingLost: new Set(),
+    pendingCrack: new Set(),
+    chunks: [], // halves of cracked pumpkins: { body, born }
     cabHit: false,
   };
 
@@ -83,6 +91,30 @@ export function createGame(levelIndex = 0) {
     const pg = pair('pumpkin', 'ground');
     if (pg) g.pendingLost.add(pg[0].getBody().getUserData());
     if (pair('cab', 'ground') || pair('cab', 'plank')) g.cabHit = true;
+  });
+  // hard, fast hits crack pumpkins that are still loaded
+  world.on('pre-solve', (contact) => {
+    const a = contact.getFixtureA();
+    const b = contact.getFixtureB();
+    if (a.getUserData()?.kind !== 'pumpkin' && b.getUserData()?.kind !== 'pumpkin') return;
+    const wm = contact.getWorldManifold(null);
+    let speed = 0;
+    for (let i = 0; i < contact.getManifold().pointCount; i++) {
+      const va = a.getBody().getLinearVelocityFromWorldPoint(wm.points[i]);
+      const vb = b.getBody().getLinearVelocityFromWorldPoint(wm.points[i]);
+      speed = Math.max(speed, -((vb.x - va.x) * wm.normal.x + (vb.y - va.y) * wm.normal.y));
+    }
+    contact.approachSpeed = speed;
+  });
+  world.on('post-solve', (contact, impulse) => {
+    if (!(contact.approachSpeed > CRACK.speed)) return;
+    const n = impulse.normalImpulses;
+    const sum = n[0] + (contact.getManifold().pointCount > 1 ? n[1] : 0);
+    for (const f of [contact.getFixtureA(), contact.getFixtureB()]) {
+      if (f.getUserData()?.kind !== 'pumpkin') continue;
+      const p = f.getBody().getUserData();
+      if (!p.lost && sum / f.getBody().getMass() > CRACK.dv) g.pendingCrack.add(p);
+    }
   });
   return g;
 }
@@ -101,7 +133,10 @@ const GAS_SPEED = 17; // rear wheel rad/s (r 0.65 m → ~40 km/h top speed)
 const REAR_TORQUE = 48;
 const FRONT_TORQUE = 14;
 const BACK_SPEED = 8;
+const BRAKE_REAR = 20;
+const BRAKE_FRONT = 8;
 const AIR_TORQUE = 26; // lean control while all tractor wheels are in the air
+export const CHUNK_LIFE = 3; // seconds a broken half stays (it fades out over the last one)
 
 export function stepGame(g, input) {
   const t = g.tractor;
@@ -115,8 +150,14 @@ export function stepGame(g, input) {
     t.rearJoint.setMaxMotorTorque(REAR_TORQUE);
     t.frontJoint.setMotorSpeed((-GAS_SPEED * rearR) / frontR);
     t.frontJoint.setMaxMotorTorque(FRONT_TORQUE);
+  } else if (brake && t.chassis.getLinearVelocity().x > 0.6) {
+    // brakes: hold the wheels with limited torque (about half a g), so braking alone does not crack the load
+    t.rearJoint.setMotorSpeed(0);
+    t.rearJoint.setMaxMotorTorque(BRAKE_REAR);
+    t.frontJoint.setMotorSpeed(0);
+    t.frontJoint.setMaxMotorTorque(BRAKE_FRONT);
   } else if (brake) {
-    // brakes, then slow reverse once stopped
+    // (almost) stopped: slow reverse
     t.rearJoint.setMotorSpeed(BACK_SPEED);
     t.rearJoint.setMaxMotorTorque(REAR_TORQUE);
     t.frontJoint.setMotorSpeed((BACK_SPEED * rearR) / frontR);
@@ -135,8 +176,25 @@ export function stepGame(g, input) {
   if (!g.started && (gas || brake)) g.started = true;
   g.world.step(STEP, VEL_ITERS, POS_ITERS);
   if (g.started) g.time += STEP;
+  g.clock += STEP;
 
-  // pumpkins: lost when they touch the ground or end up far from the bed
+  // pumpkins: a hard hit breaks one into two halves that fly apart and fade away,
+  // or one is lost when it touches the ground or ends up far from the bed
+  for (const p of g.pendingCrack) {
+    if (p.lost) continue;
+    p.lost = true;
+    p.cracked = true;
+    p.lostAt = g.time;
+    const pos = p.body.getPosition();
+    const v = p.body.getLinearVelocity();
+    g.events.push({ type: 'crack', x: pos.x, y: pos.y, vx: v.x, vy: v.y });
+    for (const body of splitPumpkin(g.world, p)) {
+      body.getUserData().born = g.clock;
+      g.chunks.push({ body, born: g.clock });
+    }
+  }
+  g.pendingCrack.clear();
+  while (g.chunks.length && g.clock - g.chunks[0].born > CHUNK_LIFE) g.world.destroyBody(g.chunks.shift().body);
   const bedPos = t.bed.getPosition();
   for (const p of g.cargo) {
     if (p.lost) continue;

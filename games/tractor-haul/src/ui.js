@@ -248,17 +248,38 @@ export function drawIcons(ctx, icons, { muted, showPause }) {
   });
 }
 
-function pumpkinIcon(ctx, x, y, r, state) {
-  // state: 'ok' | 'lost'
-  ctx.fillStyle = state === 'ok' ? UI.pumpkin : 'rgba(255,243,220,0.18)';
+function pumpkinIcon(ctx, x, y, r, state, flash = 0) {
+  // state: 'ok' | 'cracked' | 'lost' (fell out); flash 1 → 0 right after it was lost
+  if (flash > 0) {
+    ctx.fillStyle = `rgba(232,67,58,${0.75 * flash})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r * (1.2 + 0.6 * (1 - flash)), 0, Math.PI * 2);
+    ctx.fill();
+    r *= 1 + 0.35 * flash;
+  }
+  const fills = { ok: UI.pumpkin, cracked: 'rgba(196,112,44,0.7)', lost: 'rgba(255,243,220,0.18)' };
+  ctx.fillStyle = fills[state];
   ctx.beginPath();
   ctx.ellipse(x, y, r, r * 0.82, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = state === 'ok' ? '#8a4310' : 'rgba(255,243,220,0.3)';
+  ctx.strokeStyle = state === 'ok' ? '#8a4310' : state === 'cracked' ? 'rgba(90,40,8,0.8)' : 'rgba(255,243,220,0.3)';
   ctx.lineWidth = Math.max(1, r * 0.14);
   ctx.beginPath();
   ctx.ellipse(x, y, r * 0.42, r * 0.82, 0, 0, Math.PI * 2);
   ctx.stroke();
+  if (state === 'cracked') {
+    // a jagged dark split down the middle
+    ctx.strokeStyle = '#2a1206';
+    ctx.lineWidth = Math.max(1.5, r * 0.2);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.1, y - r * 0.95);
+    ctx.lineTo(x + r * 0.25, y - r * 0.4);
+    ctx.lineTo(x - r * 0.2, y + r * 0.05);
+    ctx.lineTo(x + r * 0.2, y + r * 0.5);
+    ctx.lineTo(x - r * 0.05, y + r * 0.95);
+    ctx.stroke();
+  }
   if (state === 'ok') {
     ctx.strokeStyle = '#3f7a2a';
     ctx.lineWidth = Math.max(1.5, r * 0.22);
@@ -271,7 +292,7 @@ function pumpkinIcon(ctx, x, y, r, state) {
 
 /**
  * Top-left HUD: level name, pumpkin icons (with a mark at the "need" count), progress bar, timer vs par.
- * hud = { level, name, left, total, need, progress 0..1, time, par }
+ * hud = { level, name, left, total, need, progress 0..1, time, par, icons? [{ state, flash }] }
  */
 export function drawHud(ctx, ui, hud, inset = { top: 0, left: 0 }) {
   const u = unit(ui);
@@ -292,7 +313,10 @@ export function drawHud(ctx, ui, hud, inset = { top: 0, left: 0 }) {
   y += u * 1.6;
   const r = u * 0.55;
   const step = r * 2.5;
-  for (let i = 0; i < hud.total; i++) pumpkinIcon(ctx, x + r + i * step, y, r, i < hud.left ? 'ok' : 'lost');
+  for (let i = 0; i < hud.total; i++) {
+    const ic = hud.icons?.[i] ?? { state: i < hud.left ? 'ok' : 'lost', flash: 0 };
+    pumpkinIcon(ctx, x + r + i * step, y, r, ic.state, ic.flash);
+  }
   const nx = x + r + (hud.need - 1) * step;
   ctx.fillStyle = hud.left < hud.need + 1 ? UI.red : 'rgba(255,243,220,0.7)';
   ctx.beginPath();
