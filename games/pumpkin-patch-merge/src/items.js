@@ -1,4 +1,5 @@
-// The merge chain, drawn in code: 1 seed → 2 sprout → 3 vine → 4 blossom → 5 pumpkin → 6 prize pumpkin.
+// The merge chain, drawn in code: 1 seed → 2 sprout → 3 vine → 4 blossom → 5 pumpkin → 6 prize pumpkin,
+// plus 7 weed and 8 rock (see sim.js).
 // Every item is drawn around (0, 0) in a cell of size s; drawItem moves, scales and lifts it.
 import { COL } from './theme.js';
 
@@ -6,8 +7,8 @@ const TAU = Math.PI * 2;
 
 // ground shadow per tier: [y, rx, ry] as parts of the cell size
 // how big each tier is drawn (small plants are scaled up so they read well in the cell)
-const SIZE = [0, 1.32, 1.3, 1.14, 1.1, 1.16, 1.02];
-const SHADOW = [null, [0.17, 0.2, 0.07], [0.22, 0.24, 0.07], [0.27, 0.28, 0.08], [0.27, 0.29, 0.08], [0.27, 0.27, 0.08], [0.33, 0.34, 0.09]];
+const SIZE = [0, 1.32, 1.3, 1.14, 1.1, 1.16, 1.02, 1.15, 1.1];
+const SHADOW = [null, [0.17, 0.2, 0.07], [0.22, 0.24, 0.07], [0.27, 0.28, 0.08], [0.27, 0.29, 0.08], [0.27, 0.27, 0.08], [0.33, 0.34, 0.09], [0.22, 0.25, 0.07], [0.2, 0.33, 0.09]];
 
 /**
  * Draw tier `tier` centred at (x, y) in a cell of size s.
@@ -33,7 +34,7 @@ export function drawItem(ctx, tier, x, y, s, t = 0, phase = 0, k = 1, lift = 0) 
   ctx.restore();
 }
 
-const DRAW = [null, seeds, sprout, vine, blossom, pumpkinPlant, prizePumpkin];
+const DRAW = [null, seeds, sprout, vine, blossom, pumpkinPlant, prizePumpkin, weed, rock];
 
 // ---------- tier 1: a pair of pumpkin seeds ----------
 function seeds(ctx, s) {
@@ -341,5 +342,121 @@ function sparkle(ctx, x, y, r) {
   ctx.quadraticCurveTo(x, y, x, y + r);
   ctx.quadraticCurveTo(x, y, x - r, y);
   ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+}
+
+// ---------- 7: weed ----------
+function jaggedLeaf(ctx, x, y, len, wid, ang) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  const n = 8;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    ctx.lineTo(len * u, -wid * Math.sin(Math.PI * u) * (i % 2 ? 1 : 0.5));
+  }
+  for (let i = n - 1; i >= 1; i--) {
+    const u = i / n;
+    ctx.lineTo(len * u, wid * Math.sin(Math.PI * u) * (i % 2 ? 1 : 0.5));
+  }
+  ctx.closePath();
+  ctx.fillStyle = COL.weed;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, len * 0.05);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = COL.weedLine;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(len * 0.05, 0);
+  ctx.lineTo(len * 0.85, 0);
+  ctx.strokeStyle = COL.weedDark;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function weed(ctx, s, sway) {
+  const gy = s * 0.2;
+  ctx.fillStyle = COL.mound;
+  ctx.beginPath();
+  ctx.ellipse(0, gy, s * 0.2, s * 0.06, 0, 0, TAU);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(0, gy - s * 0.01);
+  ctx.rotate(sway * 1.3);
+  for (const [a, l] of [
+    [-0.95, 0.24],
+    [-0.05, 0.24],
+    [-0.75, 0.3],
+    [-0.25, 0.3],
+    [-0.52, 0.27],
+  ])
+    jaggedLeaf(ctx, 0, 0, s * l, s * 0.07, Math.PI * a);
+  // thistle head on a thin stalk
+  ctx.strokeStyle = COL.weedDark;
+  ctx.lineWidth = Math.max(1, s * 0.025);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(s * 0.06, -s * 0.2, s * 0.03, -s * 0.38);
+  ctx.stroke();
+  ctx.fillStyle = COL.weed;
+  ctx.beginPath();
+  ctx.ellipse(s * 0.03, -s * 0.37, s * 0.045, s * 0.05, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = COL.weedLine;
+  ctx.stroke();
+  ctx.strokeStyle = COL.thistle;
+  ctx.lineWidth = Math.max(1, s * 0.018);
+  ctx.beginPath();
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI * (0.15 + (0.7 * i) / 8);
+    ctx.moveTo(s * 0.03, -s * 0.4);
+    ctx.lineTo(s * 0.03 + Math.cos(a) * s * 0.075, -s * 0.4 + Math.sin(a) * s * 0.075);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- 8: rock ----------
+const ROCK_R = [1, 0.86, 0.95, 0.8, 0.9, 1.04, 0.92, 0.84, 0.97];
+
+function rock(ctx, s) {
+  const rx = s * 0.33;
+  const ry = s * 0.24;
+  const cy = s * 0.04;
+  ctx.beginPath();
+  ROCK_R.forEach((k, i) => {
+    const a = (i / ROCK_R.length) * TAU;
+    const px = Math.cos(a) * rx * k;
+    const py = cy + Math.sin(a) * ry * k * (Math.sin(a) > 0 ? 0.7 : 1);
+    if (i) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  });
+  ctx.closePath();
+  const g = ctx.createLinearGradient(-rx, cy - ry, rx * 0.5, cy + ry);
+  g.addColorStop(0, COL.rockLight);
+  g.addColorStop(0.55, COL.rock);
+  g.addColorStop(1, COL.rockDark);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, s * 0.022);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = COL.rockLine;
+  ctx.stroke();
+  // crack and moss
+  ctx.beginPath();
+  ctx.moveTo(rx * 0.15, cy - ry * 0.8);
+  ctx.lineTo(rx * 0.05, cy - ry * 0.35);
+  ctx.lineTo(rx * 0.25, cy - ry * 0.05);
+  ctx.lineWidth = Math.max(1, s * 0.015);
+  ctx.stroke();
+  ctx.fillStyle = COL.moss;
+  ctx.beginPath();
+  ctx.ellipse(-rx * 0.45, cy - ry * 0.55, rx * 0.22, ry * 0.16, -0.4, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = COL.shine;
+  ctx.beginPath();
+  ctx.ellipse(-rx * 0.2, cy - ry * 0.55, rx * 0.12, ry * 0.08, -0.3, 0, TAU);
   ctx.fill();
 }

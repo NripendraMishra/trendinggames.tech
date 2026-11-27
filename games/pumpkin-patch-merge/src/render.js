@@ -1,20 +1,9 @@
 // Layout of the patch and drawing of everything that is not an item: meadow, wooden bed, soil cells, highlights, HUD.
 import { COL } from './theme.js';
+import { rng } from './sim.js';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 const TAU = Math.PI * 2;
-
-/** Small seeded random, so the meadow and the soil look the same every frame. */
-export function rng(seed) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Where the patch goes inside the free area (room is kept above for orders and below for the seed bag). */
 export function layout(area, cols, rows) {
