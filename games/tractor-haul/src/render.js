@@ -2,7 +2,8 @@
 // All code-drawn (no image files). World drawing uses metres with y up (see worldTransform);
 // the backdrop is drawn in screen pixels and scrolls slower than the world (parallax).
 
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
+import * as Night from './horror.js';
 
 // ---------- small helpers ----------
 const hash = (n) => {
@@ -52,6 +53,7 @@ export function worldTransform(ctx, cam) {
 
 // ---------- backdrop (screen pixels) ----------
 export function drawBackdrop(ctx, cam, seed = 0) {
+  if (HORROR) return Night.nightBackdrop(ctx, cam, seed, hillBand);
   const { w, h, ppm } = cam;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, COL.skyTop);
@@ -112,6 +114,7 @@ function hillBand(ctx, cam, { factor, base, amp, color, seed, trees }) {
   ctx.fillStyle = color;
   ctx.fill();
   if (!trees) return;
+  if (HORROR) return Night.nightHillProps(ctx, cam, { factor, seed, horizon, scale, hAt, uAt });
   // trees every few metres of this band, placed by a hash so they stay put while scrolling
   const step = 4;
   const u0 = Math.floor(uAt(-40) / step);
@@ -307,6 +310,7 @@ export function drawFinish(ctx, finishX, groundAt) {
     fillStroke(ctx, COL.hay, COL.hayLine, 0.05);
   }
 
+  if (HORROR) return Night.graveyardGate(ctx, finishX, groundAt);
   // finish flag
   const y = groundAt(finishX);
   ctx.fillStyle = COL.darkWood;
@@ -382,6 +386,7 @@ function pumpkinArt(ctx, rx, ry, x = 0, y = 0, angle = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+  if (HORROR) Night.lanternGlow(ctx, rx);
   const g = ctx.createRadialGradient(-rx * 0.35, ry * 0.4, rx * 0.1, 0, 0, rx * 1.15);
   g.addColorStop(0, COL.pumpkinLight);
   g.addColorStop(0.7, COL.pumpkin);
@@ -397,6 +402,7 @@ function pumpkinArt(ctx, rx, ry, x = 0, y = 0, angle = 0) {
     ctx.ellipse(0, 0, rx * k, ry * 1.0, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
+  if (HORROR) Night.lanternFace(ctx, rx, ry);
   // stem + leaf
   ctx.strokeStyle = COL.stem;
   ctx.lineWidth = 0.06;
@@ -436,7 +442,7 @@ function drawChunk(ctx, body, alpha) {
     ctx.moveTo(vs[0].x, vs[0].y);
     for (const q of vs) ctx.lineTo(q.x, q.y);
     ctx.closePath();
-    fillStroke(ctx, COL.pumpkin, COL.pumpkinLine, 0.025);
+    fillStroke(ctx, COL.chunk, COL.pumpkinLine, 0.025);
     // the cut face: pale flesh with a few seeds, along the straight edge at local x = 0
     // (planck re-orders polygon vertices, so find the cut edge by value)
     const far = vs.reduce((m, q) => (Math.abs(q.x) > Math.abs(m.x) ? q : m));
@@ -572,6 +578,7 @@ function tractorBody(ctx, chassis) {
     ctx.fillRect(-1.15, -0.26, 2.4, 0.12);
     ctx.fillStyle = COL.bodyShine;
     ctx.fillRect(-1.1, 0.16, 2.3, 0.05);
+    if (HORROR) Night.rust(ctx);
   });
 }
 
@@ -642,4 +649,5 @@ export function drawVehicle(ctx, g, chunkLife = 3) {
   tyre(ctx, t.front, COL.rimYellow);
   tyre(ctx, t.rear, COL.rimYellow);
   tractorFender(ctx, t.chassis);
+  if (HORROR) Night.headlightBeam(ctx, t.chassis);
 }

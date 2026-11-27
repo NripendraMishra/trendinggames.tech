@@ -7,7 +7,8 @@ import { touchingGround } from './vehicle.js';
 import { setMuted, setEngine, sfx } from './sound.js';
 import { createFx, spawnCrack, spawnConfetti, spawnPuff, updateFx, clearFx, shakeOffset, drawFx, drawPops, drawPuffs } from './fx.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint, layoutPedals, drawPedals } from './ui.js';
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as Night from './horror.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -387,6 +388,7 @@ function groundAt(x) {
 }
 
 function draw() {
+  if (HORROR) Night.setTime(realTime);
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the UI pass below leaves a dpr scale behind
   const sh = shakeOffset(fx);
   const view = { ...cam, ppm: cam.ppm * cam.zoom, x: cam.x + sh.x, y: cam.y + sh.y };
@@ -399,6 +401,7 @@ function draw() {
   drawPuffs(ctx, fx);
   drawVehicle(ctx, game, CHUNK_LIFE);
   drawFx(ctx, fx);
+  if (HORROR) Night.nightOverlay(ctx, view);
 
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   const L = game.level;
