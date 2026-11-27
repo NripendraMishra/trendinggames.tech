@@ -413,11 +413,110 @@ export function win() {
   bell(110, 0.07, 0.9, 2.2);
 }
 /** The patch overflowed: the night goes quiet for a moment, then a dissonant stab falls into the dark. */
+// ---------- losing: a quiet dread swell, the shriek with the jump scare, the sting under "LOST" ----------
+/** At the loss: the graveyard goes quiet (the background ducks) and a low swell rises, the calm before the scare. */
 export function lose() {
   const t = ac.currentTime;
   amb.gain.cancelScheduledValues(t);
-  amb.gain.setTargetAtTime(0.1, t, 0.08);
-  amb.gain.setTargetAtTime(1, t + 2.2, 1.2);
+  amb.gain.setTargetAtTime(0.08, t, 0.08);
+  amb.gain.setTargetAtTime(1, t + 2.4, 1.2); // back after the LOST card is up
+  noise(0.47, 'lowpass', 120, 0.8, 0.3, 0, 600, bus, 0.42);
+  tone('sine', 55, 44, 0.5, 0.22, 0, 0.34);
+  screamNoise();
+}
+
+let screamBuf = null;
+/** 1.5 s of noise for the shriek's breath, made once (at the first loss, before the scare). */
+function screamNoise() {
+  if (screamBuf) return screamBuf;
+  screamBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.5), ac.sampleRate);
+  const d = screamBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return screamBuf;
+}
+
+/**
+ * The jump scare: the pumpkin splits open with a wet crack, a roar of fire whooshes out and a torn shriek
+ * (rough voices through vowel formants, an "aw" tearing into "ee") rides over a heavy hit.
+ */
+export function scream() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  const dur = 1.3;
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.4, t + 0.025);
+  out.gain.setValueAtTime(0.4, t + 0.55);
+  out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const grit = ac.createWaveShaper(); // soft clipping makes the voice tear
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 4);
+  grit.curve = curve;
+  const voice = ac.createGain();
+  voice.gain.value = 0.5;
+  voice.connect(grit);
+  for (const [f, f1, q, g] of [
+    [650, 380, 5, 1],
+    [1000, 2300, 7, 0.7],
+    [2500, 3100, 9, 0.35],
+  ]) {
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(f, t);
+    bp.frequency.linearRampToValueAtTime(f1, t + dur);
+    bp.Q.value = q;
+    const bg = ac.createGain();
+    bg.gain.value = g * 2.2;
+    grit.connect(bp);
+    bp.connect(bg);
+    bg.connect(out);
+  }
+  // pitch: a deep start that jumps up, wavers, and sags as the breath runs out
+  const vib = ac.createOscillator();
+  vib.frequency.value = 7;
+  const vibAmt = ac.createGain();
+  vibAmt.gain.value = 34;
+  vib.connect(vibAmt);
+  for (const det of [1, 1.017, 0.984, 0.5]) {
+    const o = ac.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(300 * det, t);
+    o.frequency.exponentialRampToValueAtTime(940 * det, t + 0.1);
+    o.frequency.linearRampToValueAtTime(820 * det, t + 0.65);
+    o.frequency.exponentialRampToValueAtTime(430 * det, t + dur);
+    vibAmt.connect(o.frequency);
+    o.connect(voice);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+  vib.start(t);
+  vib.stop(t + dur + 0.02);
+  // breath: hiss in the upper formant
+  const src = ac.createBufferSource();
+  src.buffer = screamNoise();
+  const hp = ac.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.frequency.value = 2000;
+  hp.Q.value = 1.2;
+  const ng = ac.createGain();
+  ng.gain.value = 0.35;
+  src.connect(hp);
+  hp.connect(ng);
+  ng.connect(out);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+  out.connect(bus);
+  // the hit, the wet crack of the shell splitting, and the fire roaring out
+  tone('sine', 90, 28, 0.6, 0.6);
+  noise(0.09, 'bandpass', 900, 1.5, 0.5, 0, 300, bus, 0.002);
+  noise(0.06, 'highpass', 2500, 0.7, 0.25, 0.02);
+  noise(0.9, 'bandpass', 500, 0.7, 0.22, 0, 2400, bus, 0.05);
+}
+
+/** Under the dripping "LOST": a dissonant low stab falling into the dark and tritone bells. */
+export function lost() {
+  if (!ac) return;
+  const t = ac.currentTime;
   const lp = ac.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.setValueAtTime(1400, t);

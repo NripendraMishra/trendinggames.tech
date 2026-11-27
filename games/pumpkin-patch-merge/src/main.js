@@ -1,6 +1,7 @@
 import './style.css';
 import { COL, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
+import * as Scare from './horror-scare.js';
 import { LEVELS } from './levels.js';
 import { createGame, drop, canMerge, movable, tapBag, tick, rainEvery, shownOrders, canDeliver, deliver, status, stars, emptyCells, WEED } from './sim.js';
 import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from './render.js';
@@ -235,6 +236,7 @@ function checkEnd() {
     sfx.lose();
     shake = 1;
   }
+  if (HORROR && s !== 'won') Scare.begin();
 }
 
 /** Petals, leaves and pumpkin bits rain down over the patch after a win. */
@@ -533,6 +535,7 @@ function update(dt) {
   confetti = confetti.filter((p) => p.y < ui.h + ui.fs * 2);
   if (ending) {
     ending.t += dt;
+    if (HORROR && ending.kind !== 'won' && Scare.hold(dt)) ending.t = Math.min(ending.t, 0.6); // the LOST card waits for the scare
     resultSounds();
   }
   guide.t += dt;
@@ -862,6 +865,7 @@ function drawGame() {
   }
   if (step) drawGuide(step); // over the tip line, so the hand is never hidden
   const bar = drawGameButtons(ctx, ui, progress.muted, hotButton);
+  if (HORROR) Scare.draw(ctx, ui, ending);
   buttons = !paused && !ending ? bar : [];
   if (paused) buttons = drawCard(ctx, ui, pauseCard(), hotButton);
   else if (ending && ending.t > 0.6) buttons = drawCard(ctx, ui, resultCard(), hotButton);

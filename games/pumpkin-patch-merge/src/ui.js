@@ -2,7 +2,8 @@
 // (result and pause), the title screen and the level select.
 // Buttons are plain rects { id, x, y, w, h }; every draw function returns the buttons it drew and main.js
 // hit-tests them.
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
+import * as NightUI from './horror-ui.js';
 import { drawCoin, wrap } from './hud.js';
 import { drawItem } from './items.js';
 
@@ -314,6 +315,7 @@ export function drawCard(ctx, ui, c, hot) {
   ctx.fillStyle = c.bad ? COL.textBad : COL.text;
   ctx.font = `900 ${Math.round(u * 1.9)}px ${FONT}`;
   let y = cy + u * 2.3;
+  if (HORROR) NightUI.cardTitle(ctx, c, ui.w / 2, y, u);
   ctx.fillText(c.title, ui.w / 2, y);
   y += u * 1.9;
   if (subLines.length) {
@@ -400,6 +402,7 @@ function titleLines(ctx, text, maxW) {
 
 /** The game's name in pumpkin letters: orange with a light top, a dark outline and a soft drop shadow. */
 function drawPumpkinTitle(ctx, lines, x, y, size) {
+  if (HORROR) return NightUI.title(ctx, lines, x, y, size);
   ctx.save();
   ctx.font = `900 ${Math.round(size)}px ${FONT}`;
   ctx.textAlign = 'center';
@@ -549,6 +552,7 @@ export function drawSelect(ctx, ui, t, s, hot) {
     const sc = 0.85 + 0.15 * k - (hot === r.id && open ? 0.04 : 0);
     ctx.scale(sc, sc);
     ctx.translate(-cxm, -cym);
+    if (HORROR && NightUI.tile(ctx, r, i, { open, current: i === s.current, hot: hot === r.id, stars: s.stars[i] }, drawStar, drawIcon)) { ctx.restore(); out.push(r); continue; }
     ctx.fillStyle = open ? COL.tileShadow : COL.tileLockedShadow;
     ctx.beginPath();
     ctx.roundRect(r.x, r.y + tile * 0.05, tile, tile, tile * 0.2);
