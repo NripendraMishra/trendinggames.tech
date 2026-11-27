@@ -7,6 +7,9 @@
 // Browsers only allow audio after a user gesture, so the audio context is made on the first key press or tap.
 // Everything runs through a low-pass and a gentle limiter so nothing is harsh.
 
+import { HORROR } from './theme.js';
+import * as NightSound from './horror-sound.js';
+
 let ac = null;
 let master = null; // mute
 let bus = null; // all sounds
@@ -41,6 +44,7 @@ function init() {
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  if (HORROR) return NightSound.start({ ac, master, bus, noiseBuf });
   startWind();
 }
 addEventListener('keydown', init);
@@ -133,6 +137,7 @@ let birdIn = 3;
 let gust = 0;
 /** Called every frame: the wind swells slowly, a bird sings every few seconds. */
 export function ambience(dt) {
+  if (HORROR) return;
   if (!ac || ac.state !== 'running') return;
   gust += dt;
   const t = ac.currentTime;
@@ -165,23 +170,27 @@ export const sfx = {
   /** A plant is lifted out of the soil: a little leafy pluck. */
   grab(tier = 1) {
     if (!ac) return;
+    if (HORROR) return NightSound.grab(tier);
     noise(0.05, 'bandpass', 2600, 1.5, 0.09);
     tone('sine', semi(500, tier * 2), semi(640, tier * 2), 0.06, 0.12);
   },
   /** Set down on the soil (a move, or back where it came from). */
   place() {
     if (!ac) return;
+    if (HORROR) return NightSound.place();
     thud(0.22);
   },
   /** Two plants trade places. */
   swap() {
     if (!ac) return;
+    if (HORROR) return NightSound.swap();
     thud(0.2);
     thud(0.14, 0.07, 190);
   },
   /** Two plants grow into the next one: a bubbly pop, higher for a higher tier and for merges in a row. */
   merge(tier, combo = 0) {
     if (!ac) return;
+    if (HORROR) return NightSound.merge(tier, combo);
     const f = PENTA[Math.min(PENTA.length - 1, tier - 2 + Math.min(combo, 5))];
     tone('sine', f * 0.5, f, 0.09, 0.3, 0, 0.003);
     tone('triangle', f, f * 1.02, 0.28, 0.14, 0.05, 0.004);
@@ -191,6 +200,7 @@ export const sfx = {
   /** A prize pumpkin: a short bright fanfare on top of the merge pop. */
   prize() {
     if (!ac) return;
+    if (HORROR) return NightSound.prize();
     [0, 4, 7, 12].forEach((n, i) => bell(semi(784, n), 0.1, 0.12 + i * 0.08, 0.7));
     tone('triangle', 196, 196, 0.9, 0.08, 0.12, 0.02);
     tone('triangle', 293.66, 293.66, 0.9, 0.06, 0.12, 0.02);
@@ -198,6 +208,7 @@ export const sfx = {
   /** Two weeds pulled out: a tearing rip and dirt falling. */
   weeds() {
     if (!ac) return;
+    if (HORROR) return NightSound.weeds();
     noise(0.22, 'bandpass', 3200, 2, 0.16, 0, 700);
     noise(0.16, 'lowpass', 600, 0.7, 0.12, 0.12);
     tone('sine', 120, 80, 0.12, 0.12, 0.14);
@@ -205,6 +216,7 @@ export const sfx = {
   /** The burlap bag is squeezed: a soft thump and a rustle of seeds. rain = it dropped by itself (quieter). */
   bag(rain = false) {
     if (!ac) return;
+    if (HORROR) return NightSound.bag(rain);
     const k = rain ? 0.6 : 1;
     tone('sine', 140, 90, 0.1, 0.2 * k);
     noise(0.12, 'bandpass', 1600, 0.9, 0.12 * k);
@@ -212,17 +224,20 @@ export const sfx = {
   /** A seed lands in its cell: a tiny tick on the soil. */
   land() {
     if (!ac) return;
+    if (HORROR) return NightSound.land();
     tone('triangle', 900 + Math.random() * 200, 600, 0.04, 0.08);
     noise(0.05, 'lowpass', 1200, 0.6, 0.06);
   },
   /** A plant is thrown at its order card: an airy whoosh. */
   sell() {
     if (!ac) return;
+    if (HORROR) return NightSound.sell();
     noise(0.3, 'bandpass', 500, 1.3, 0.12, 0, 3000);
   },
   /** It reaches the card and pays: a coin "ching". */
   coin(n = 0) {
     if (!ac) return;
+    if (HORROR) return NightSound.coin(n);
     const f = semi(1975.5, Math.min(n, 4));
     tone('square', f, f, 0.05, 0.035, 0, 0.002);
     bell(f * 1.5, 0.1, 0.04, 0.35);
@@ -230,24 +245,28 @@ export const sfx = {
   /** An order card is filled: a warm two-note bell. */
   order() {
     if (!ac) return;
+    if (HORROR) return NightSound.order();
     bell(783.99, 0.14, 0.05, 0.6);
     bell(1174.66, 0.12, 0.17, 0.8);
   },
   /** A seed is about to fall on a nearly full patch: a dry wooden tick. */
   warn() {
     if (!ac) return;
+    if (HORROR) return NightSound.warn();
     tone('triangle', 1250, 1100, 0.04, 0.12, 0, 0.002);
     noise(0.025, 'highpass', 3000, 0.7, 0.05);
   },
   /** The bag can't drop: the patch is full. */
   noRoom() {
     if (!ac) return;
+    if (HORROR) return NightSound.noRoom();
     tone('triangle', 180, 150, 0.12, 0.2);
     tone('triangle', 150, 120, 0.16, 0.2, 0.12);
   },
   /** Star i (0, 1, 2) appears on the result card. */
   star(i) {
     if (!ac) return;
+    if (HORROR) return NightSound.star(i);
     const f = PENTA[4 + i * 2];
     bell(f, 0.2, 0, 0.6);
   },
@@ -255,38 +274,45 @@ export const sfx = {
   tick() {
     if (!ac || ac.currentTime - lastTick < 0.05) return;
     lastTick = ac.currentTime;
+    if (HORROR) return NightSound.tick();
     tone('square', 2400 + Math.random() * 200, 2400, 0.025, 0.02, 0, 0.002);
   },
   newBest() {
     if (!ac) return;
+    if (HORROR) return NightSound.newBest();
     [1567.98, 1975.5, 2349.3].forEach((f, i) => bell(f, 0.07, i * 0.07, 0.45));
   },
   /** Harvest done: a happy little run on bells and a chord under it. */
   win() {
     if (!ac) return;
+    if (HORROR) return NightSound.win();
     [0, 2, 4, 5, 7].forEach((n, i) => bell(PENTA[n + 2], 0.12, i * 0.08, 0.55));
     [196, 246.94, 293.66].forEach((f) => tone('triangle', f, f, 1.2, 0.07, 0.35, 0.03));
   },
   /** The patch overflowed: a heavy thud and a falling phrase. */
   lose() {
     if (!ac) return;
+    if (HORROR) return NightSound.lose();
     thud(0.4, 0, 110);
     [392, 349.23, 293.66].forEach((f, i) => tone('triangle', f, f * 0.98, 0.4, 0.22, 0.25 + i * 0.18));
     tone('sine', 110, 78, 0.7, 0.16, 0.6);
   },
   click() {
     if (!ac) return;
+    if (HORROR) return NightSound.click();
     tone('sine', 820, 640, 0.07, 0.35);
     noise(0.02, 'highpass', 3000, 0.7, 0.07);
   },
   /** A button that does nothing (a locked level, a decoration too dear). */
   nope() {
     if (!ac) return;
+    if (HORROR) return NightSound.nope();
     tone('triangle', 240, 200, 0.08, 0.18);
   },
   /** Farm coins collected: a short shower of coins. */
   collect(n = 1) {
     if (!ac) return;
+    if (HORROR) return NightSound.collect(n);
     const k = Math.min(8, 3 + Math.floor(Math.log2(1 + n)));
     for (let i = 0; i < k; i++) {
       const f = 1800 + Math.random() * 900;
@@ -297,6 +323,7 @@ export const sfx = {
   /** A decoration bought: a register "ka-ching" and a pop as it grows in. */
   buy() {
     if (!ac) return;
+    if (HORROR) return NightSound.buy();
     noise(0.06, 'bandpass', 2500, 2, 0.1);
     bell(1567.98, 0.12, 0.05, 0.5);
     bell(2093, 0.1, 0.12, 0.6);

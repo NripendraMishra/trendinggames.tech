@@ -2,7 +2,8 @@
 // hour, also while the game is closed; the coins pile up for at most IDLE_CAP_H hours and are taken with
 // "Collect". The farm has no effect on the levels.
 // farm = { owned: { [id]: true }, since: ms timestamp the waiting coins count from (0 = nothing owned yet) }.
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
+import * as Night from './horror.js';
 import { drawItem } from './items.js';
 import { unit, safeOf, topY, sidePad, buttonH, drawButton, drawCoins, fill } from './ui.js';
 
@@ -605,6 +606,7 @@ export function drawFarmScene(ctx, r, owned, t, pops = {}) {
   ctx.fillStyle = glow;
   ctx.fillRect(sx - U * 0.22, sy - U * 0.22, U * 0.44, U * 0.44);
   ellipse(ctx, sx, sy, U * 0.07, U * 0.07, COL.sun);
+  if (HORROR) Night.farmSky(ctx, r, sx, sy, U, t);
   for (let i = 0; i < 3; i++) {
     const span = r.w + U * 0.6;
     const cx = r.x - U * 0.3 + ((i * 0.37 + t * (0.008 + i * 0.003)) % 1) * span;
@@ -686,6 +688,7 @@ export function drawFarmScene(ctx, r, owned, t, pops = {}) {
       ctx.restore();
     }
   }
+  if (HORROR) Night.farmNight(ctx, r, U, t);
   ctx.restore();
   ctx.strokeStyle = COL.panelLine;
   ctx.lineWidth = Math.max(2, U * 0.008);

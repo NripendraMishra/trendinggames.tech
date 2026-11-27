@@ -1,5 +1,6 @@
 // Layout of the patch and drawing of everything that is not an item: meadow, wooden bed, soil cells, highlights, HUD.
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
+import * as Night from './horror.js';
 import { rng } from './sim.js';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
@@ -64,6 +65,7 @@ export function drawBackdrop(ctx, ui, L) {
 }
 
 function paintMeadow(ctx, w, h, L) {
+  if (HORROR) return Night.meadow(ctx, w, h, L);
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, COL.grassTop);
   g.addColorStop(1, COL.grassBottom);

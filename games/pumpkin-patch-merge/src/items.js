@@ -1,7 +1,8 @@
 // The merge chain, drawn in code: 1 seed → 2 sprout → 3 vine → 4 blossom → 5 pumpkin → 6 prize pumpkin,
 // plus 7 weed and 8 rock (see sim.js).
 // Every item is drawn around (0, 0) in a cell of size s; drawItem moves, scales and lifts it.
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
+import * as Night from './horror.js';
 
 const TAU = Math.PI * 2;
 
@@ -278,7 +279,7 @@ function pumpkin(ctx, x, y, r, body, light, dark) {
   ctx.restore();
 }
 
-function pumpkinPlant(ctx, s, sway) {
+function pumpkinPlant(ctx, s, sway, t, phase) {
   ctx.save();
   ctx.rotate(sway * 0.3);
   stem(ctx, -s * 0.02, s * 0.0, -s * 0.24, -s * 0.18, -s * 0.04, s * 0.035);
@@ -286,6 +287,7 @@ function pumpkinPlant(ctx, s, sway) {
   lobedLeaf(ctx, -s * 0.2, -s * 0.15, s * 0.12, -Math.PI * 0.75);
   ctx.restore();
   pumpkin(ctx, 0, s * 0.09, s * 0.25, COL.pumpkin, COL.pumpkinLight, COL.pumpkinDark);
+  if (HORROR) Night.face(ctx, 0, s * 0.09, s * 0.25, t, phase, false);
 }
 
 function prizePumpkin(ctx, s, sway, t, phase) {
@@ -295,6 +297,7 @@ function prizePumpkin(ctx, s, sway, t, phase) {
   lobedLeaf(ctx, -s * 0.3, -s * 0.2, s * 0.13, -Math.PI * 0.8);
   ctx.restore();
   pumpkin(ctx, 0, s * 0.07, s * 0.34, COL.prize, COL.prizeLight, COL.prizeDark);
+  if (HORROR) return Night.face(ctx, 0, s * 0.07, s * 0.34, t, phase, true);
   rosette(ctx, s * 0.24, s * 0.22, s * 0.1);
   // twinkles
   for (let i = 0; i < 2; i++) {
@@ -422,6 +425,7 @@ function weed(ctx, s, sway) {
 const ROCK_R = [1, 0.86, 0.95, 0.8, 0.9, 1.04, 0.92, 0.84, 0.97];
 
 function rock(ctx, s) {
+  if (HORROR) return Night.grave(ctx, s);
   const rx = s * 0.33;
   const ry = s * 0.24;
   const cy = s * 0.04;

@@ -1,5 +1,6 @@
 import './style.css';
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as Night from './horror.js';
 import { LEVELS } from './levels.js';
 import { createGame, drop, canMerge, movable, tapBag, tick, rainEvery, shownOrders, canDeliver, deliver, status, stars, emptyCells, WEED } from './sim.js';
 import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from './render.js';
@@ -720,17 +721,20 @@ function draw() {
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   if (screen === 'title') {
     drawBackdrop(ctx, ui, null);
+    if (HORROR) Night.overlay(ctx, ui, time);
     const info = { total: totalStars(), max: N * 3, coins: progress.coins, ready: idleCoins(progress.farm, Date.now()).coins, level: continueLevel() + 1 };
     buttons = drawTitle(ctx, ui, TXT, { ...info, muted: progress.muted }, time, hotButton);
     return;
   }
   if (screen === 'select') {
     drawBackdrop(ctx, ui, null);
+    if (HORROR) Night.overlay(ctx, ui, time);
     buttons = drawSelect(ctx, ui, TXT, { stars: progress.stars, unlocked: unlockedCount(), total: totalStars(), max: N * 3, current: continueLevel(), t: screenT }, hotButton);
     return;
   }
   if (screen === 'farm') {
     drawBackdrop(ctx, ui, null);
+    if (HORROR) Night.overlay(ctx, ui, time);
     const idle = idleCoins(progress.farm, Date.now());
     buttons = drawFarmScreen(ctx, ui, TXT, { coins: progress.coins, owned: progress.farm.owned, idle, rate: farmRate(progress.farm.owned), time, pops: farmPops }, hotButton);
     const c = buttons.find((b) => b.id === 'collect');
@@ -839,6 +843,7 @@ function drawGame() {
   drawSack(ctx, bag.x, bag.y, bag.size, due, time, bag.squash, Math.max(bag.shake, wobble * 0.35), emptyCells(game).length <= 2);
   for (const f of fx) drawFx(f);
   if (jig) ctx.restore();
+  if (HORROR) Night.overlay(ctx, ui, time);
   const step = showGuide() ? guideStep(game) : null;
   if (drag) drawItem(ctx, dragTier, drag.x - drag.gx, drag.y - drag.gy, L.cs, time, vis[drag.from].phase, 1.12, L.cs * 0.08);
   // HUD: level, name, coins and the clock at the top left; restart and pause at the top right
