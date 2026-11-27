@@ -23,9 +23,12 @@ function init() {
   const tame = ac.createBiquadFilter();
   tame.type = 'lowpass';
   tame.frequency.value = 3800;
-  const comp = ac.createDynamicsCompressor();
-  comp.threshold.value = -20;
-  comp.ratio.value = 4;
+  const comp = ac.createDynamicsCompressor(); // a gentle limiter: only the loudest moments are held down
+  comp.threshold.value = -8;
+  comp.knee.value = 6;
+  comp.ratio.value = 12;
+  comp.attack.value = 0.001;
+  comp.release.value = 0.15;
   master.connect(tame);
   tame.connect(comp);
   comp.connect(ac.destination);
@@ -136,20 +139,20 @@ export const sfx = {
   },
   thud() {
     if (!ac) return;
-    tone('sine', 110, 55, 0.16, 0.25);
-    noise(0.08, 'lowpass', 300, 0.8, 0.12);
+    tone('sine', 110, 55, 0.16, 0.3);
+    noise(0.08, 'lowpass', 300, 0.8, 0.14);
   },
   win() {
     if (!ac) return;
-    [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.4, 0.14, i * 0.11));
-    tone('sine', 1319, 1319, 0.6, 0.08, 0.44);
+    [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.4, 0.31, i * 0.11));
+    tone('sine', 1319, 1319, 0.6, 0.18, 0.44);
   },
   fail() {
     if (!ac) return;
-    [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.35, 0.12, i * 0.17));
+    [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.35, 0.42, i * 0.17));
   },
   click() {
     if (!ac) return;
-    tone('sine', 700, 560, 0.06, 0.08);
+    tone('sine', 700, 560, 0.06, 0.27);
   },
 };
