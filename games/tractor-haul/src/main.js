@@ -1,9 +1,11 @@
 import './style.css';
-import { createGame, stepGame, delivered, groundYAt, STEP, CHUNK_LIFE } from './physics.js';
+import { createGame, stepGame, delivered, STEP, CHUNK_LIFE } from './physics.js';
 import { LEVELS } from './levels.js';
 import { createInput } from './input.js';
-import { drawSky, worldTransform, drawGround, drawFlag, drawBodies } from './render.js';
-import { createFx, spawnCrack, updateFx, clearFx, shakeOffset, drawFx, drawPops } from './fx.js';
+import { worldTransform, drawBackdrop, drawGround, drawStartPatch, drawFinish, drawBridges, drawVehicle } from './render.js';
+import { touchingGround } from './vehicle.js';
+import { setMuted, setEngine, sfx } from './sound.js';
+import { createFx, spawnCrack, spawnConfetti, spawnPuff, updateFx, clearFx, shakeOffset, drawFx, drawPops, drawPuffs } from './fx.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint } from './ui.js';
 
 const canvas = document.getElementById('game');
@@ -38,6 +40,7 @@ function saveProgress() {
   }
 }
 const progress = loadProgress();
+setMuted(progress.muted);
 /** Levels open to play: the first one, plus every level after one with at least 1 star. */
 function unlockedCount() {
   let n = 1;
@@ -48,7 +51,7 @@ const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
 
 // ---------- state ----------
 const ui = { w: 0, h: 0, dpr: 1 };
-const cam = { x: 0, y: 2, ppm: 40, w: 0, h: 0 };
+const cam = { x: 0, y: 2, ppm: 40, w: 0, h: 0, zoom: 1 };
 const fx = createFx();
 let state = 'title'; // title | select | play | paused | result
 let levelIndex = progress.last;
@@ -65,6 +68,7 @@ function loadLevel(i) {
   const p = game.tractor.chassis.getPosition();
   cam.x = p.x + 2;
   cam.y = p.y + 1.5;
+  cam.zoom = 1;
   endReal = 0;
   result = null;
   clearFx(fx);
@@ -106,11 +110,16 @@ const ACTIONS = {
   next: () => (levelIndex + 1 < N ? startLevel(levelIndex + 1) : ACTIONS.levels()),
   mute: () => {
     progress.muted = !progress.muted;
+    setMuted(progress.muted);
     saveProgress();
   },
   pause: () => state === 'play' && (state = 'paused'),
 };
-const run = (b) => b && ACTIONS[b.action](b.arg);
+const run = (b) => {
+  if (!b) return;
+  sfx.click();
+  ACTIONS[b.action](b.arg);
+};
 
 /** "Play" goes to the furthest open level, or the last one played if that is further along. */
 const continueLevel = () => Math.min(unlockedCount() - 1, Math.max(progress.last, unlockedCount() - 1));
@@ -272,8 +281,18 @@ function update(dt) {
     stepGame(game, state === 'play' ? input : IDLE);
     acc -= STEP;
   }
-  for (const e of game.events) if (e.type === 'crack') spawnCrack(fx, e.x, e.y, e.vx, e.vy);
-  game.events.length = 0; // sound hooks in here later
+  for (const e of game.events) {
+    if (e.type === 'crack') {
+      spawnCrack(fx, e.x, e.y, e.vx, e.vy);
+      sfx.crack();
+    } else if (e.type === 'lost') sfx.thud();
+    else if (e.type === 'won') {
+      sfx.win();
+      spawnConfetti(fx, game.finishX + 0.8, groundAt(game.finishX) + 2.8);
+    } else if (e.type === 'crashed' || e.type === 'spilled') sfx.fail();
+  }
+  game.events.length = 0;
+  exhaustAndDust(dt);
   updateFx(fx, dt);
   if (game.status !== 'drive') {
     if (!result) recordResult();
@@ -281,24 +300,81 @@ function update(dt) {
     if (state === 'play' && endReal >= RESULT_DELAY) state = 'result';
   }
 
-  // camera: follow the tractor, look a bit ahead in the driving direction
+  // camera: aimed at the tractor with a ~0.25 s lag, lead room ahead in the driving direction,
+  // and a slight zoom-out at speed so more of the road ahead is visible
   const c = game.tractor.chassis;
   const p = c.getPosition();
   const vx = c.getLinearVelocity().x;
   const k = 1 - Math.exp(-dt * 4);
   cam.x += (p.x + 1.5 + Math.max(-2, Math.min(4, vx * 0.3)) - cam.x) * k;
   cam.y += (p.y + 1.5 - cam.y) * k;
+  const zoom = 1 - Math.min(0.12, Math.abs(vx) * 0.011);
+  cam.zoom += (zoom - cam.zoom) * (1 - Math.exp(-dt * 1.5));
+}
+
+// exhaust smoke (more on the gas) and dust kicked up behind the driving wheels
+function exhaustAndDust(dt) {
+  if (state === 'paused' || state === 'select') return;
+  const t = game.tractor;
+  const c = t.chassis;
+  const a = c.getAngle();
+  const v = c.getLinearVelocity();
+  const gas = state === 'play' && game.status === 'drive' && input.gas;
+  const ex = c.getWorldPoint({ x: 0.465, y: 1.25 });
+  if (Math.random() < dt * (gas ? 22 : 5)) {
+    spawnPuff(fx, ex.x, ex.y, v.x * 0.3 - 0.4 + Math.sin(a), 0.8 + Math.random() * 0.4, {
+      r: gas ? 0.1 : 0.07,
+      grow: 0.5,
+      life: gas ? 1.1 : 0.8,
+      color: '110,110,110',
+      alpha: gas ? 0.32 : 0.2,
+    });
+  }
+  for (const w of [t.rear, t.tWheel]) {
+    const speed = Math.abs(v.x);
+    if (speed < 1.2 || !touchingGround(w)) continue;
+    if (Math.random() > dt * Math.min(30, speed * 3)) continue;
+    const r = w.getFixtureList().getShape().getRadius();
+    const wp = w.getPosition();
+    spawnPuff(fx, wp.x - r * 0.4, wp.y - r * 0.85, -Math.sign(v.x) * (0.4 + Math.random() * 0.8), 0.3 + Math.random() * 0.6, {
+      r: 0.12,
+      grow: 0.9,
+      life: 0.7,
+      color: '196,160,110',
+      alpha: Math.min(0.55, 0.2 + speed * 0.04),
+    });
+  }
+}
+
+// road height, by binary search over the ground polyline (sorted by x after the start wall)
+function groundAt(x) {
+  const pts = game.pts;
+  let lo = 1;
+  let hi = pts.length - 2;
+  if (x <= pts[lo].x) return pts[lo].y;
+  if (x >= pts[hi].x) return pts[hi].y;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (pts[m].x <= x) lo = m;
+    else hi = m;
+  }
+  const a = pts[lo];
+  const b = pts[hi];
+  return b.x > a.x ? a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y) : a.y;
 }
 
 function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the UI pass below leaves a dpr scale behind
-  drawSky(ctx, cam.w, cam.h);
   const sh = shakeOffset(fx);
-  const view = { ...cam, x: cam.x + sh.x, y: cam.y + sh.y };
+  const view = { ...cam, ppm: cam.ppm * cam.zoom, x: cam.x + sh.x, y: cam.y + sh.y };
+  drawBackdrop(ctx, view, levelIndex);
   worldTransform(ctx, view);
-  drawGround(ctx, view, game.pts);
-  drawFlag(ctx, game.finishX, groundYAt(game.pts, game.finishX));
-  drawBodies(ctx, game.world, cam.ppm, game.clock, CHUNK_LIFE);
+  drawStartPatch(ctx, groundAt);
+  drawFinish(ctx, game.finishX, groundAt);
+  drawGround(ctx, view, game.pts, groundAt);
+  drawBridges(ctx, game.bridges, game.planks, groundAt);
+  drawPuffs(ctx, fx);
+  drawVehicle(ctx, game, CHUNK_LIFE);
   drawFx(ctx, fx);
 
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
@@ -348,10 +424,19 @@ function hudIcons() {
   ];
 }
 
+// engine runs while a level is on screen and not paused; pitch follows the rear wheel, gas adds load
+function engineSound() {
+  const on = state === 'play' || state === 'result';
+  const rpm = Math.min(1, Math.abs(game.tractor.rear.getAngularVelocity()) / 17);
+  const gas = state === 'play' && game.status === 'drive' && input.gas ? 1 : 0;
+  setEngine(rpm, gas, on);
+}
+
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); // clamp: no physics catch-up storm after a hidden tab
   last = now;
   update(dt);
+  engineSound();
   draw();
   requestAnimationFrame(frame);
 }
