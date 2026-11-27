@@ -40,8 +40,13 @@ function roundRect(ctx, x, y, w, h, r) {
 let cache = null;
 let cacheKey = '';
 
+// L = null: just the meadow, no bed (title and level select)
+const NO_BED = { x: -1e6, y: -1e6, cs: 60, cols: 0, rows: 0, bw: 0, bh: 0, pad: 0 };
+
 export function drawBackdrop(ctx, ui, L) {
-  const key = `${ui.w}x${ui.h}@${ui.dpr}|${L.x},${L.y},${L.cs},${L.cols}x${L.rows}`;
+  const bed = !!L;
+  L = L || { ...NO_BED, cs: Math.max(40, Math.min(ui.w, ui.h) * 0.11) };
+  const key = `${ui.w}x${ui.h}@${ui.dpr}|${bed ? `${L.x},${L.y},${L.cs},${L.cols}x${L.rows}` : 'meadow'}`;
   if (key !== cacheKey) {
     cacheKey = key;
     cache = cache || document.createElement('canvas');
@@ -50,7 +55,7 @@ export function drawBackdrop(ctx, ui, L) {
     const c = cache.getContext('2d');
     c.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
     paintMeadow(c, ui.w, ui.h, L);
-    paintBed(c, L);
+    if (bed) paintBed(c, L);
   }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

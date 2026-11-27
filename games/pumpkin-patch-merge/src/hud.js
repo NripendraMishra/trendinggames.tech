@@ -1,4 +1,4 @@
-// Things around the patch: the seed bag, order cards, coins and the end banner.
+// Things around the patch: the seed bag, order cards, coins, the tutorial hand and the tip line.
 import { COL } from './theme.js';
 import { drawItem } from './items.js';
 import { drawText } from './render.js';
@@ -196,7 +196,7 @@ export function drawCoin(ctx, x, y, r) {
 }
 
 /** Split text into lines that fit `maxW` in the current font. */
-function wrap(ctx, text, maxW) {
+export function wrap(ctx, text, maxW) {
   const out = [];
   let line = '';
   for (const word of text.split(' ')) {
@@ -208,36 +208,6 @@ function wrap(ctx, text, maxW) {
   }
   if (line) out.push(line);
   return out;
-}
-
-/** Step 2 end banner (the real result card comes in step 4). The last line is drawn soft. */
-export function drawBanner(ctx, ui, a, title, lines, bad) {
-  ctx.save();
-  ctx.globalAlpha = a;
-  ctx.fillStyle = COL.dim;
-  ctx.fillRect(0, 0, ui.w, ui.h);
-  const w = Math.min(ui.w * 0.86, 460);
-  const fs = Math.max(16, Math.min(w * 0.06, 24));
-  ctx.font = `800 ${Math.round(fs * 0.9)}px ${FONT}`;
-  const rows = [];
-  lines.forEach((l, i) => wrap(ctx, l, w - fs * 2).forEach((r) => rows.push([r, i === lines.length - 1])));
-  const h = fs * (4.2 + rows.length * 1.35);
-  const x = (ui.w - w) / 2;
-  const y = (ui.h - h) / 2;
-  ctx.fillStyle = COL.panel;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, fs * 0.8);
-  ctx.fill();
-  ctx.lineWidth = Math.max(3, fs * 0.2);
-  ctx.strokeStyle = COL.panelLine;
-  ctx.stroke();
-  ctx.font = `900 ${Math.round(fs * 1.8)}px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = bad ? COL.textBad : COL.text;
-  ctx.fillText(title, ui.w / 2, y + fs * 1.1);
-  rows.forEach(([r, soft], i) => drawText(ctx, r, ui.w / 2, y + fs * (3.5 + i * 1.35), fs * 0.9, 'center', soft));
-  ctx.restore();
 }
 
 /** Pointing hand for the tutorial; the fingertip is at (x, y). press = 0…1 squeezes it a little. */

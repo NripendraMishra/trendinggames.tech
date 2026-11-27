@@ -4,16 +4,66 @@ import { LEVELS } from './levels.js';
 import { createGame, drop, canMerge, movable, tapBag, tick, rainEvery, shownOrders, canDeliver, deliver, status, stars, emptyCells, WEED } from './sim.js';
 import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from './render.js';
 import { drawItem } from './items.js';
-import { drawSack, sackHit, drawOrderCard, drawCoin, drawBanner, drawHand, drawRipple, drawTip } from './hud.js';
+import { drawSack, sackHit, drawOrderCard, drawCoin, drawHand, drawRipple, drawTip } from './hud.js';
 import { guideStep, tipFor } from './tutorial.js';
+import { hitButton, drawGameButtons, drawCard, drawTitle, drawSelect } from './ui.js';
+import { FARM_ITEMS, farmRate, idleCoins, collectCoins, buyItem, drawFarmScreen } from './farm.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const TAU = Math.PI * 2;
 
+const N = LEVELS.length;
+const SAVE_KEY = TXT.saveKey;
+
+// ---------- saved progress: best stars per level, the last level played, the coin wallet and the farm ----------
+function loadProgress() {
+  const fresh = { stars: Array(N).fill(0), last: 0, coins: 0, farm: { owned: {}, since: 0 } };
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!s || typeof s !== 'object') return fresh;
+    const owned = {};
+    for (const it of FARM_ITEMS) if (s.farm && s.farm.owned && s.farm.owned[it.id] === true) owned[it.id] = true;
+    const since = s.farm && Number.isFinite(s.farm.since) && s.farm.since > 0 ? s.farm.since : 0;
+    return {
+      stars: fresh.stars.map((_, i) => (Array.isArray(s.stars) && Number.isInteger(s.stars[i]) && s.stars[i] >= 0 && s.stars[i] <= 3 ? s.stars[i] : 0)),
+      last: Number.isInteger(s.last) && s.last >= 0 && s.last < N ? s.last : 0,
+      coins: Number.isInteger(s.coins) && s.coins >= 0 ? s.coins : 0,
+      farm: { owned, since: Object.keys(owned).length ? since || Date.now() : 0 },
+    };
+  } catch {
+    return fresh;
+  }
+}
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+  } catch {
+    // private mode / storage full: the game still works, it just won't remember
+  }
+}
+const progress = loadProgress();
+/** Levels open to play: the first one, plus every level after one with at least 1 star. */
+function unlockedCount() {
+  let n = 1;
+  while (n < N && progress.stars[n - 1] > 0) n++;
+  return n;
+}
+const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
+/** "Play" goes to the last level played, or the furthest open one if that is further along. */
+const continueLevel = () => Math.max(Math.min(progress.last, unlockedCount() - 1), unlockedCount() - 1);
+
 // ---------- state ----------
 const ui = { w: 0, h: 0, dpr: 1, fs: 16 };
-let levelIndex = 0;
+let screen = 'title'; // title | select | farm | game
+let screenT = 0; // seconds on this screen (for the pop-in animations)
+let paused = false;
+let pauseT = 0;
+let buttons = []; // what can be clicked right now
+let hotButton = null; // the button under the pointer
+let farmPops = {}; // decoration id → seconds since it was bought (it grows in on the farm)
+let farmFx = []; // "+12" texts after Collect
+let levelIndex = continueLevel();
 let game;
 let L = { x: 0, y: 0, cs: 1, cols: 1, rows: 1, bw: 1, bh: 1, pad: 0 };
 let bag = { x: 0, y: 0, size: 80, squash: 0, shake: 0 };
@@ -24,7 +74,7 @@ let vis = []; // per cell: offset (in cells) the item eases back from, pop timer
 let fx = []; // bursts, deliveries, weed bits, little texts
 let drag = null; // { from, id, x, y, gx, gy }
 let hover = -1;
-let ending = null; // { kind: 'won' | 'full', t, stars }
+let ending = null; // { kind: 'won' | 'full', t, stars, coins, best (beat an earlier star count) }
 let guide = { key: '', t: 0 }; // level-1 hand: which step it shows and for how long
 let weedsPulled = false; // the weed tip stops once the player has pulled a pair
 let time = 0;
@@ -32,7 +82,7 @@ let time = 0;
 const newVis = () => ({ ox: 0, oy: 0, pop: 9, phase: Math.random() * TAU, fly: 1, fx0: 0, fy0: 0 });
 
 function loadLevel(i) {
-  levelIndex = (i + LEVELS.length) % LEVELS.length;
+  levelIndex = Math.max(0, Math.min(N - 1, i));
   game = createGame(LEVELS[levelIndex]);
   vis = game.cells.map(newVis);
   fx = [];
@@ -40,7 +90,73 @@ function loadLevel(i) {
   leaving = [];
   drag = null;
   ending = null;
+  paused = false;
   relayout();
+}
+
+function go(to) {
+  screen = to;
+  screenT = 0;
+  paused = false;
+  drag = null;
+  hotButton = null;
+  buttons = [];
+}
+
+function startLevel(i) {
+  if (i < 0 || i >= unlockedCount()) return;
+  loadLevel(i);
+  progress.last = levelIndex;
+  saveProgress();
+  go('game');
+}
+
+function setPaused(on) {
+  if (screen !== 'game' || ending) return;
+  if (on && drag) endDrag(-9999, -9999);
+  paused = on;
+  pauseT = 0;
+  hotButton = null;
+}
+
+function collectFarm() {
+  const n = collectCoins(progress.farm, Date.now());
+  if (n <= 0) return;
+  progress.coins += n;
+  saveProgress();
+  farmFx.push({ text: `+${n}`, t: 0 });
+}
+
+function buyFarm(id) {
+  if (!buyItem(progress, id, Date.now())) return;
+  farmPops[id] = 0;
+  saveProgress();
+}
+
+function press(id) {
+  if (id.startsWith('level:')) return startLevel(Number(id.slice(6)));
+  if (id.startsWith('buy:')) return buyFarm(id.slice(4));
+  switch (id) {
+    case 'play':
+      return startLevel(continueLevel());
+    case 'levels':
+      return go('select');
+    case 'farm':
+      return go('farm');
+    case 'back':
+    case 'home':
+      return go('title');
+    case 'collect':
+      return collectFarm();
+    case 'retry':
+      return startLevel(levelIndex);
+    case 'next':
+      return levelIndex + 1 < N ? startLevel(levelIndex + 1) : go('select');
+    case 'pause':
+      return setPaused(true);
+    case 'resume':
+      return setPaused(false);
+  }
 }
 
 function relayout() {
@@ -71,7 +187,14 @@ function cardAt(px, py) {
 function checkEnd() {
   if (ending) return;
   const s = status(game);
-  if (s !== 'play') ending = { kind: s, t: 0, stars: s === 'won' ? stars(game.level, game.time) : 0 };
+  if (s === 'play') return;
+  if (drag) endDrag(-9999, -9999);
+  const st = s === 'won' ? stars(game.level, game.time) : 0;
+  ending = { kind: s, t: 0, stars: st, coins: game.coins, best: st > progress.stars[levelIndex] && progress.stars[levelIndex] > 0 };
+  // the coins from what was sold go to the wallet, won or lost; a win keeps the best stars
+  progress.coins += game.coins;
+  if (st > progress.stars[levelIndex]) progress.stars[levelIndex] = st;
+  saveProgress();
 }
 
 /** A drop from the bag (tapped or rained) flies from the bag mouth to its cell. */
@@ -149,15 +272,14 @@ function endDrag(px, py) {
   checkEnd();
 }
 
-function endClick() {
-  if (!ending || ending.t < 1.0) return;
-  loadLevel(ending.kind === 'won' ? levelIndex + 1 : levelIndex);
-}
-
 // ---------- input ----------
+const buttonAt = (x, y) => buttons.find((b) => hitButton(b, x, y));
+const playing = () => screen === 'game' && !paused && !ending;
 canvas.addEventListener('pointerdown', (e) => {
-  if (ending) return endClick();
   if (drag) return;
+  const b = buttonAt(e.clientX, e.clientY);
+  if (b) return press(b.id);
+  if (!playing()) return;
   if (sackHit(bag.x, bag.y, bag.size, e.clientX, e.clientY)) return pressBag();
   const i = cellAt(L, e.clientX, e.clientY);
   if (i < 0 || !movable(game.cells[i]) || vis[i].fly < 1) return;
@@ -168,14 +290,18 @@ canvas.addEventListener('pointerdown', (e) => {
   v.ox = v.oy = 0;
 });
 canvas.addEventListener('pointermove', (e) => {
-  hover = cellAt(L, e.clientX, e.clientY);
   if (drag && e.pointerId === drag.id) {
     drag.x = e.clientX;
     drag.y = e.clientY;
   }
-  const overBag = sackHit(bag.x, bag.y, bag.size, e.clientX, e.clientY);
-  canvas.style.cursor = drag ? 'grabbing' : ending ? 'pointer' : overBag ? 'pointer' : hover >= 0 && movable(game.cells[hover]) ? 'grab' : 'default';
+  const b = drag ? null : buttonAt(e.clientX, e.clientY);
+  hotButton = b ? b.id : null;
+  const lockedTile = b && b.id.startsWith('level:') && Number(b.id.slice(6)) >= unlockedCount();
+  hover = playing() && !b ? cellAt(L, e.clientX, e.clientY) : -1;
+  const overBag = playing() && !b && sackHit(bag.x, bag.y, bag.size, e.clientX, e.clientY);
+  canvas.style.cursor = drag ? 'grabbing' : (b && !lockedTile) || overBag ? 'pointer' : hover >= 0 && movable(game.cells[hover]) ? 'grab' : 'default';
 });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerup', (e) => {
   if (drag && e.pointerId === drag.id) endDrag(e.clientX, e.clientY);
 });
@@ -184,13 +310,44 @@ canvas.addEventListener('pointercancel', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.key === ' ' || e.key === 'Enter') {
-    e.preventDefault();
-    if (ending) endClick();
-    else pressBag();
-  } else if (e.key === 'r' || e.key === 'R') loadLevel(levelIndex);
-  else if (e.key === 'n' || e.key === 'N') loadLevel(levelIndex + 1); // until the level select exists (step 4)
-  else if (e.key === 'p' || e.key === 'P') loadLevel(levelIndex - 1);
+  const k = e.key.toLowerCase();
+  const ok = k === 'enter' || k === ' ';
+  if (ok) e.preventDefault();
+  if (screen === 'title') {
+    if (ok) press('play');
+    else if (k === 'l') press('levels');
+    else if (k === 'f') press('farm');
+    return;
+  }
+  if (screen === 'select') {
+    if (k === 'escape') press('back');
+    else if (ok) press('play');
+    return;
+  }
+  if (screen === 'farm') {
+    if (k === 'escape') press('back');
+    else if (k === 'c') press('collect');
+    return;
+  }
+  if (ending) {
+    if (ending.t < 1.0) return;
+    if (ok) press(ending.kind === 'won' ? 'next' : 'retry');
+    else if (k === 'r') press('retry');
+    else if (k === 'escape') press('levels');
+    return;
+  }
+  if (paused) {
+    if (k === 'escape' || k === 'p' || ok) setPaused(false);
+    else if (k === 'r') press('retry');
+    return;
+  }
+  if (ok) pressBag();
+  else if (k === 'r') press('retry');
+  else if (k === 'escape' || k === 'p') setPaused(true);
+});
+// leaving the tab pauses a level
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playing()) setPaused(true);
 });
 
 function resize() {
@@ -203,11 +360,20 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
-loadLevel(0);
+loadLevel(levelIndex);
 
 // ---------- loop ----------
 function update(dt) {
   time += dt;
+  screenT += dt;
+  for (const id in farmPops) farmPops[id] += dt;
+  for (const f of farmFx) f.t += dt;
+  farmFx = farmFx.filter((f) => f.t < 1.2);
+  if (screen !== 'game') return;
+  if (paused) {
+    pauseT += dt;
+    return;
+  }
   if (!ending) {
     for (const r of tick(game, dt)) {
       if (r.fail) bag.shake = 1; // the patch overflowed
@@ -263,7 +429,7 @@ function update(dt) {
 const TUTORIAL_LEVEL = 0;
 const FIRST_RAIN_LEVEL = 1;
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const showGuide = () => levelIndex === TUTORIAL_LEVEL && !ending;
+const showGuide = () => screen === 'game' && levelIndex === TUTORIAL_LEVEL && !ending && !paused;
 
 /** The level-1 hand: taps the bag, or drags a plant to its partner / its order card, on a loop. */
 function drawGuide(step) {
@@ -371,6 +537,79 @@ function drawFx(f) {
 
 function draw() {
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
+  if (screen === 'title') {
+    drawBackdrop(ctx, ui, null);
+    const info = { total: totalStars(), max: N * 3, coins: progress.coins, ready: idleCoins(progress.farm, Date.now()).coins, level: continueLevel() + 1 };
+    buttons = drawTitle(ctx, ui, TXT, info, time, hotButton);
+    return;
+  }
+  if (screen === 'select') {
+    drawBackdrop(ctx, ui, null);
+    buttons = drawSelect(ctx, ui, TXT, { stars: progress.stars, unlocked: unlockedCount(), total: totalStars(), max: N * 3, current: continueLevel(), t: screenT }, hotButton);
+    return;
+  }
+  if (screen === 'farm') {
+    drawBackdrop(ctx, ui, null);
+    const idle = idleCoins(progress.farm, Date.now());
+    buttons = drawFarmScreen(ctx, ui, TXT, { coins: progress.coins, owned: progress.farm.owned, idle, rate: farmRate(progress.farm.owned), time, pops: farmPops }, hotButton);
+    const c = buttons.find((b) => b.id === 'collect');
+    for (const f of farmFx) {
+      ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
+      drawText(ctx, f.text, c.x + c.w / 2, c.y - ui.fs * (0.6 + f.t * 1.6), ui.fs * 1.2, 'center');
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+  drawGame();
+}
+
+function resultCard() {
+  const t = Math.max(0, ending.t - 0.6);
+  const icons = [
+    { id: 'home', icon: 'home' },
+    { id: 'levels', icon: 'grid' },
+  ];
+  if (ending.kind === 'won') {
+    const last = levelIndex + 1 >= N;
+    return {
+      title: TXT.won,
+      sub: last ? TXT.allDone : `${TXT.level} ${levelIndex + 1} · ${game.level.name}`,
+      stars: ending.stars,
+      info: `${TXT.time} ${clock(game.time)}`,
+      coins: ending.coins,
+      badge: ending.best ? TXT.newBest : null,
+      buttons: [...icons, { id: 'retry', icon: 'retry' }, last ? { id: 'levels', label: TXT.levels, icon: 'grid', kind: 'main' } : { id: 'next', label: TXT.next, icon: 'next', kind: 'main' }],
+      t,
+    };
+  }
+  return {
+    title: TXT.full,
+    bad: true,
+    sub: TXT.fullInfo,
+    stars: null,
+    info: `${TXT.time} ${clock(game.time)}`,
+    coins: ending.coins,
+    buttons: [...icons, { id: 'retry', label: TXT.tryAgain, icon: 'retry', kind: 'main' }],
+    t,
+  };
+}
+
+function pauseCard() {
+  return {
+    title: TXT.paused,
+    sub: `${TXT.level} ${levelIndex + 1} · ${game.level.name}`,
+    stars: null,
+    buttons: [
+      { id: 'home', icon: 'home' },
+      { id: 'levels', icon: 'grid' },
+      { id: 'retry', icon: 'retry' },
+      { id: 'resume', label: TXT.resume, icon: 'play', kind: 'main' },
+    ],
+    t: pauseT,
+  };
+}
+
+function drawGame() {
   drawBackdrop(ctx, ui, L);
   // highlights while dragging: same plants glow, the cell under the pointer shows what a drop would do
   const dragTier = drag ? game.cells[drag.from] : 0;
@@ -412,7 +651,7 @@ function draw() {
   for (const f of fx) drawFx(f);
   const step = showGuide() ? guideStep(game) : null;
   if (drag) drawItem(ctx, dragTier, drag.x - drag.gx, drag.y - drag.gy, L.cs, time, vis[drag.from].phase, 1.12, L.cs * 0.08);
-  // HUD (plain text until step 4)
+  // HUD: level, name, coins and the clock at the top left; restart and pause at the top right
   const fs = ui.fs;
   drawText(ctx, `${TXT.level} ${levelIndex + 1}`, fs, fs * 0.8, fs);
   drawText(ctx, game.level.name, fs, fs * 2.1, fs * 0.8, 'left', true);
@@ -426,11 +665,10 @@ function draw() {
     drawText(ctx, hint, ui.w / 2, ui.h - fs * 1.7, fs * 0.8, 'center', true);
   }
   if (step) drawGuide(step); // over the tip line, so the hand is never hidden
-  if (ending && ending.t > 0.6) {
-    const a = Math.min(1, (ending.t - 0.6) / 0.3);
-    if (ending.kind === 'won') drawBanner(ctx, ui, a, TXT.won, [`${TXT.time} ${clock(game.time)}   ${'★'.repeat(ending.stars)}${'☆'.repeat(3 - ending.stars)}`, TXT.tapNext], false);
-    else drawBanner(ctx, ui, a, TXT.full, [TXT.fullInfo, TXT.tapRetry], true);
-  }
+  const bar = drawGameButtons(ctx, ui, hotButton);
+  buttons = !paused && !ending ? bar : [];
+  if (paused) buttons = drawCard(ctx, ui, pauseCard(), hotButton);
+  else if (ending && ending.t > 0.6) buttons = drawCard(ctx, ui, resultCard(), hotButton);
 }
 
 let last = performance.now();
@@ -460,6 +698,22 @@ if (import.meta.env.DEV) {
     },
     get ending() {
       return ending;
+    },
+    get screen() {
+      return screen;
+    },
+    get paused() {
+      return paused;
+    },
+    get buttons() {
+      return buttons;
+    },
+    progress,
+    press,
+    save: saveProgress,
+    /** pretend the farm's coins started counting `hours` ago */
+    farmAgo(hours) {
+      progress.farm.since = Date.now() - hours * 3600 * 1000;
     },
     get guide() {
       return showGuide() ? guideStep(game) : null;
