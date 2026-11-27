@@ -2,6 +2,8 @@
 // dust from the wheels and exhaust smoke.
 // World units (metres, y up) like the physics; pop-up text is drawn in the screen pass.
 
+import { COL, TXT } from './theme.js';
+
 export function createFx() {
   return { bits: [], pops: [], puffs: [], shake: 0 };
 }
@@ -20,7 +22,7 @@ export function spawnCrack(fx, x, y, vx = 0, vy = 0) {
       vx: vx * 0.6 + Math.cos(a) * s,
       vy: vy * 0.4 + Math.sin(a) * s,
       r: seed ? rand(0.035, 0.05) : rand(0.05, 0.11),
-      color: seed ? '#fff1c9' : ['#ff9a2e', '#f7b347', '#e8741a'][i % 3],
+      color: seed ? COL.pulpSeed : COL.pulp[i % 3],
       seed,
       rot: rand(0, Math.PI),
       age: 0,
@@ -38,7 +40,7 @@ export function spawnCrack(fx, x, y, vx = 0, vy = 0) {
 
 /** Confetti burst at the finish flag. */
 export function spawnConfetti(fx, x, y) {
-  const colors = ['#ffd23f', '#e8433a', '#4fb3e8', '#6cc24a', '#fff4f0'];
+  const colors = COL.confetti;
   for (let i = 0; i < 40; i++) {
     const a = rand(0.5, Math.PI - 0.5);
     const s = rand(4, 8);
@@ -126,10 +128,10 @@ export function drawPops(ctx, fx, toScreen, u) {
     ctx.font = `900 ${Math.round(u * 1.15 * grow)}px system-ui, sans-serif`;
     const y = s.y - u * 1.2 - t * u * 2.2;
     ctx.lineWidth = Math.max(3, u * 0.28);
-    ctx.strokeStyle = '#4a1f05';
-    const text = p.count > 1 ? `CRACK! ×${p.count}` : 'CRACK!';
+    ctx.strokeStyle = COL.popLine;
+    const text = p.count > 1 ? `${TXT.crack} ×${p.count}` : TXT.crack;
     ctx.strokeText(text, s.x, y);
-    ctx.fillStyle = '#ffb347';
+    ctx.fillStyle = COL.popFill;
     ctx.fillText(text, s.x, y);
   }
   ctx.globalAlpha = 1;

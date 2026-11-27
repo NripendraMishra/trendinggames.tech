@@ -12,6 +12,11 @@ body {
   overscroll-behavior: none;
 }
 
+html[data-theme='horror'],
+html[data-theme='horror'] body {
+  background: #04050c;
+}
+
 #game {
   display: block;
   width: 100vw;

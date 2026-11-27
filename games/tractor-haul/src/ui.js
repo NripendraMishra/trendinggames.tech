@@ -1,12 +1,14 @@
 // Screens and HUD for Tractor Haul. All sizes are CSS pixels (the caller sets the dpr transform).
 
+import { COL, TXT } from './theme.js';
+
 export const UI = {
-  text: '#fff3dc',
-  gold: '#ffd36e',
-  ink: '#2a1d14',
-  panel: 'rgba(28,18,10,0.8)',
-  red: '#ff6b5a',
-  pumpkin: '#f08a24',
+  text: COL.uiText,
+  gold: COL.uiGold,
+  ink: COL.uiInk,
+  panel: `rgba(${COL.shadeRgb},0.8)`,
+  red: COL.uiRed,
+  pumpkin: COL.uiPumpkin,
 };
 
 function rr(ctx, x, y, w, h, r) {
@@ -37,7 +39,7 @@ export function drawStar(ctx, cx, cy, r, fill) {
   };
   const full = fill >= 1;
   path();
-  ctx.fillStyle = full ? UI.gold : 'rgba(255,243,220,0.16)';
+  ctx.fillStyle = full ? UI.gold : `rgba(${COL.creamRgb},0.16)`;
   ctx.fill();
   if (fill > 0 && !full) {
     ctx.save();
@@ -52,7 +54,7 @@ export function drawStar(ctx, cx, cy, r, fill) {
   }
   ctx.lineWidth = Math.max(1.5, r * 0.12);
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = fill > 0 ? '#a8741a' : 'rgba(255,243,220,0.35)';
+  ctx.strokeStyle = fill > 0 ? COL.starLine : `rgba(${COL.creamRgb},0.35)`;
   ctx.stroke();
 }
 
@@ -92,7 +94,7 @@ export function layoutButtons(ui, items, top) {
 function drawButtons(ctx, buttons, hover) {
   for (const b of buttons) {
     const hot = hover && hover.action === b.action && hover.arg === b.arg;
-    ctx.fillStyle = b.primary ? (hot ? '#ffe08f' : UI.gold) : hot ? 'rgba(255,243,220,0.28)' : 'rgba(255,243,220,0.16)';
+    ctx.fillStyle = b.primary ? (hot ? COL.uiGoldHot : UI.gold) : hot ? `rgba(${COL.creamRgb},0.28)` : `rgba(${COL.creamRgb},0.16)`;
     rr(ctx, b.x, b.y, b.w, b.h, b.h * 0.3);
     ctx.fill();
     ctx.fillStyle = b.primary ? UI.ink : UI.text;
@@ -127,7 +129,7 @@ export function drawPanel(ctx, ui, opts) {
   ctx.translate(cx, ty);
   if (opts.time) ctx.rotate(Math.sin(opts.time * 2) * 0.025);
   ctx.lineWidth = Math.max(3, ts * 0.12);
-  ctx.strokeStyle = '#3a2412';
+  ctx.strokeStyle = COL.titleStroke;
   ctx.strokeText(opts.title, 0, 0);
   ctx.fillStyle = opts.titleColor ?? UI.text;
   ctx.fillText(opts.title, 0, 0);
@@ -140,7 +142,7 @@ export function drawPanel(ctx, ui, opts) {
     y += r * 3;
   }
   if (opts.sub) {
-    ctx.fillStyle = 'rgba(255,243,220,0.88)';
+    ctx.fillStyle = `rgba(${COL.creamRgb},0.88)`;
     const lines = Array.isArray(opts.sub) ? opts.sub : [opts.sub];
     lines.forEach((line, i) => {
       fitFont(ctx, line, 600, u * 0.95, ui.w * 0.94);
@@ -149,7 +151,7 @@ export function drawPanel(ctx, ui, opts) {
   }
   drawButtons(ctx, opts.buttons ?? [], opts.hover);
   if (opts.footer) {
-    ctx.fillStyle = 'rgba(255,243,220,0.6)';
+    ctx.fillStyle = `rgba(${COL.creamRgb},0.6)`;
     fitFont(ctx, opts.footer, 600, u * 0.75, ui.w * 0.94);
     ctx.fillText(opts.footer, cx, ui.h - u * 1.4);
   }
@@ -178,13 +180,13 @@ export function layoutLevels(ui, count) {
 
 export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalStars, maxStars, hover, sel }) {
   const u = unit(ui);
-  ctx.fillStyle = 'rgba(28,18,10,0.86)';
+  ctx.fillStyle = `rgba(${COL.shadeRgb},0.86)`;
   ctx.fillRect(0, 0, ui.w, ui.h);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = UI.text;
   ctx.font = `900 ${Math.round(u * 1.8)}px system-ui, sans-serif`;
-  ctx.fillText('Choose a level', ui.w / 2, u * 2);
+  ctx.fillText(TXT.chooseLevel, ui.w / 2, u * 2);
   ctx.font = `700 ${Math.round(u * 0.9)}px system-ui, sans-serif`;
   ctx.fillStyle = UI.gold;
   ctx.fillText(`★ ${totalStars} / ${maxStars}`, ui.w / 2, u * 3.5);
@@ -193,7 +195,7 @@ export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalSta
     const i = t.arg;
     const open = i < unlocked;
     const hot = (hover && hover.action === 'level' && hover.arg === i) || sel === i;
-    ctx.fillStyle = !open ? 'rgba(255,243,220,0.07)' : hot ? 'rgba(255,211,110,0.35)' : 'rgba(255,243,220,0.15)';
+    ctx.fillStyle = !open ? `rgba(${COL.creamRgb},0.07)` : hot ? COL.tileHot : `rgba(${COL.creamRgb},0.15)`;
     rr(ctx, t.x, t.y, t.w, t.h, t.w * 0.16);
     ctx.fill();
     if (sel === i) {
@@ -206,12 +208,12 @@ export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalSta
       // padlock
       const s = t.w * 0.18;
       const cy = t.y + t.h * 0.48;
-      ctx.strokeStyle = 'rgba(255,243,220,0.35)';
+      ctx.strokeStyle = `rgba(${COL.creamRgb},0.35)`;
       ctx.lineWidth = s * 0.28;
       ctx.beginPath();
       ctx.arc(cx, cy - s * 0.2, s * 0.6, Math.PI, 0);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,243,220,0.35)';
+      ctx.fillStyle = `rgba(${COL.creamRgb},0.35)`;
       rr(ctx, cx - s, cy - s * 0.2, s * 2, s * 1.5, s * 0.25);
       ctx.fill();
       continue;
@@ -224,7 +226,7 @@ export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalSta
   }
 
   const hotBack = hover && hover.action === 'title';
-  ctx.fillStyle = hotBack ? 'rgba(255,243,220,0.28)' : 'rgba(255,243,220,0.16)';
+  ctx.fillStyle = hotBack ? `rgba(${COL.creamRgb},0.28)` : `rgba(${COL.creamRgb},0.16)`;
   rr(ctx, back.x, back.y, back.w, back.h, back.h * 0.3);
   ctx.fill();
   ctx.fillStyle = UI.text;
@@ -244,7 +246,7 @@ export function layoutIcons(ui, inset = { top: 0, right: 0 }) {
 
 export function drawIcons(ctx, icons, { muted, showPause }) {
   const draw = (b, fn) => {
-    ctx.fillStyle = 'rgba(28,18,10,0.45)';
+    ctx.fillStyle = `rgba(${COL.shadeRgb},0.45)`;
     rr(ctx, b.x, b.y, b.w, b.h, b.w * 0.25);
     ctx.fill();
     ctx.fillStyle = UI.text;
@@ -288,25 +290,25 @@ export function drawIcons(ctx, icons, { muted, showPause }) {
 function pumpkinIcon(ctx, x, y, r, state, flash = 0) {
   // state: 'ok' | 'cracked' | 'lost' (fell out); flash 1 → 0 right after it was lost
   if (flash > 0) {
-    ctx.fillStyle = `rgba(232,67,58,${0.75 * flash})`;
+    ctx.fillStyle = `rgba(${COL.lostFlashRgb},${0.75 * flash})`;
     ctx.beginPath();
     ctx.arc(x, y, r * (1.2 + 0.6 * (1 - flash)), 0, Math.PI * 2);
     ctx.fill();
     r *= 1 + 0.35 * flash;
   }
-  const fills = { ok: UI.pumpkin, cracked: 'rgba(196,112,44,0.7)', lost: 'rgba(255,243,220,0.18)' };
+  const fills = { ok: UI.pumpkin, cracked: COL.iconCracked, lost: `rgba(${COL.creamRgb},0.18)` };
   ctx.fillStyle = fills[state];
   ctx.beginPath();
   ctx.ellipse(x, y, r, r * 0.82, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = state === 'ok' ? '#8a4310' : state === 'cracked' ? 'rgba(90,40,8,0.8)' : 'rgba(255,243,220,0.3)';
+  ctx.strokeStyle = state === 'ok' ? COL.pumpkinLine : state === 'cracked' ? COL.iconCrackedLine : `rgba(${COL.creamRgb},0.3)`;
   ctx.lineWidth = Math.max(1, r * 0.14);
   ctx.beginPath();
   ctx.ellipse(x, y, r * 0.42, r * 0.82, 0, 0, Math.PI * 2);
   ctx.stroke();
   if (state === 'cracked') {
     // a jagged dark split down the middle
-    ctx.strokeStyle = '#2a1206';
+    ctx.strokeStyle = COL.iconSplit;
     ctx.lineWidth = Math.max(1.5, r * 0.2);
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -318,7 +320,7 @@ function pumpkinIcon(ctx, x, y, r, state, flash = 0) {
     ctx.stroke();
   }
   if (state === 'ok') {
-    ctx.strokeStyle = '#3f7a2a';
+    ctx.strokeStyle = COL.vine;
     ctx.lineWidth = Math.max(1.5, r * 0.22);
     ctx.beginPath();
     ctx.moveTo(x, y - r * 0.7);
@@ -355,7 +357,7 @@ export function drawHud(ctx, ui, hud, inset = { top: 0, left: 0 }) {
     pumpkinIcon(ctx, x + r + i * step, y, r, ic.state, ic.flash);
   }
   const nx = x + r + (hud.need - 1) * step;
-  ctx.fillStyle = hud.left < hud.need + 1 ? UI.red : 'rgba(255,243,220,0.7)';
+  ctx.fillStyle = hud.left < hud.need + 1 ? UI.red : `rgba(${COL.creamRgb},0.7)`;
   ctx.beginPath();
   ctx.moveTo(nx - r * 0.45, y + r * 1.75);
   ctx.lineTo(nx + r * 0.45, y + r * 1.75);
@@ -366,7 +368,7 @@ export function drawHud(ctx, ui, hud, inset = { top: 0, left: 0 }) {
   y += u * 1.6;
   const bw = Math.min(ui.w * 0.35, u * 11);
   const bh = Math.max(6, u * 0.35);
-  ctx.fillStyle = 'rgba(28,18,10,0.35)';
+  ctx.fillStyle = `rgba(${COL.shadeRgb},0.35)`;
   rr(ctx, x, y - bh / 2, bw, bh, bh / 2);
   ctx.fill();
   ctx.fillStyle = UI.gold;
@@ -379,7 +381,7 @@ export function drawHud(ctx, ui, hud, inset = { top: 0, left: 0 }) {
   shadowText(`${hud.time.toFixed(1)} s`, x, y, hud.time <= hud.par ? UI.gold : UI.text);
   const tw = ctx.measureText(`${hud.time.toFixed(1)} s`).width;
   ctx.font = `600 ${Math.round(u * 0.7)}px system-ui, sans-serif`;
-  shadowText(`  par ${hud.par} s`, x + tw, y, 'rgba(255,243,220,0.75)');
+  shadowText(`  par ${hud.par} s`, x + tw, y, `rgba(${COL.creamRgb},0.75)`);
 }
 
 /** Short hint line at the bottom (first level only). */
@@ -399,7 +401,7 @@ export function drawHint(ctx, ui, text, alpha, cy = null) {
   const w = ctx.measureText(text).width + u * 2;
   const h = Math.max(size * 2.2, u * 1.6);
   const y = cy ?? ui.h - h / 2 - u * 1.2;
-  ctx.fillStyle = 'rgba(28,18,10,0.6)';
+  ctx.fillStyle = `rgba(${COL.shadeRgb},0.6)`;
   rr(ctx, (ui.w - w) / 2, y - h / 2, w, h, h / 2);
   ctx.fill();
   ctx.fillStyle = UI.text;

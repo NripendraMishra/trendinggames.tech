@@ -7,11 +7,12 @@ import { touchingGround } from './vehicle.js';
 import { setMuted, setEngine, sfx } from './sound.js';
 import { createFx, spawnCrack, spawnConfetti, spawnPuff, updateFx, clearFx, shakeOffset, drawFx, drawPops, drawPuffs } from './fx.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint, layoutPedals, drawPedals } from './ui.js';
+import { COL, TXT } from './theme.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-const SAVE_KEY = 'tractorHaul.progress.v1';
+const SAVE_KEY = TXT.saveKey;
 const RESULT_DELAY = 1.2; // seconds between the run ending and the result screen
 const N = LEVELS.length;
 
@@ -141,12 +142,12 @@ function rawScreen() {
   if (state === 'title') {
     const n = continueLevel();
     return {
-      title: 'Tractor Haul',
-      dim: 'rgba(28,18,10,0.5)', // keep the tractor visible behind the title
+      title: TXT.title,
+      dim: `rgba(${COL.shadeRgb},0.5)`, // keep the tractor visible behind the title
       titleColor: UI.gold,
       titleSize: 3.2,
       time: realTime,
-      sub: 'Deliver the pumpkins. Don’t drop them!',
+      sub: TXT.tagline,
       buttons: [
           { label: n > 0 ? `Play · Level ${n + 1}` : 'Play', action: 'play', primary: true },
           { label: 'Levels', action: 'levels' },
@@ -158,7 +159,7 @@ function rawScreen() {
   }
   if (state === 'paused') {
     return {
-      title: 'Paused',
+      title: TXT.paused,
       sub: `Level ${levelIndex + 1}: ${L.name}`,
       buttons: [
           { label: 'Resume', action: 'resume', primary: true },
@@ -185,7 +186,7 @@ function rawScreen() {
               : `Every pumpkin, within ${L.par} s, for ★★★`;
       const last = levelIndex + 1 >= N;
       return {
-        title: 'Delivered!',
+        title: TXT.won,
         titleColor: UI.gold,
         stars: result.stars,
         sub: [`${left} of ${game.cargo.length} pumpkins  ·  ${game.endAt.toFixed(1)} s (par ${L.par} s)`, tip],
@@ -198,7 +199,7 @@ function rawScreen() {
     }
     const crashed = game.status === 'crashed';
     return {
-      title: crashed ? 'Crashed!' : 'Too many lost!',
+      title: crashed ? TXT.crashed : TXT.spilled,
       titleColor: UI.red,
       sub: crashed
         ? ['The tractor flipped over.', 'Ease off the gas on steep hills.']
@@ -348,7 +349,7 @@ function exhaustAndDust(dt) {
       r: gas ? 0.1 : 0.07,
       grow: 0.5,
       life: gas ? 1.1 : 0.8,
-      color: '110,110,110',
+      color: COL.smokeRgb,
       alpha: gas ? 0.32 : 0.2,
     });
   }
@@ -362,7 +363,7 @@ function exhaustAndDust(dt) {
       r: 0.12,
       grow: 0.9,
       life: 0.7,
-      color: '196,160,110',
+      color: COL.dustRgb,
       alpha: Math.min(0.55, 0.2 + speed * 0.04),
     });
   }
