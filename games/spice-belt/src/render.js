@@ -13,12 +13,47 @@ export const SPICES = {
 
 const MAX_TILE = 110; // px: small boards don't blow up to giant tiles on big screens
 
-export function layoutView(board, w, h, top = 0) {
-  const T = Math.floor(Math.min(MAX_TILE, w / (board.cols + 0.8), (h - top) / (board.rows + 0.8)));
-  return { T, ox: Math.round((w - board.cols * T) / 2), oy: Math.round(top + (h - top - board.rows * T) / 2) };
+/**
+ * Where the board sits on screen. The board is drawn in its own frame: the caller translates the
+ * canvas to (cx, cy) and rotates by `rot`, then a board point (x, y) is at (ox + x·T, oy + y·T).
+ * On a phone held upright a wide board is turned a quarter (rot = π/2), so the belt runs from the
+ * top down and the tiles stay finger-sized. area = { x, y, w, h } in CSS px.
+ */
+export function boardView(board, area, allowTurn = true) {
+  const fit = (cols, rows) => Math.floor(Math.min(MAX_TILE, area.w / (cols + 0.8), area.h / (rows + 0.8)));
+  const turn = allowTurn && area.h > area.w && board.cols > board.rows && fit(board.rows, board.cols) > fit(board.cols, board.rows);
+  const T = turn ? fit(board.rows, board.cols) : fit(board.cols, board.rows);
+  return {
+    T,
+    rot: turn ? Math.PI / 2 : 0,
+    cx: Math.round(area.x + area.w / 2),
+    cy: Math.round(area.y + area.h / 2),
+    ox: -(board.cols * T) / 2,
+    oy: -(board.rows * T) / 2,
+  };
 }
 
-export const toCell = (view, x, y) => [Math.floor((x - view.ox) / view.T), Math.floor((y - view.oy) / view.T)];
+/** Screen point (CSS px) → board point (tiles). */
+export function toBoard(view, x, y) {
+  const dx = x - view.cx;
+  const dy = y - view.cy;
+  const c = Math.cos(view.rot);
+  const s = Math.sin(view.rot);
+  return { x: (dx * c + dy * s - view.ox) / view.T, y: (-dx * s + dy * c - view.oy) / view.T };
+}
+
+/** Screen directions (up, right) expressed in the board frame, for text that must stay upright. */
+export const screenUp = (view) => ({ x: -Math.sin(view.rot), y: -Math.cos(view.rot) });
+export const screenRight = (view) => ({ x: Math.cos(view.rot), y: -Math.sin(view.rot) });
+
+/** Run fn with the canvas turned back upright around board-frame point (x, y). */
+export function upright(ctx, view, x, y, fn) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-view.rot);
+  fn();
+  ctx.restore();
+}
 
 // ---------- background: clay floor tiles ----------
 export function drawFloor(ctx, w, h) {
@@ -252,8 +287,10 @@ export function drawSwitches(ctx, view, board, hover, time, keys = true) {
     ctx.fill();
     ctx.restore();
     if (keys && t.num <= 9) {
-      const bx = cx + T * 0.3;
-      const by = cy - T * 0.3;
+      const up = screenUp(view);
+      const right = screenRight(view);
+      const bx = cx + T * 0.3 * (up.x + right.x);
+      const by = cy + T * 0.3 * (up.y + right.y);
       ctx.beginPath();
       ctx.arc(bx, by, T * 0.13, 0, Math.PI * 2);
       ctx.fillStyle = '#2b1a0c';
@@ -262,7 +299,7 @@ export function drawSwitches(ctx, view, board, hover, time, keys = true) {
       ctx.font = `bold ${Math.round(T * 0.17)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(t.num), bx, by + 1);
+      upright(ctx, view, bx, by, () => ctx.fillText(String(t.num), 0, 1));
     }
   }
 }
@@ -338,18 +375,21 @@ export function drawBoxes(ctx, view, board, time) {
     ctx.font = `800 ${fs}px system-ui, sans-serif`;
     const lw = ctx.measureText(sp.name).width + fs * 0.8;
     const lh = fs * 1.35;
-    const ly = y + T - m - lh * 0.75;
-    ctx.fillStyle = '#f7ecd2';
-    ctx.beginPath();
-    ctx.roundRect(cx - lw / 2, ly, lw, lh, lh * 0.2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(80,45,15,0.6)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#4a2c12';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sp.name, cx, ly + lh / 2 + 0.5);
+    const up = screenUp(view);
+    const d = T / 2 - m - lh * 0.25; // from the crate centre down to the label centre
+    upright(ctx, view, cx - up.x * d, cy - up.y * d, () => {
+      ctx.fillStyle = '#f7ecd2';
+      ctx.beginPath();
+      ctx.roundRect(-lw / 2, -lh / 2, lw, lh, lh * 0.2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(80,45,15,0.6)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#4a2c12';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sp.name, 0, 0.5);
+    });
   }
 }
 

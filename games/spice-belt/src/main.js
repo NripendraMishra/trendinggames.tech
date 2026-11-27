@@ -1,7 +1,7 @@
 import './style.css';
 import { createGame, stepGame, flipSwitch, botMove, waiting, starsFor, MAX_MISS, STEP } from './sim.js';
 import { LEVELS } from './levels.js';
-import { layoutView, toCell, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars } from './render.js';
+import { boardView, toBoard, screenUp, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars } from './render.js';
 import { createFx, clearFx, spawnBreak, spawnGood, spawnConfetti, shakeOffset, updateFx, drawFx } from './fx.js';
 import { setMuted, setHum, sfx } from './sound.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHint, drawHud, hudLayout } from './ui.js';
@@ -216,12 +216,24 @@ function targets() {
   return list;
 }
 
-/** The switch under a point, if the player may turn it now. */
+/**
+ * The switch nearest a point, if the player may turn it now. The touch area is a circle a bit
+ * bigger than the tile (fingers are not precise), shared fairly when two switches sit side by side.
+ */
+const REACH = 0.8; // tiles from the switch centre
 function switchAt(x, y) {
   if (state !== 'play' || game.over) return null;
-  const [c, r] = toCell(view, x, y);
-  const t = game.board.get(c, r);
-  return t?.kind === 'switch' ? t : null;
+  const p = toBoard(view, x, y);
+  let best = null;
+  let bestD = REACH;
+  for (const sw of game.board.switches) {
+    const d = Math.hypot(p.x - (sw.c + 0.5), p.y - (sw.r + 0.5));
+    if (d < bestD) {
+      best = sw;
+      bestD = d;
+    }
+  }
+  return best;
 }
 
 function turn(sw) {
@@ -344,23 +356,34 @@ function handleEvents() {
     else if (ev.type === 'win') {
       sfx.win();
       const { cols, rows } = game.board;
-      spawnConfetti(fx, cols * 0.3, rows * 0.75);
-      spawnConfetti(fx, cols * 0.7, rows * 0.75);
+      const up = screenUp(view);
+      const down = { x: -up.x, y: -up.y };
+      // two bursts from the lower part of the board as seen on screen
+      for (const side of [-0.2, 0.2]) {
+        const r = { x: -up.y, y: up.x }; // screen-right in the board frame
+        spawnConfetti(fx, cols / 2 + down.x * cols * 0.25 + r.x * cols * side * 2, rows / 2 + down.y * rows * 0.25 + r.y * rows * side * 2, down);
+      }
     } else if (ev.type === 'fail') sfx.fail();
   }
   game.events.length = 0;
 }
 
+const hintOn = () => state === 'play' && levelIndex === 0 && !flipped && waiting(game) + game.jars.length > 0;
+
 function draw() {
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   const playing = state === 'play' || state === 'paused' || state === 'result';
   const top = playing ? hudLayout(ui, safe).bottom : safe.top + unit(ui);
-  view = layoutView(game.board, ui.w - safe.left - safe.right, ui.h - safe.bottom, top);
-  view.ox += safe.left;
+  const hint = hintOn();
+  const hintRoom = hint ? unit(ui) * 3.4 : 0; // keep the first-level hint clear of the boxes
+  view = boardView(game.board, { x: safe.left, y: top, w: ui.w - safe.left - safe.right, h: ui.h - safe.bottom - top - hintRoom });
   const sh = shakeOffset(fx);
   const board = { ...view, ox: view.ox + sh.x * view.T, oy: view.oy + sh.y * view.T }; // shaken copy for drawing
 
   drawFloor(ctx, ui.w, ui.h);
+  ctx.save();
+  ctx.translate(view.cx, view.cy);
+  ctx.rotate(view.rot);
   drawBelts(ctx, board, game.board, game.travel);
   drawSources(ctx, board, game.board, game);
   drawBoxes(ctx, board, game.board, game.time);
@@ -369,6 +392,7 @@ function draw() {
   drawJars(ctx, board, game, 'bridge');
   drawSwitches(ctx, board, game.board, state === 'play' ? hoverCell : null, game.time, !touchMode);
   drawFx(ctx, board, fx);
+  ctx.restore();
 
   if (playing) {
     drawHud(
@@ -387,9 +411,9 @@ function draw() {
       safe,
     );
   }
-  if (state === 'play' && levelIndex === 0 && !flipped && waiting(game) + game.jars.length > 0) {
+  if (hint) {
     const how = touchMode ? 'Tap a switch to turn it.' : 'Click a switch (or press 1) to turn it.';
-    drawHint(ctx, ui, `${how} Send each jar to the box of its colour!`, Math.min(1, game.time * 2));
+    drawHint(ctx, ui, `${how} Send each jar to the box of its colour!`, Math.min(1, game.time * 2), ui.h - safe.bottom - unit(ui) * 2);
   }
   if (state === 'select') {
     drawLevels(ctx, ui, levelGrid(), { stars: progress.stars, unlocked: unlockedCount(), totalStars: totalStars(), maxStars: N * 3, hover, sel });

@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['tractor-haul', 'trap-temple', 'rickshaw-jam'];
+const GAMES = ['spice-belt', 'tractor-haul', 'trap-temple', 'rickshaw-jam'];
 
 // only on the real domain — local previews of site-dist must not count as visits
 const GA_TAG = `    <script>

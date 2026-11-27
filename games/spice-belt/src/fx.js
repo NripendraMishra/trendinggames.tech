@@ -1,5 +1,5 @@
 // Particles and pop-up marks, in board units (tiles). Drawn through the same view as the board.
-import { SPICES } from './render.js';
+import { SPICES, screenUp, upright } from './render.js';
 
 export const createFx = () => ({ parts: [], pops: [], shake: 0 });
 
@@ -29,12 +29,16 @@ export function spawnBreak(fx, x, y, color) {
 
 const CONFETTI = ['#f2b51d', '#d6362b', '#5a9e3a', '#ffffff', '#ff8fb1', '#7ec8ff'];
 
-/** Win: a burst of paper confetti from (x, y), falling down over the board. */
-export function spawnConfetti(fx, x, y, n = 70) {
+/**
+ * Win: a burst of paper confetti from (x, y), falling down over the board.
+ * `down` = the screen's down direction in the board frame (the board may be turned on a phone).
+ */
+export function spawnConfetti(fx, x, y, down = { x: 0, y: 1 }, n = 70) {
+  const base = Math.atan2(-down.y, -down.x); // shoot up the screen
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + rnd(-1.1, 1.1);
+    const a = base + rnd(-1.1, 1.1);
     const v = rnd(3, 7);
-    fx.parts.push({ kind: 'confetti', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(0.05, 0.09), life: rnd(1.6, 2.4), age: 0, rot: rnd(0, 6), spin: rnd(-10, 10), color: CONFETTI[i % CONFETTI.length] });
+    fx.parts.push({ kind: 'confetti', x, y, gx: down.x, gy: down.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(0.05, 0.09), life: rnd(1.6, 2.4), age: 0, rot: rnd(0, 6), spin: rnd(-10, 10), color: CONFETTI[i % CONFETTI.length] });
   }
 }
 
@@ -62,7 +66,8 @@ export function updateFx(fx, dt) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.kind === 'confetti') {
-      p.vy += 9 * dt; // gravity (board y points down)
+      p.vx += 9 * p.gx * dt; // gravity, toward the bottom of the screen
+      p.vy += 9 * p.gy * dt;
       p.vx -= p.vx * 1.5 * dt;
       p.vy -= p.vy * 1.2 * dt; // air drag → flutters down slowly
       p.rot += p.spin * dt;
@@ -123,10 +128,14 @@ export function drawFx(ctx, view, fx) {
     ctx.font = `bold ${Math.round(T * 0.5)}px system-ui, sans-serif`;
     ctx.lineWidth = T * 0.06;
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    const y = oy + (p.y - 0.4 - k * 0.5) * T;
-    ctx.strokeText(p.text, ox + p.x * T, y);
-    ctx.fillStyle = p.color;
-    ctx.fillText(p.text, ox + p.x * T, y);
+    // rises toward the top of the screen and stays upright, even on a turned board
+    const up = screenUp(view);
+    const rise = 0.4 + k * 0.5;
+    upright(ctx, view, ox + (p.x + up.x * rise) * T, oy + (p.y + up.y * rise) * T, () => {
+      ctx.strokeText(p.text, 0, 0);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, 0, 0);
+    });
   }
   ctx.globalAlpha = 1;
 }
