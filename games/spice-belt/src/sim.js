@@ -24,6 +24,7 @@ const key = (c, r) => c + ',' + r;
 
 export function buildBoard(level) {
   const tiles = new Map();
+  let switches = 0; // switches are numbered 1, 2, … in tree order (keys 1–9 flip them)
   const get = (c, r) => tiles.get(key(c, r));
   const put = (t) => {
     if (get(t.c, t.r)) throw new Error(`level "${level.name}": two tiles at ${t.c},${t.r}`);
@@ -46,7 +47,8 @@ export function buildBoard(level) {
     }
     if (node.box) put({ kind: 'box', c, r, in: from, color: node.box });
     else if (node.split) {
-      put({ kind: 'switch', c, r, in: from, outs: node.split.map((b) => b.dir), state: node.flip ? 1 : 0, lock: 0 });
+      const state = node.flip ? 1 : 0;
+      put({ kind: 'switch', c, r, in: from, outs: node.split.map((b) => b.dir), state, num: ++switches, prev: state, flipAt: -1 });
       for (const b of node.split) lay(c + DIRS[b.dir][0], r + DIRS[b.dir][1], OPP[b.dir], b);
     } else throw new Error(`level "${level.name}": branch ends at ${c},${r} with no box or split`);
   }
@@ -56,7 +58,8 @@ export function buildBoard(level) {
     lay(s.at[0] + DIRS[s.dir][0], s.at[1] + DIRS[s.dir][1], OPP[s.dir], s);
     return t;
   });
-  return { cols: level.cols, rows: level.rows, tiles, sources, get };
+  const switchList = [...tiles.values()].filter((t) => t.kind === 'switch').sort((a, b) => a.num - b.num);
+  return { cols: level.cols, rows: level.rows, tiles, sources, switches: switchList, get };
 }
 
 export function createGame(level) {
@@ -71,6 +74,7 @@ export function createGame(level) {
     speed: level.speed, // tiles per second
     good: 0,
     bad: 0,
+    over: null, // null while playing, then 'win' | 'fail'
     events: [],
   };
 }
@@ -82,14 +86,22 @@ function exitFor(tile, from) {
   return null;
 }
 
+export const MAX_MISS = 3; // a 4th broken jar fails the level
+
+/** 0 broken = 3 stars, 1 = 2 stars, 2–3 = 1 star. */
+export const starsFor = (bad) => (bad === 0 ? 3 : bad === 1 ? 2 : bad <= MAX_MISS ? 1 : 0);
+
 export function flipSwitch(g, tile) {
-  if (tile.kind !== 'switch') return false;
+  if (tile?.kind !== 'switch' || g.over) return false;
+  tile.prev = tile.state;
   tile.state = 1 - tile.state;
+  tile.flipAt = g.time;
   return true;
 }
 
 export function stepGame(g, dt = STEP) {
   const { level, board } = g;
+  if (g.over) return;
   g.time += dt;
   g.speed = Math.min(level.maxSpeed ?? level.speed, level.speed + (level.speedUp ?? 0) * g.time);
 
@@ -137,17 +149,27 @@ export function stepGame(g, dt = STEP) {
     j.t = t;
   }
   g.jars = g.jars.filter((j) => !j.done);
+  if (g.bad > MAX_MISS) end(g, 'fail');
+  else if (!g.queue.length && !g.jars.length) end(g, 'win');
+}
+
+function end(g, how) {
+  g.over = how;
+  g.events.push({ type: how, stars: how === 'win' ? starsFor(g.bad) : 0 });
 }
 
 function finish(g, jar, how, tile) {
   jar.done = true;
   if (how === 'good') g.good++;
   else g.bad++;
+  if (tile) {
+    tile.hitAt = g.time; // for the box bounce
+    tile.hitGood = how === 'good';
+  }
   const p = jarPos(jar, g.board);
   g.events.push({ type: how, color: jar.color, x: p.x, y: p.y, box: tile });
 }
 
-export const levelOver = (g) => g.queue.length === 0 && g.jars.length === 0;
 
 // ---------- geometry (shared by the game and the renderer) ----------
 const sideMid = (c, r, s) => ({ x: c + 0.5 + DIRS[s][0] * 0.5, y: r + 0.5 + DIRS[s][1] * 0.5 });

@@ -120,14 +120,30 @@ export function drawBelts(ctx, view, board, travel) {
 }
 
 // ---------- switches, chutes, boxes ----------
-export function drawSwitches(ctx, view, board, hover) {
+const FLIP_TIME = 0.12; // seconds for the arrow to swing round
+
+function arrowAngle(t, time) {
+  const at = (side) => Math.atan2(DIRS[side][1], DIRS[side][0]);
+  const to = at(t.outs[t.state]);
+  const k = t.flipAt < 0 ? 1 : Math.min(1, (time - t.flipAt) / FLIP_TIME);
+  if (k >= 1) return to;
+  const from = at(t.outs[t.prev]);
+  let d = to - from;
+  if (d > Math.PI) d -= 2 * Math.PI;
+  if (d < -Math.PI) d += 2 * Math.PI;
+  const e = 1 - (1 - k) * (1 - k); // ease out
+  return from + d * e;
+}
+
+/** `keys`: show the 1–9 key number on each switch (keyboard players). */
+export function drawSwitches(ctx, view, board, hover, time, keys = true) {
   const { T, ox, oy } = view;
   for (const t of board.tiles.values()) {
     if (t.kind !== 'switch') continue;
     const cx = ox + (t.c + 0.5) * T;
     const cy = oy + (t.r + 0.5) * T;
-    const out = t.outs[t.state];
-    const ang = Math.atan2(DIRS[out][1], DIRS[out][0]);
+    const ang = arrowAngle(t, time);
+    const pop = t.flipAt < 0 ? 0 : Math.max(0, 1 - (time - t.flipAt) / 0.15) * 0.08; // small press bounce
     const isHover = hover && hover[0] === t.c && hover[1] === t.r;
     // brass disc
     ctx.beginPath();
@@ -135,7 +151,7 @@ export function drawSwitches(ctx, view, board, hover) {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(cx, cy, T * 0.33, 0, Math.PI * 2);
+    ctx.arc(cx, cy, T * (0.33 - pop), 0, Math.PI * 2);
     const g = ctx.createRadialGradient(cx - T * 0.1, cy - T * 0.1, T * 0.05, cx, cy, T * 0.33);
     g.addColorStop(0, isHover ? '#fff1b8' : '#f6d77a');
     g.addColorStop(1, '#b8892c');
@@ -160,6 +176,19 @@ export function drawSwitches(ctx, view, board, hover) {
     ctx.fillStyle = '#5a3a0c';
     ctx.fill();
     ctx.restore();
+    if (keys && t.num <= 9) {
+      const bx = cx + T * 0.3;
+      const by = cy - T * 0.3;
+      ctx.beginPath();
+      ctx.arc(bx, by, T * 0.13, 0, Math.PI * 2);
+      ctx.fillStyle = '#2b1a0c';
+      ctx.fill();
+      ctx.fillStyle = '#fff3dc';
+      ctx.font = `bold ${Math.round(T * 0.17)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(t.num), bx, by + 1);
+    }
   }
 }
 
@@ -187,14 +216,17 @@ export function drawSources(ctx, view, board) {
   }
 }
 
-export function drawBoxes(ctx, view, board) {
+export function drawBoxes(ctx, view, board, time) {
   const { T, ox, oy } = view;
   for (const t of board.tiles.values()) {
     if (t.kind !== 'box') continue;
     const sp = SPICES[t.color];
-    const x = ox + t.c * T;
+    const since = t.hitAt == null ? 9 : time - t.hitAt;
+    const bounce = t.hitGood && since < 0.25 ? Math.sin((since / 0.25) * Math.PI) * 0.06 : 0;
+    const shake = !t.hitGood && since < 0.3 ? Math.sin(since * 60) * (1 - since / 0.3) * T * 0.05 : 0;
+    const x = ox + t.c * T + shake;
     const y = oy + t.r * T;
-    const m = T * 0.06;
+    const m = T * (0.06 - bounce);
     const s = T - m * 2;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(x + m + T * 0.03, y + m + T * 0.06, s, s);
