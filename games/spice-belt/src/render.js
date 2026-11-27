@@ -90,6 +90,48 @@ function strokeRun(ctx, view, pts, width, color, overlap = 0.03) {
   ctx.stroke();
 }
 
+/** Bridge side rails: two raised steel bars along a straight run, with posts at the ends. */
+function drawRails(ctx, view, pts) {
+  const { T, ox, oy } = view;
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const ux = (b.x - a.x) / l;
+  const uy = (b.y - a.y) / l;
+  const nx = -uy * 0.42;
+  const ny = ux * 0.42;
+  const ext = 0.1;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const x0 = ox + (a.x - ux * ext + nx * side) * T;
+    const y0 = oy + (a.y - uy * ext + ny * side) * T;
+    const x1 = ox + (b.x + ux * ext + nx * side) * T;
+    const y1 = oy + (b.y + uy * ext + ny * side) * T;
+    ctx.beginPath();
+    ctx.moveTo(x0 + T * 0.03, y0 + T * 0.05);
+    ctx.lineTo(x1 + T * 0.03, y1 + T * 0.05);
+    ctx.lineWidth = T * 0.09;
+    ctx.strokeStyle = 'rgba(20,8,2,0.4)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineWidth = T * 0.09;
+    ctx.strokeStyle = '#5d636b';
+    ctx.stroke();
+    ctx.lineWidth = T * 0.035;
+    ctx.strokeStyle = '#c9cfd6';
+    ctx.stroke();
+    for (const [px, py] of [[x0, y0], [x1, y1]]) {
+      ctx.beginPath();
+      ctx.arc(px, py, T * 0.06, 0, Math.PI * 2);
+      ctx.fillStyle = '#e1b54a';
+      ctx.fill();
+    }
+  }
+  ctx.lineCap = 'butt';
+}
+
 /**
  * Belt frames, rubber and moving slats. `travel` = how far the belt has moved (tiles).
  * layer 'ground' = every belt except bridges; 'bridge' = only the bridges (drawn later, on top).
@@ -106,8 +148,9 @@ export function drawBelts(ctx, view, board, travel, layer = 'ground') {
     for (const run of runs) strokeRun(ctx, view, run.pts, 0.95, 'rgba(20,8,2,0.45)', 0.08);
     ctx.restore();
   } else for (const run of runs) strokeRun(ctx, view, run.pts, 0.9, 'rgba(30,12,4,0.35)', 0); // shadow (no overlap: it is see-through)
-  for (const run of runs) strokeRun(ctx, view, run.pts, 0.8, layer === 'bridge' ? '#9aa0a8' : '#7b8088', layer === 'bridge' ? 0.08 : 0.03); // steel frame
-  for (const run of runs) strokeRun(ctx, view, run.pts, 0.62, run.active ? '#33353b' : '#4a4c52');
+  for (const run of runs) strokeRun(ctx, view, run.pts, 0.8, '#7b8088', layer === 'bridge' ? 0.08 : 0.03); // steel frame
+  for (const run of runs) strokeRun(ctx, view, run.pts, 0.62, run.active ? '#33353b' : '#4a4c52', layer === 'bridge' ? 0.08 : 0.03);
+  if (layer === 'bridge') for (const run of runs) drawRails(ctx, view, run.pts);
   // slats, one every 0.25 tiles, moving with the belt
   const { T, ox, oy } = view;
   const gap = 0.25;
@@ -289,7 +332,80 @@ export function drawBoxes(ctx, view, board, time) {
     ctx.arc(cx, cy, T * 0.29, 0, Math.PI * 2);
     ctx.fillStyle = g;
     ctx.fill();
+    drawGrain(ctx, cx, cy, T * 0.29, t.color);
+    // paper label with the spice name, pinned on the front edge
+    const fs = Math.max(9, Math.round(T * 0.15));
+    ctx.font = `800 ${fs}px system-ui, sans-serif`;
+    const lw = ctx.measureText(sp.name).width + fs * 0.8;
+    const lh = fs * 1.35;
+    const ly = y + T - m - lh * 0.75;
+    ctx.fillStyle = '#f7ecd2';
+    ctx.beginPath();
+    ctx.roundRect(cx - lw / 2, ly, lw, lh, lh * 0.2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(80,45,15,0.6)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#4a2c12';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sp.name, cx, ly + lh / 2 + 0.5);
   }
+}
+
+// Each spice has its own grain pattern, so jars and boxes can be matched without relying on colour:
+// haldi smooth powder, mirchi flakes, dhaniya round seeds, jeera thin seeds, namak crystals.
+// Points are fixed (unit-circle positions), so the pattern doesn't flicker.
+const GRAIN = [
+  [-0.45, -0.2], [0.1, -0.5], [0.45, -0.1], [-0.15, 0.15], [0.3, 0.4], [-0.4, 0.45], [0.05, -0.05], [-0.05, 0.55], [0.55, 0.2],
+];
+function drawGrain(ctx, x, y, R, color) {
+  const sp = SPICES[color];
+  if (color === 'haldi' || color === 'kachra') return;
+  ctx.save();
+  for (const [i, [gx, gy]] of GRAIN.entries()) {
+    const px = x + gx * R;
+    const py = y + gy * R;
+    if (color === 'mirchi') {
+      // dark red flakes
+      ctx.fillStyle = i % 2 ? '#5e0f0a' : '#ff7a4a';
+      ctx.beginPath();
+      ctx.moveTo(px - R * 0.12, py - R * 0.05);
+      ctx.lineTo(px + R * 0.1, py - R * 0.1);
+      ctx.lineTo(px + R * 0.04, py + R * 0.1);
+      ctx.closePath();
+      ctx.fill();
+    } else if (color === 'dhaniya') {
+      // round seeds with a light top
+      ctx.fillStyle = '#c9b77a';
+      ctx.beginPath();
+      ctx.arc(px, py, R * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = sp.dark;
+      ctx.beginPath();
+      ctx.arc(px + R * 0.03, py + R * 0.03, R * 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (color === 'jeera') {
+      // thin slanted seeds
+      ctx.strokeStyle = i % 2 ? '#d6b07a' : '#3e2510';
+      ctx.lineWidth = Math.max(1, R * 0.08);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const a = (i * 1.3) % Math.PI;
+      ctx.moveTo(px - Math.cos(a) * R * 0.13, py - Math.sin(a) * R * 0.13);
+      ctx.lineTo(px + Math.cos(a) * R * 0.13, py + Math.sin(a) * R * 0.13);
+      ctx.stroke();
+    } else if (color === 'namak') {
+      // little crystal squares
+      ctx.fillStyle = i % 2 ? '#ffffff' : '#c8c2b4';
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(i);
+      ctx.fillRect(-R * 0.07, -R * 0.07, R * 0.14, R * 0.14);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
 }
 
 /** Round steel dustbin seen from above, for cracked jars. */
@@ -350,6 +466,7 @@ export function drawJar(ctx, x, y, T, color, scale = 1) {
   g.addColorStop(1, sp.dark);
   ctx.fillStyle = g;
   ctx.fill();
+  if (R > 6) drawGrain(ctx, x, y, R * 0.74, color);
   if (color === 'kachra') {
     // cracked glass: dark zig-zag cracks across the jar
     ctx.strokeStyle = '#1e1b17';
@@ -392,6 +509,10 @@ export function drawJars(ctx, view, g, layer = 'ground') {
   for (const j of g.jars) {
     if (onBridge(g.board, j) !== (layer === 'bridge')) continue;
     const p = jarPos(j, g.board);
-    drawJar(ctx, ox + p.x * T, oy + p.y * T, T, j.color);
+    const tile = g.board.get(j.c, j.r);
+    let scale = 1;
+    if (tile.kind === 'source') scale = 0.75 + (j.t - 0.5) * 0.5; // dropping out of the chute
+    else if (tile.kind === 'box' && j.t > 0.2) scale = 1 - (j.t - 0.2) * 1.2; // sinking into the box
+    drawJar(ctx, ox + p.x * T, oy + p.y * T, T, j.color, scale);
   }
 }

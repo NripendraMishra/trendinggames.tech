@@ -225,7 +225,10 @@ export function stepGame(g, dt = STEP) {
     while (d.queue.length && g.travel >= d.next) {
       const color = d.queue.shift();
       const src = d.tile;
-      if (color) g.jars.push({ color, c: src.c, r: src.r, from: OPP[src.out], to: src.out, t: 0.5 + (g.travel - d.next), done: false });
+      if (color) {
+        g.jars.push({ color, c: src.c, r: src.r, from: OPP[src.out], to: src.out, t: 0.5 + (g.travel - d.next), done: false });
+        g.events.push({ type: 'drop' });
+      }
       d.next += d.gap;
     }
 

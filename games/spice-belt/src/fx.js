@@ -1,11 +1,12 @@
 // Particles and pop-up marks, in board units (tiles). Drawn through the same view as the board.
 import { SPICES } from './render.js';
 
-export const createFx = () => ({ parts: [], pops: [] });
+export const createFx = () => ({ parts: [], pops: [], shake: 0 });
 
 export function clearFx(fx) {
   fx.parts.length = 0;
   fx.pops.length = 0;
+  fx.shake = 0;
 }
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -23,6 +24,25 @@ export function spawnBreak(fx, x, y, color) {
     fx.parts.push({ kind: 'shard', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(0.05, 0.09), life: rnd(0.4, 0.7), age: 0, rot: rnd(0, 6), spin: rnd(-12, 12) });
   }
   fx.pops.push({ text: '✘', color: '#ff5a4a', x, y, age: 0, life: 0.9 });
+  fx.shake = Math.max(fx.shake, 1);
+}
+
+const CONFETTI = ['#f2b51d', '#d6362b', '#5a9e3a', '#ffffff', '#ff8fb1', '#7ec8ff'];
+
+/** Win: a burst of paper confetti from (x, y), falling down over the board. */
+export function spawnConfetti(fx, x, y, n = 70) {
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + rnd(-1.1, 1.1);
+    const v = rnd(3, 7);
+    fx.parts.push({ kind: 'confetti', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(0.05, 0.09), life: rnd(1.6, 2.4), age: 0, rot: rnd(0, 6), spin: rnd(-10, 10), color: CONFETTI[i % CONFETTI.length] });
+  }
+}
+
+/** Screen shake offset (in tiles) for a broken jar: short and small. */
+export function shakeOffset(fx) {
+  if (fx.shake <= 0) return { x: 0, y: 0 };
+  const a = fx.shake * 0.06;
+  return { x: rnd(-a, a), y: rnd(-a, a) };
 }
 
 /** Right box: a little puff of spice and a tick. */
@@ -36,10 +56,18 @@ export function spawnGood(fx, x, y, color) {
 }
 
 export function updateFx(fx, dt) {
+  fx.shake = Math.max(0, fx.shake - dt * 4);
   for (const p of fx.parts) {
     p.age += dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    if (p.kind === 'confetti') {
+      p.vy += 9 * dt; // gravity (board y points down)
+      p.vx -= p.vx * 1.5 * dt;
+      p.vy -= p.vy * 1.2 * dt; // air drag → flutters down slowly
+      p.rot += p.spin * dt;
+      continue;
+    }
     const drag = p.kind === 'dust' ? 3 : 5;
     p.vx -= p.vx * drag * dt;
     p.vy -= p.vy * drag * dt;
@@ -56,7 +84,16 @@ export function drawFx(ctx, view, fx) {
     const k = p.age / p.life;
     const x = ox + p.x * T;
     const y = oy + p.y * T;
-    if (p.kind === 'dust') {
+    if (p.kind === 'confetti') {
+      ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, Math.abs(Math.cos(p.rot * 1.7)) + 0.15); // paper turning over
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.r * T, -p.r * T * 0.6, p.r * T * 2, p.r * T * 1.2);
+      ctx.restore();
+    } else if (p.kind === 'dust') {
       ctx.globalAlpha = 0.8 * (1 - k);
       ctx.fillStyle = p.color;
       ctx.beginPath();

@@ -1,8 +1,9 @@
 import './style.css';
-import { createGame, stepGame, flipSwitch, botMove, waiting, MAX_MISS, STEP } from './sim.js';
+import { createGame, stepGame, flipSwitch, botMove, waiting, starsFor, MAX_MISS, STEP } from './sim.js';
 import { LEVELS } from './levels.js';
 import { layoutView, toCell, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars } from './render.js';
-import { createFx, clearFx, spawnBreak, spawnGood, updateFx, drawFx } from './fx.js';
+import { createFx, clearFx, spawnBreak, spawnGood, spawnConfetti, shakeOffset, updateFx, drawFx } from './fx.js';
+import { setMuted, setHum, sfx } from './sound.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHint, drawHud, hudLayout } from './ui.js';
 
 const canvas = document.getElementById('game');
@@ -35,6 +36,7 @@ function saveProgress() {
   }
 }
 const progress = loadProgress();
+setMuted(progress.muted);
 /** Levels open to play: the first one, plus every level after one with at least 1 star. */
 function unlockedCount() {
   let n = 1;
@@ -62,6 +64,7 @@ let sel = 0; // keyboard selection on the level grid
 let realTime = 0;
 let flipped = false; // the player has turned a switch this run (hides the first-level hint)
 let missAt = -9; // real time of the last broken jar (HUD flash)
+let streak = 0; // jars in a row into the right box (the plop rises in pitch)
 
 function loadLevel(i, asDemo = false) {
   levelIndex = Math.max(0, Math.min(N - 1, i));
@@ -71,6 +74,7 @@ function loadLevel(i, asDemo = false) {
   endReal = 0;
   result = null;
   flipped = false;
+  streak = 0;
 }
 loadLevel(levelIndex, true);
 
@@ -84,7 +88,7 @@ function startLevel(i) {
 /** Called once when a run ends: store stars. */
 function recordResult() {
   const win = game.over === 'win';
-  const stars = win ? game.events.find((e) => e.type === 'win')?.stars ?? 0 : 0;
+  const stars = win ? starsFor(game.bad) : 0;
   const moreStars = stars > progress.stars[levelIndex];
   if (moreStars) progress.stars[levelIndex] = stars;
   saveProgress();
@@ -107,12 +111,14 @@ const ACTIONS = {
   next: () => (levelIndex + 1 < N ? startLevel(levelIndex + 1) : ACTIONS.levels()),
   mute: () => {
     progress.muted = !progress.muted;
+    setMuted(progress.muted);
     saveProgress();
   },
   pause: () => state === 'play' && (state = 'paused'),
 };
 const run = (b) => {
   if (!b) return;
+  sfx.click();
   ACTIONS[b.action](b.arg);
 };
 
@@ -219,7 +225,10 @@ function switchAt(x, y) {
 }
 
 function turn(sw) {
-  if (sw && flipSwitch(game, sw)) flipped = true;
+  if (sw && flipSwitch(game, sw)) {
+    flipped = true;
+    sfx.flip();
+  }
 }
 
 // ---------- input ----------
@@ -320,14 +329,26 @@ function update(dt) {
 
 function handleEvents() {
   for (const ev of game.events) {
-    if (ev.type === 'good') spawnGood(fx, ev.x, ev.y, ev.color);
-    else if (ev.type === 'bad') {
+    if (ev.type === 'good') {
+      spawnGood(fx, ev.x, ev.y, ev.color);
+      streak++;
+      if (!demo) sfx.good(streak);
+    } else if (ev.type === 'bad') {
       spawnBreak(fx, ev.x, ev.y, ev.color);
       missAt = realTime;
-    }
+      streak = 0;
+      if (!demo) sfx.bad();
+    } else if (demo) continue;
+    else if (ev.type === 'drop') sfx.drop();
+    else if (ev.type === 'auto') sfx.auto();
+    else if (ev.type === 'win') {
+      sfx.win();
+      const { cols, rows } = game.board;
+      spawnConfetti(fx, cols * 0.3, rows * 0.75);
+      spawnConfetti(fx, cols * 0.7, rows * 0.75);
+    } else if (ev.type === 'fail') sfx.fail();
   }
-  // keep the win / fail event for recordResult(), drop the rest
-  game.events = game.events.filter((e) => e.type === 'win' || e.type === 'fail');
+  game.events.length = 0;
 }
 
 function draw() {
@@ -336,16 +357,18 @@ function draw() {
   const top = playing ? hudLayout(ui, safe).bottom : safe.top + unit(ui);
   view = layoutView(game.board, ui.w - safe.left - safe.right, ui.h - safe.bottom, top);
   view.ox += safe.left;
+  const sh = shakeOffset(fx);
+  const board = { ...view, ox: view.ox + sh.x * view.T, oy: view.oy + sh.y * view.T }; // shaken copy for drawing
 
   drawFloor(ctx, ui.w, ui.h);
-  drawBelts(ctx, view, game.board, game.travel);
-  drawSources(ctx, view, game.board, game);
-  drawBoxes(ctx, view, game.board, game.time);
-  drawJars(ctx, view, game, 'ground');
-  drawBelts(ctx, view, game.board, game.travel, 'bridge');
-  drawJars(ctx, view, game, 'bridge');
-  drawSwitches(ctx, view, game.board, state === 'play' ? hoverCell : null, game.time, !touchMode);
-  drawFx(ctx, view, fx);
+  drawBelts(ctx, board, game.board, game.travel);
+  drawSources(ctx, board, game.board, game);
+  drawBoxes(ctx, board, game.board, game.time);
+  drawJars(ctx, board, game, 'ground');
+  drawBelts(ctx, board, game.board, game.travel, 'bridge');
+  drawJars(ctx, board, game, 'bridge');
+  drawSwitches(ctx, board, game.board, state === 'play' ? hoverCell : null, game.time, !touchMode);
+  drawFx(ctx, board, fx);
 
   if (playing) {
     drawHud(
@@ -381,6 +404,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   update(dt);
+  setHum(game.speed, state === 'play' && !game.over);
   draw();
   requestAnimationFrame(frame);
 }
