@@ -105,7 +105,7 @@ function arrowHead(ctx, ex, ey, t, h) {
   ctx.fill();
 }
 
-/** icon: 'play' | 'next' | 'retry' | 'pause' | 'home' | 'grid' | 'garage' | 'lock' | 'check' | 'coin'. */
+/** icon: 'play' | 'next' | 'retry' | 'pause' | 'home' | 'grid' | 'garage' | 'lock' | 'check' | 'coin' | 'sound' | 'mute'. */
 export function drawIcon(ctx, icon, x, y, s, ink) {
   ctx.save();
   ctx.strokeStyle = ink;
@@ -191,6 +191,34 @@ export function drawIcon(ctx, icon, x, y, s, ink) {
     ctx.stroke();
   } else if (icon === 'coin') {
     drawCoin(ctx, x, y, r * 1.05);
+  } else if (icon === 'sound' || icon === 'mute') {
+    // a speaker, with sound waves or a cross
+    const sx = x - r * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(sx - r * 0.65, y - r * 0.32);
+    ctx.lineTo(sx - r * 0.25, y - r * 0.32);
+    ctx.lineTo(sx + r * 0.25, y - r * 0.8);
+    ctx.lineTo(sx + r * 0.25, y + r * 0.8);
+    ctx.lineTo(sx - r * 0.25, y + r * 0.32);
+    ctx.lineTo(sx - r * 0.65, y + r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, s * 0.12);
+    if (icon === 'sound') {
+      for (const rr of [0.45, 0.85]) {
+        ctx.beginPath();
+        ctx.arc(sx + r * 0.3, y, r * rr, -0.8, 0.8);
+        ctx.stroke();
+      }
+    } else {
+      const cx = x + r * 0.6, c = r * 0.32;
+      ctx.beginPath();
+      ctx.moveTo(cx - c, y - c);
+      ctx.lineTo(cx + c, y + c);
+      ctx.moveTo(cx + c, y - c);
+      ctx.lineTo(cx - c, y + c);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -372,8 +400,12 @@ export function drawTitle(ctx, ui, info, time, hot) {
   drawMedal(ctx, x0 + u * 0.5, ly, u * 0.5, 1);
   label(ctx, wonS, x0 + u * 1.3, ly + u * 0.04, u, COL.text, 'left', 900);
   drawCoins(ctx, x0 + ww + u * 2, ly, u, info.coins);
+  // sound on / off in the top right corner
+  const mb = buttonH(u);
+  const mute = { id: 'mute', x: ui.w - sidePad(u) - mb, y: topY(ui), w: mb, h: mb };
+  drawButton(ctx, mute, '', { kind: 'soft', icon: info.muted ? 'mute' : 'sound', hot: hot === 'mute' });
   ctx.globalAlpha = 1;
-  return a > 0.5 ? [play, arenas, garage] : [];
+  return a > 0.5 ? [play, arenas, garage, mute] : [];
 }
 
 // ---------- arena select ----------
@@ -764,14 +796,18 @@ export function drawPause(ctx, ui, t, hot) {
   return a > 0.5 ? out : [];
 }
 
-/** The pause button beside the HUD clock (the HUD's own scale). */
-export function drawPauseButton(ctx, ui, hot) {
+/** The pause and sound buttons beside the HUD clock (the HUD's own scale). Returns both. */
+export function drawGameButtons(ctx, ui, muted, hot) {
   const hu = Math.max(0.7, Math.min(1.4, Math.min(ui.w, ui.h) / 720));
-  const b = { id: 'pause', x: ui.w / 2 + 70 * hu, y: 12 * hu, w: 44 * hu, h: 44 * hu };
-  ctx.fillStyle = hot === 'pause' ? COL.panelHi : COL.panel;
-  ctx.beginPath();
-  ctx.roundRect(b.x, b.y, b.w, b.h, 12 * hu);
-  ctx.fill();
-  drawIcon(ctx, 'pause', b.x + b.w / 2, b.y + b.h / 2, 22 * hu, COL.text);
-  return b;
+  const out = [];
+  for (const [i, id, icon] of [[0, 'pause', 'pause'], [1, 'mute', muted ? 'mute' : 'sound']]) {
+    const b = { id, x: ui.w / 2 + 70 * hu + i * 52 * hu, y: 12 * hu, w: 44 * hu, h: 44 * hu };
+    ctx.fillStyle = hot === id ? COL.panelHi : COL.panel;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 12 * hu);
+    ctx.fill();
+    drawIcon(ctx, icon, b.x + b.w / 2, b.y + b.h / 2, 22 * hu, COL.text);
+    out.push(b);
+  }
+  return out;
 }

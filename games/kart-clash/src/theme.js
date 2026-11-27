@@ -110,6 +110,7 @@ export const NORMAL = {
     oilSheen2: 'rgba(80,225,205,0.3)',
     shield: 'rgba(90,190,255,',
     shieldEdge: '#c4ecff',
+    speedLine: '#ffffff', // streaks at the screen edges on a boost
     shock: 'rgba(255,226,110,',
     itemBoost: '#ff8a2a',
     itemShield: '#3fa9ff',

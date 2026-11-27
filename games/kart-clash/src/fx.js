@@ -303,3 +303,33 @@ export function drawSparks(ctx, fx) {
     ctx.stroke();
   }
 }
+
+/**
+ * Screen-space streaks from the edges towards the middle while the player boosts (CSS px; amount 0..1).
+ * They flicker: a new set every 1/30 s, from a small hash so no random state is kept.
+ */
+export function drawSpeedLines(ctx, w, h, amount, time) {
+  if (amount <= 0.02) return;
+  const frame = Math.floor(time * 30);
+  const hash = (i) => {
+    let x = Math.imul(frame * 31 + i * 7919, 2654435761) >>> 0;
+    x ^= x >>> 15;
+    return (Math.imul(x, 2246822519) >>> 0) / 4294967296;
+  };
+  const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) / 2;
+  ctx.save();
+  ctx.strokeStyle = COL.speedLine;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 22; i++) {
+    const ang = hash(i) * TAU;
+    const len = R * (0.12 + 0.2 * hash(i + 100)) * amount;
+    const r0 = R * (0.98 - 0.08 * hash(i + 200));
+    ctx.globalAlpha = (0.12 + 0.22 * hash(i + 300)) * amount;
+    ctx.lineWidth = 1.5 + 2.5 * hash(i + 400);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+    ctx.lineTo(cx + Math.cos(ang) * (r0 - len), cy + Math.sin(ang) * (r0 - len));
+    ctx.stroke();
+  }
+  ctx.restore();
+}

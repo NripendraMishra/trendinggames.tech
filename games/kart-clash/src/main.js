@@ -7,9 +7,10 @@ import { drawGround, drawShadows, drawObstacles, drawCones } from './render.js';
 import { drawKart, drawHusk } from './kart.js';
 import { drawBoxes, drawOils, drawShield } from './pickups.js';
 import { drawTags, drawYouRing, drawHud, RESULTS_AT } from './hud.js';
-import { createFx, stepFx, updateFx, drawSkids, drawSmoke, drawSparks } from './fx.js';
+import { createFx, stepFx, updateFx, drawSkids, drawSmoke, drawSparks, drawSpeedLines } from './fx.js';
 import { PAINTS, DECALS, botColors, loadProgress, saveProgress, recordMatch, buyOrUse, openCount } from './garage.js';
-import { hitButton, drawTitle, drawArenas, drawGarage, drawResults, drawPause, drawPauseButton, lookOf } from './ui.js';
+import { hitButton, drawTitle, drawArenas, drawGarage, drawResults, drawPause, drawGameButtons, lookOf } from './ui.js';
+import * as sound from './sound.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -20,14 +21,19 @@ let match, world, player, fx;
 let time = 0;
 let acc = 0; // sim time not yet stepped
 // camera: follows the player like a camera operator, a little late, with room ahead of the kart
-const cam = { x: 0, y: 0, z: 1 };
+const cam = { x: 0, y: 0, z: 1, kick: 0 }; // kick = a short punch-in when the player knocks someone out
 const CAM_LAG = 0.28; // seconds
 const CAM_LEAD = 0.34; // seconds of travel kept ahead of the kart
+// hit-stop: the match stands still for a moment when the player knocks someone out or is wrecked
+const HOLD_KO = 0.07;
+const HOLD_WRECK = 0.13;
+let hold = 0;
 
 // ---------- saved progress ----------
 const SAVE_KEY = TXT.saveKey;
 const progress = loadProgress(SAVE_KEY);
 const save = () => saveProgress(SAVE_KEY, progress);
+sound.setMuted(!!progress.muted);
 const look = () => lookOf(progress.paint, progress.decal);
 /** Is there something in the garage the player can buy right now? (a "!" on the Garage button) */
 const canBuy = () => [...PAINTS.filter((x) => !progress.paints.includes(x.id)), ...DECALS.filter((x) => !progress.decals.includes(x.id))].some((x) => x.price <= progress.coins);
@@ -56,6 +62,7 @@ function newMatch(opts = {}) {
   cam.y = player.y;
   cam.z = baseZoom();
   acc = 0;
+  hold = 0;
   result = null;
   paused = false;
 }
@@ -88,9 +95,12 @@ function play(arena) {
 
 function setPaused(p) {
   if (screen !== 'game' || match.phase === 'end') return;
+  if (p === paused) return;
   paused = p;
   pauseT = 0;
   keys.clear();
+  if (p) sound.sfx.pause();
+  else sound.sfx.resume();
 }
 
 /** The match just ended: pay the coins, open the next arena, remember the best place. */
@@ -108,6 +118,14 @@ function bookMatch() {
 }
 
 function press(id) {
+  if (id === 'mute') {
+    progress.muted = !progress.muted;
+    save();
+    sound.setMuted(progress.muted);
+    if (!progress.muted) sound.sfx.click();
+    return;
+  }
+  if (['play', 'arenas', 'garage', 'back', 'restart', 'retry', 'next'].includes(id)) sound.sfx.click();
   if (id === 'play') return play(progress.last);
   if (id === 'arenas') return go('arenas');
   if (id === 'garage') return go('garage');
@@ -118,13 +136,17 @@ function press(id) {
   if (id === 'next') return play(Math.min(arenaNo + 1, openCount(progress) - 1));
   if (id.startsWith('arena:')) {
     const i = +id.slice(6);
-    if (i < openCount(progress)) play(i);
+    if (i < openCount(progress)) {
+      sound.sfx.click();
+      play(i);
+    } else sound.sfx.nope();
     return;
   }
   if (id.startsWith('paint:') || id.startsWith('decal:')) {
     const kind = id.slice(0, 5), item = id.slice(6);
     // a second click on the one being tried buys / puts it on
     if (garage.row === kind && garage[kind] === item) return press('action');
+    sound.sfx.tick();
     garage.row = kind;
     garage[kind] = item;
     // the other row goes back to what is in use if it was only being tried
@@ -133,10 +155,15 @@ function press(id) {
     return;
   }
   if (id === 'action') {
-    if (buyOrUse(progress, garage.row, garage[garage.row])) {
+    const kind = garage.row, item = garage[kind];
+    const owned = progress[kind + 's'].includes(item);
+    if (owned && progress[kind] === item) return sound.sfx.nope(); // already in use
+    if (buyOrUse(progress, kind, item)) {
+      if (owned) sound.sfx.equip();
+      else sound.sfx.buy();
       save();
       if (demo) Object.assign(player, look()); // the kart in the demo behind the menus too
-    }
+    } else sound.sfx.nope(); // not enough coins
   }
 }
 
@@ -158,7 +185,10 @@ function moveSel(dx, dy) {
     const cols = ui.w >= ui.h ? 4 : 2;
     const open = openCount(progress);
     const to = arenaSel + dx + dy * cols;
-    if (to >= 0 && to < open) arenaSel = to;
+    if (to >= 0 && to < open) {
+      if (to !== arenaSel) sound.sfx.tick();
+      arenaSel = to;
+    } else sound.sfx.nope();
     return;
   }
   if (screen === 'garage') {
@@ -179,6 +209,10 @@ addEventListener('keydown', (e) => {
   const ok = code === 'Enter' || code === 'NumpadEnter' || (code === 'Space' && screen !== 'game');
   const esc = code === 'Escape';
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code];
+  if (code === 'KeyM') {
+    if (!e.repeat) press('mute');
+    return;
+  }
   if (screen !== 'game') {
     if (ok || esc || arrow || code === 'Space') e.preventDefault();
     if (e.repeat && !arrow) return;
@@ -292,6 +326,7 @@ function updateCamera(dt) {
   cam.y += (k.y + ly - cam.y) * f;
   // zoom out a touch at speed, so there is more to see ahead
   const zt = baseZoom() * (1 - 0.1 * Math.min(1, speed(k) / P.maxSpeed));
+  cam.kick *= Math.exp(-dt / 0.14);
   cam.z += (zt - cam.z) * (1 - Math.exp(-dt / 0.6));
   if (zoomOverride) cam.z = zoomOverride;
   // keep the view over the arena (a strip of the outside may show at the edges)
@@ -305,7 +340,20 @@ function update(dt) {
   time += dt;
   screenT += dt;
   if (paused) pauseT += dt;
-  if (frozen || paused) return;
+  if (!frozen && !paused) {
+    if (hold > 0) hold = Math.max(0, hold - dt);
+    else runSim(dt);
+    if (demo) {
+      fx.shake = 0; // the demo is scenery: no shaking, no red flash
+      fx.hurt = 0;
+      if (match.phase === 'end' && world.t - match.endAt > 2) startDemo();
+    } else if (match.phase === 'end' && !result && world.t - match.endAt >= RESULTS_AT) bookMatch();
+    updateCamera(dt);
+  }
+  updateSound(dt);
+}
+
+function runSim(dt) {
   acc += dt;
   let n = 0;
   while (acc >= DT && n < 5) {
@@ -313,17 +361,49 @@ function update(dt) {
     stepMatch(match, useQueued && !demo ? { ...inp, use: true } : inp);
     useQueued = false;
     stepFx(fx, world, DT);
+    safe(sound.onEvents, world, demo);
     acc -= DT;
     n++;
+    if (!demo) {
+      for (const e of world.events) {
+        if (e.type !== 'ko') continue;
+        if (e.by === 0) {
+          hold = Math.max(hold, HOLD_KO);
+          cam.kick = 0.07;
+        }
+        if (e.kart === 0) hold = Math.max(hold, HOLD_WRECK);
+      }
+      if (hold > 0) {
+        acc = DT * 0.999; // show this step's poses while the match stands still
+        return;
+      }
+    }
   }
   if (n === 5) acc = 0; // fell far behind (tab was hidden): drop the backlog
   updateFx(fx, dt);
-  if (demo) {
-    fx.shake = 0; // the demo is scenery: no shaking, no red flash
-    fx.hurt = 0;
-    if (match.phase === 'end' && world.t - match.endAt > 2) startDemo();
-  } else if (match.phase === 'end' && !result && world.t - match.endAt >= RESULTS_AT) bookMatch();
-  updateCamera(dt);
+}
+
+/** A fault in the sound must never stop the game loop. */
+function safe(f, ...args) {
+  try {
+    f(...args);
+  } catch (err) {
+    if (import.meta.env.DEV) console.error(err);
+  }
+}
+
+/** The loops follow the player's kart and the camera; the cues follow the match and the results card. */
+function updateSound(dt) {
+  const mode = screen !== 'game' || demo ? 'menu' : paused ? 'pause' : result ? 'results' : 'game';
+  let throttle = 0.6; // the demo and bot-driven test karts
+  if (!demo && !match.playerBrain) {
+    const inp = playerInput();
+    throttle = inp.throttle ?? (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
+  }
+  if (paused || match.phase === 'end') throttle = 0;
+  safe(sound.frame, dt, { mode, world, me: player, throttle, cam, halfW: ui.w / 2 / cam.z });
+  if (screen === 'game' && !demo && !paused) safe(sound.matchCues, match);
+  if (result) safe(sound.resultCues, result, world.t - result.t0);
 }
 
 // ---------- draw ----------
@@ -337,7 +417,7 @@ function drawWorld() {
     sx = (Math.random() - 0.5) * fx.shake * 16;
     sy = (Math.random() - 0.5) * fx.shake * 16;
   }
-  const z = cam.z, cx = cam.x + sx, cy = cam.y + sy;
+  const z = cam.z * (1 + cam.kick), cx = cam.x + sx, cy = cam.y + sy;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = COL.outsides[world.arena.outside].base;
   ctx.fillRect(0, 0, w, h);
@@ -394,18 +474,20 @@ function drawHelp() {
 function draw() {
   drawWorld();
   if (screen === 'title') {
-    buttons = drawTitle(ctx, ui, { arena: progress.last, coins: progress.coins, won: progress.won, canBuy: canBuy(), t: screenT }, time, hot);
+    buttons = drawTitle(ctx, ui, { arena: progress.last, coins: progress.coins, won: progress.won, canBuy: canBuy(), muted: !!progress.muted, t: screenT }, time, hot);
   } else if (screen === 'arenas') {
     buttons = drawArenas(ctx, ui, { best: progress.best, open: openCount(progress), sel: arenaSel, coins: progress.coins, t: screenT, dpr: ui.dpr }, hot);
   } else if (screen === 'garage') {
     buttons = drawGarage(ctx, ui, { ...garage, prog: progress }, time, hot);
   } else {
+    // streaks at the edges while the player boosts
+    if (!paused && player.out <= 0 && player.boost > 0) drawSpeedLines(ctx, ui.w, ui.h, Math.min(1, player.boost / 0.35), time);
     drawHud(ctx, ui, match, fx, time);
     drawHelp();
     buttons = [];
     if (result) buttons = drawResults(ctx, ui, { ...result, t: world.t - result.t0 }, hot);
     else if (paused) buttons = drawPause(ctx, ui, pauseT, hot);
-    else if (match.phase !== 'end') buttons = [drawPauseButton(ctx, ui, hot)];
+    else if (match.phase !== 'end') buttons = drawGameButtons(ctx, ui, !!progress.muted, hot);
   }
 }
 
@@ -451,6 +533,11 @@ if (import.meta.env.DEV) {
     },
     progress,
     save,
+    soundLog: sound.soundLog,
+    bus: sound.busState,
+    get hold() {
+      return hold;
+    },
     press,
     go,
     play,
