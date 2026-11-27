@@ -1,6 +1,7 @@
 // Drawing. Everything is code-drawn (no image files), in CSS pixels. A "spot" is where a bottle stands:
 // { x, y } = top left of its inside, w × h = the inside (GW × GH grains of cs px), standing on a shelf.
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
+import * as Night from './horror.js';
 import { GW, GH, shadeRgb } from './sand.js';
 
 const MAX_CS = 9; // px per grain: small levels don't blow up on big screens
@@ -49,6 +50,7 @@ export function hitSpot(s, x, y) {
 
 // ---------- backdrop ----------
 export function drawBackdrop(ctx, w, h, shelves) {
+  if (HORROR) return Night.backdrop(ctx, w, h, shelves);
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, COL.wallTop);
   g.addColorStop(1, COL.wallBottom);
@@ -141,6 +143,7 @@ export function drawBottle(ctx, s, pose, tube, cork = 0) {
   roundRect(ctx, cs * 0.6, cs * 1.2, cs * 1.1, h - r - cs * 2.2, cs * 0.55);
   ctx.fill();
   ctx.fillRect(w - cs * 1.4, cs * 2, cs * 0.45, h * 0.35);
+  if (HORROR) Night.grime(ctx, s);
   if (cork > 0) drawCork(ctx, w, cs, rim, cork);
   // rim
   roundRect(ctx, -wall - cs * 0.45, -rim - cs * 0.5, w + wall * 2 + cs * 0.9, cs * 1.2, cs * 0.6);
@@ -149,6 +152,7 @@ export function drawBottle(ctx, s, pose, tube, cork = 0) {
   ctx.strokeStyle = COL.rimLine;
   ctx.lineWidth = Math.max(1, cs * 0.25);
   ctx.stroke();
+  if (HORROR && cork > 0) Night.waxDrips(ctx, s, rim, cork);
   ctx.restore();
 }
 

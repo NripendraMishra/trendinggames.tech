@@ -100,10 +100,69 @@ export const NORMAL = {
   },
 };
 
-// filled in by the horror steps; until then the horror page looks like the normal one
+// horror: a crypt by candlelight. Stone wall and shelf, grimy glass, wax seals instead of corks, cursed sand.
+// The sand colours keep the same spread as the normal ones (smallest colour difference 28.3 vs 28.4 in Lab),
+// so the puzzle reads just as well.
 const NIGHT = {
-  col: { ...NORMAL.col },
-  sand: { ...NORMAL.sand },
+  col: {
+    wallTop: '#1b1618',
+    wallBottom: '#0a0809',
+    wallLight: 'rgba(255,150,70,0.10)',
+    wallLightEnd: 'rgba(255,150,70,0)',
+    shelfTop: '#4b4541',
+    shelf: '#2f2a27',
+    shelfDark: '#131110',
+    shelfShadow: 'rgba(0,0,0,0.55)',
+    bottleShadow: 'rgba(0,0,0,0.6)',
+    glassBack: 'rgba(150,170,140,0.10)',
+    glassLine: 'rgba(170,180,150,0.55)',
+    glassInner: 'rgba(200,210,180,0.16)',
+    glassShine: 'rgba(225,230,200,0.2)',
+    rim: '#676b5f',
+    rimLine: '#24261f',
+    // a blood-red wax seal
+    cork: '#6e0f12',
+    corkTop: '#9c1d1b',
+    corkLine: '#2a0405',
+    text: '#ddd0b4',
+    textSoft: 'rgba(221,208,180,0.68)',
+    textBad: '#e3372c',
+    star: '#d9a23a',
+    starLine: '#5b360a',
+    starOff: 'rgba(221,208,180,0.14)',
+    button: '#7d1513',
+    buttonLine: '#2b0404',
+    buttonText: '#f2e5cb',
+    buttonSoft: '#2a2321',
+    buttonSoftLine: '#0c0a09',
+    buttonSoftText: '#ddd0b4',
+    dim: 'rgba(0,0,0,0.62)',
+    panel: '#1b1615',
+    panelLine: '#5c1a16',
+    titleBands: ['R', 'O', 'Y', 'G', 'T', 'B', 'P'],
+    titleLine: '#050303',
+    titleShadow: 'rgba(130,0,0,0.55)',
+    tile: '#221c1b',
+    tileLine: '#4d3c35',
+    tileShadow: '#080606',
+    tileLocked: 'rgba(34,28,27,0.5)',
+    tileLockedLine: 'rgba(125,105,95,0.45)',
+    tileLockedShadow: 'rgba(0,0,0,0.35)',
+    // embers and bone dust instead of confetti
+    confetti: ['#ff7a2a', '#ffb347', '#ffd27a', '#ddd0b4', '#b3231c', '#c9692a'],
+  },
+  sand: {
+    R: '#b3231c', // blood
+    O: '#c9692a', // rust
+    Y: '#d2bd5a', // bile
+    G: '#5f9a3c', // moss
+    T: '#3aa596', // ghost
+    B: '#4466b8', // bruise
+    P: '#8546ad', // curse
+    K: '#d68f98', // pale flesh
+    W: '#ddd4bf', // bone
+    N: '#6a4530', // earth
+  },
   txt: { ...NORMAL.txt, saveKey: 'sandPour.horror.progress.v1' }, // its own progress, like Tractor Haul's night
 };
 

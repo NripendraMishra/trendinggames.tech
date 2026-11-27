@@ -5,6 +5,9 @@
 // lose jingles and button clicks. Browsers only allow audio after a user gesture, so the audio context is made
 // on the first key press or tap. Everything runs through a low-pass and a gentle limiter so nothing is harsh.
 
+import { HORROR } from './theme.js';
+import * as NightSound from './horror-sound.js';
+
 let ac = null;
 let master = null; // mute
 let bus = null; // scene volume (the title's demo is quieter)
@@ -45,6 +48,7 @@ function init() {
   grainsDense = crackle(0.06);
   grainsSparse = crackle(0.006);
   sand = makeSand();
+  if (HORROR) NightSound.start({ ac, master, bus, noiseBuf, grainsDense, grainsSparse });
 }
 addEventListener('keydown', init);
 addEventListener('pointerdown', init);
@@ -119,6 +123,7 @@ function makeSand() {
  * bottle being poured into is, dt = frame time.
  */
 export function setSand(air, landed, fill, dt) {
+  if (HORROR) return NightSound.setSand(air, landed, fill, dt);
   if (!sand) return;
   const t = ac.currentTime;
   const flow = Math.min(1, air / 45);
@@ -181,11 +186,13 @@ export const sfx = {
   /** A bottle is lifted off the shelf. */
   pick() {
     if (!ac) return;
+    if (HORROR) return NightSound.pick();
     glass(1650 + Math.random() * 120, 0.2);
   },
   /** A bottle is set back down on the wooden shelf: a soft knock plus a glass ring. */
   down() {
     if (!ac) return;
+    if (HORROR) return NightSound.down();
     tone('sine', 210, 150, 0.09, 0.22);
     noise(0.05, 'lowpass', 900, 0.7, 0.12);
     glass(1250 + Math.random() * 100, 0.06, 0.005, 0.25);
@@ -193,11 +200,13 @@ export const sfx = {
   /** The bottle tips over the target: a little glass touch. */
   tip() {
     if (!ac) return;
+    if (HORROR) return NightSound.tip();
     glass(2100 + Math.random() * 150, 0.05);
   },
   /** A finished bottle gets its cork: a dull pop. */
   cork(n = 0) {
     if (!ac) return;
+    if (HORROR) return NightSound.cork(n);
     tone('sine', 520 + n * 25, 170, 0.11, 0.42);
     noise(0.06, 'bandpass', 1100, 1.2, 0.2);
     tone('triangle', 1200, 900, 0.05, 0.05, 0.01);
@@ -205,34 +214,40 @@ export const sfx = {
   /** Undo: a soft backwards swoosh. */
   undo() {
     if (!ac) return;
+    if (HORROR) return NightSound.undo();
     noise(0.28, 'bandpass', 600, 1.4, 0.18, 0, 2600);
     tone('sine', 440, 660, 0.18, 0.12, 0.05);
   },
   /** A tap that does nothing useful (e.g. a corked bottle): a dull tick. */
   nope() {
     if (!ac) return;
+    if (HORROR) return NightSound.nope();
     tone('triangle', 240, 200, 0.07, 0.18);
   },
   /** Star i (0, 1, 2) appears on the result card. */
   star(i) {
     if (!ac) return;
+    if (HORROR) return NightSound.star(i);
     const f = NOTES[2 + i * 2];
     tone('sine', f, f, 0.5, 0.26, 0, 0.004);
     tone('sine', f * 2, f * 2, 0.35, 0.07, 0.01, 0.004);
   },
   newBest() {
     if (!ac) return;
+    if (HORROR) return NightSound.newBest();
     [1318.51, 1567.98, 2093].forEach((f, i) => glass(f, 0.08, i * 0.06, 0.4));
   },
   /** Sorted: a bright little run on glass and a warm chord under it. */
   win() {
     if (!ac) return;
+    if (HORROR) return NightSound.win();
     [0, 2, 4, 5, 7].forEach((n, i) => glass(NOTES[n], 0.13, i * 0.08, 0.5));
     [261.63, 329.63, 392].forEach((f) => tone('triangle', f, f, 1.1, 0.07, 0.35, 0.03));
   },
   /** Out of moves / stuck: a falling three-note phrase and the bottles rattling. */
   lose() {
     if (!ac) return;
+    if (HORROR) return NightSound.lose();
     [392, 349.23, 293.66].forEach((f, i) => tone('triangle', f, f * 0.98, 0.4, 0.26, 0.1 + i * 0.18));
     tone('sine', 110, 82, 0.6, 0.18, 0.45);
   },
@@ -240,10 +255,12 @@ export const sfx = {
   clink() {
     if (!ac || ac.currentTime - lastClink < 0.045) return;
     lastClink = ac.currentTime;
+    if (HORROR) return NightSound.clink();
     glass(1400 + Math.random() * 900, 0.04 + Math.random() * 0.03, 0, 0.18);
   },
   click() {
     if (!ac) return;
+    if (HORROR) return NightSound.click();
     tone('sine', 760, 600, 0.07, 0.4);
     noise(0.02, 'highpass', 3000, 0.7, 0.08);
   },

@@ -1,5 +1,6 @@
 import './style.css';
-import { COL, SAND, TXT } from './theme.js';
+import { COL, SAND, TXT, HORROR } from './theme.js';
+import * as Night from './horror.js';
 import { LEVELS, DEMO } from './levels.js';
 import { CAP, COLORS, createGame, pour, undo, canPour, corked, status, limits, starsFor } from './sim.js';
 import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube, PER_LAYER, WALL } from './sand.js';
@@ -485,11 +486,13 @@ function draw() {
   const hot = hotButton;
   if (screen === 'select') {
     drawBackdrop(ctx, ui.w, ui.h, []);
+    if (HORROR) Night.overlay(ctx, ui, []);
     buttons = drawSelect(ctx, ui, TXT, { stars: progress.stars, unlocked: unlockedCount(), total: totalStars(), max: N * 3, current: continueLevel(), t: screenT }, hot);
     return;
   }
   drawBackdrop(ctx, ui.w, ui.h, lay.shelves);
   drawBoard();
+  if (HORROR) Night.overlay(ctx, ui, lay.spots);
   if (screen === 'title') {
     buttons = drawTitle(ctx, ui, TXT, { total: totalStars(), max: N * 3, muted: progress.muted }, hot);
     return;
@@ -584,4 +587,5 @@ if (import.meta.env.DEV) {
     calm,
     COL,
   };
+  if (HORROR) window.__sp.Night = Night;
 }
