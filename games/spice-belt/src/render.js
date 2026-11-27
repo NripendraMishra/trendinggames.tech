@@ -1,6 +1,6 @@
 // Drawing. Everything is code-drawn (no image files). Board coordinates are tile units; `view`
 // maps them to CSS pixels: px = ox + x * T.
-import { DIRS, OPP, pathPoint, jarPos } from './sim.js';
+import { DIRS, OPP, pathPoint, jarPos, isCrossing } from './sim.js';
 
 export const SPICES = {
   haldi: { name: 'Haldi', fill: '#f2b51d', dark: '#b97f0a' },
@@ -8,10 +8,13 @@ export const SPICES = {
   dhaniya: { name: 'Dhaniya', fill: '#5a9e3a', dark: '#346421' },
   jeera: { name: 'Jeera', fill: '#9a6634', dark: '#5e3a1a' },
   namak: { name: 'Namak', fill: '#f3efe6', dark: '#a9a397' },
+  kachra: { name: 'Cracked', fill: '#8d8a80', dark: '#4f4b44' }, // cracked jar → bin
 };
 
+const MAX_TILE = 110; // px: small boards don't blow up to giant tiles on big screens
+
 export function layoutView(board, w, h, top = 0) {
-  const T = Math.floor(Math.min(w / (board.cols + 0.8), (h - top) / (board.rows + 0.8)));
+  const T = Math.floor(Math.min(MAX_TILE, w / (board.cols + 0.8), (h - top) / (board.rows + 0.8)));
   return { T, ox: Math.round((w - board.cols * T) / 2), oy: Math.round(top + (h - top - board.rows * T) / 2) };
 }
 
@@ -43,15 +46,20 @@ function runPoints(c, r, from, to, curved, s0 = 0, s1 = 1, n = 10) {
   return pts;
 }
 
-/** All belt runs on the board: { pts, len, active } (active = false for a switch's unused exit). */
+/**
+ * All belt runs on the board: { pts, len, active, bridge } (active = false for a switch's unused
+ * exit; bridge = the upper belt of a crossing, drawn above the jars on the lower belt).
+ */
 function boardRuns(board) {
   const runs = [];
   for (const t of board.tiles.values()) {
-    if (t.kind === 'belt')
-      for (const [from, to] of Object.entries(t.links)) {
+    if (t.kind === 'belt') {
+      const cross = isCrossing(t);
+      Object.entries(t.links).forEach(([from, to], i) => {
         const len = to === OPP[from] ? 1 : Math.PI / 4;
-        runs.push({ pts: runPoints(t.c, t.r, from, to, true), len, active: true });
-      }
+        runs.push({ pts: runPoints(t.c, t.r, from, to, true), len, active: true, bridge: cross && i === 1 });
+      });
+    }
     else if (t.kind === 'switch') {
       runs.push({ pts: runPoints(t.c, t.r, t.in, OPP[t.in], false, 0, 0.5, 4), len: 0.5, active: true });
       t.outs.forEach((o, i) =>
@@ -82,13 +90,23 @@ function strokeRun(ctx, view, pts, width, color, overlap = 0.03) {
   ctx.stroke();
 }
 
-/** Belt frames, rubber and moving slats. `travel` = how far the belt has moved (tiles). */
-export function drawBelts(ctx, view, board, travel) {
-  const runs = boardRuns(board);
+/**
+ * Belt frames, rubber and moving slats. `travel` = how far the belt has moved (tiles).
+ * layer 'ground' = every belt except bridges; 'bridge' = only the bridges (drawn later, on top).
+ */
+export function drawBelts(ctx, view, board, travel, layer = 'ground') {
+  const runs = boardRuns(board).filter((r) => (layer === 'bridge') === !!r.bridge);
+  if (!runs.length) return;
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  for (const run of runs) strokeRun(ctx, view, run.pts, 0.9, 'rgba(30,12,4,0.35)', 0); // shadow (no overlap: it is see-through)
-  for (const run of runs) strokeRun(ctx, view, run.pts, 0.8, '#7b8088'); // steel frame
+  if (layer === 'bridge') {
+    // a deeper shadow, shifted, so the bridge reads as raised over the lower belt
+    ctx.save();
+    ctx.translate(view.T * 0.05, view.T * 0.1);
+    for (const run of runs) strokeRun(ctx, view, run.pts, 0.95, 'rgba(20,8,2,0.45)', 0.08);
+    ctx.restore();
+  } else for (const run of runs) strokeRun(ctx, view, run.pts, 0.9, 'rgba(30,12,4,0.35)', 0); // shadow (no overlap: it is see-through)
+  for (const run of runs) strokeRun(ctx, view, run.pts, 0.8, layer === 'bridge' ? '#9aa0a8' : '#7b8088', layer === 'bridge' ? 0.08 : 0.03); // steel frame
   for (const run of runs) strokeRun(ctx, view, run.pts, 0.62, run.active ? '#33353b' : '#4a4c52');
   // slats, one every 0.25 tiles, moving with the belt
   const { T, ox, oy } = view;
@@ -153,13 +171,27 @@ export function drawSwitches(ctx, view, board, hover, time, keys = true) {
     ctx.beginPath();
     ctx.arc(cx, cy, T * (0.33 - pop), 0, Math.PI * 2);
     const g = ctx.createRadialGradient(cx - T * 0.1, cy - T * 0.1, T * 0.05, cx, cy, T * 0.33);
-    g.addColorStop(0, isHover ? '#fff1b8' : '#f6d77a');
-    g.addColorStop(1, '#b8892c');
+    // shaky switches are copper, plain ones brass
+    g.addColorStop(0, t.auto ? (isHover ? '#ffd1b0' : '#f0a77a') : isHover ? '#fff1b8' : '#f6d77a');
+    g.addColorStop(1, t.auto ? '#a4512a' : '#b8892c');
     ctx.fillStyle = g;
     ctx.fill();
     ctx.lineWidth = T * 0.03;
-    ctx.strokeStyle = '#7a5514';
+    ctx.strokeStyle = t.auto ? '#6b2e12' : '#7a5514';
     ctx.stroke();
+    if (t.auto) {
+      // ring that empties until the switch flips by itself
+      const left = Math.max(0, Math.min(1, (t.autoAt - time) / t.auto));
+      ctx.beginPath();
+      ctx.arc(cx, cy, T * 0.4, 0, Math.PI * 2);
+      ctx.lineWidth = T * 0.06;
+      ctx.strokeStyle = 'rgba(40,15,5,0.45)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, T * 0.4, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+      ctx.strokeStyle = left < 0.25 ? '#ff6b3d' : '#ffd27a';
+      ctx.stroke();
+    }
     // arrow toward the active exit
     ctx.save();
     ctx.translate(cx, cy);
@@ -192,10 +224,14 @@ export function drawSwitches(ctx, view, board, hover, time, keys = true) {
   }
 }
 
-export function drawSources(ctx, view, board) {
+/** Chutes; with the game `g` each chute's mouth shows the next jar waiting (once the last one has left). */
+export function drawSources(ctx, view, board, g = null) {
   const { T, ox, oy } = view;
   for (const t of board.tiles.values()) {
     if (t.kind !== 'source') continue;
+    const d = g?.drops.find((x) => x.tile === t);
+    const clear = d && g.travel - (d.next - d.gap) > 0.6;
+    const next = clear ? d.queue.find(Boolean) : null;
     const x = ox + t.c * T;
     const y = oy + t.r * T;
     // jute sack hopper
@@ -213,6 +249,7 @@ export function drawSources(ctx, view, board) {
     ctx.strokeStyle = '#6b4c22';
     ctx.lineWidth = T * 0.05;
     ctx.stroke();
+    if (next) drawJar(ctx, x + T * 0.5, y + T * 0.5, T, next, 0.75);
   }
 }
 
@@ -228,6 +265,10 @@ export function drawBoxes(ctx, view, board, time) {
     const y = oy + t.r * T;
     const m = T * (0.06 - bounce);
     const s = T - m * 2;
+    if (t.color === 'kachra') {
+      drawBin(ctx, x + T * 0.5, y + T * 0.5, s * 0.5, T);
+      continue;
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(x + m + T * 0.03, y + m + T * 0.06, s, s);
     // wooden crate
@@ -248,6 +289,42 @@ export function drawBoxes(ctx, view, board, time) {
     ctx.arc(cx, cy, T * 0.29, 0, Math.PI * 2);
     ctx.fillStyle = g;
     ctx.fill();
+  }
+}
+
+/** Round steel dustbin seen from above, for cracked jars. */
+function drawBin(ctx, cx, cy, R, T) {
+  ctx.beginPath();
+  ctx.arc(cx + T * 0.03, cy + T * 0.06, R, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fillStyle = '#8c949b';
+  ctx.fill();
+  ctx.lineWidth = T * 0.04;
+  ctx.strokeStyle = '#5b6268';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.78, 0, Math.PI * 2);
+  ctx.fillStyle = '#2d2a26';
+  ctx.fill();
+  // a few broken bits inside
+  ctx.fillStyle = '#6d685e';
+  for (const [dx, dy, r] of [[-0.25, -0.1, 0.12], [0.2, 0.15, 0.1], [0.05, -0.3, 0.08], [-0.1, 0.3, 0.09]]) {
+    ctx.beginPath();
+    ctx.arc(cx + dx * R, cy + dy * R, r * R, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // bin symbol rim marks
+  ctx.strokeStyle = '#b9c0c6';
+  ctx.lineWidth = T * 0.02;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * R * 0.82, cy + Math.sin(a) * R * 0.82);
+    ctx.lineTo(cx + Math.cos(a) * R * 0.96, cy + Math.sin(a) * R * 0.96);
+    ctx.stroke();
   }
 }
 
@@ -273,15 +350,47 @@ export function drawJar(ctx, x, y, T, color, scale = 1) {
   g.addColorStop(1, sp.dark);
   ctx.fillStyle = g;
   ctx.fill();
+  if (color === 'kachra') {
+    // cracked glass: dark zig-zag cracks across the jar
+    ctx.strokeStyle = '#1e1b17';
+    ctx.lineWidth = Math.max(1, R * 0.12);
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(x - R * 0.95, y - R * 0.2);
+    ctx.lineTo(x - R * 0.35, y + R * 0.1);
+    ctx.lineTo(x - R * 0.05, y - R * 0.3);
+    ctx.lineTo(x + R * 0.35, y + R * 0.15);
+    ctx.lineTo(x + R * 0.9, y - R * 0.05);
+    ctx.moveTo(x - R * 0.05, y - R * 0.3);
+    ctx.lineTo(x + R * 0.1, y - R * 0.9);
+    ctx.stroke();
+    ctx.lineJoin = 'round';
+    return;
+  }
   ctx.beginPath();
   ctx.arc(x - R * 0.35, y - R * 0.4, R * 0.16, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.fill();
 }
 
-export function drawJars(ctx, view, g) {
+/** Is the jar riding a bridge (on the crossing tile, or on the tiles just before / after it)? */
+function onBridge(board, j) {
+  const bridgeOf = (t) => (t && isCrossing(t) ? Object.entries(t.links)[1] : null); // [from, to]
+  const here = bridgeOf(board.get(j.c, j.r));
+  if (here) return here[0] === j.from;
+  if (j.to) {
+    const ahead = bridgeOf(board.get(j.c + DIRS[j.to][0], j.r + DIRS[j.to][1]));
+    if (ahead && ahead[0] === OPP[j.to]) return true;
+  }
+  const behind = bridgeOf(board.get(j.c + DIRS[j.from][0], j.r + DIRS[j.from][1]));
+  return !!behind && behind[1] === OPP[j.from];
+}
+
+/** layer 'ground' = jars under any bridge level; 'bridge' = jars riding a bridge. */
+export function drawJars(ctx, view, g, layer = 'ground') {
   const { T, ox, oy } = view;
   for (const j of g.jars) {
+    if (onBridge(g.board, j) !== (layer === 'bridge')) continue;
     const p = jarPos(j, g.board);
     drawJar(ctx, ox + p.x * T, oy + p.y * T, T, j.color);
   }

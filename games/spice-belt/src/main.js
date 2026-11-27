@@ -1,5 +1,5 @@
 import './style.css';
-import { createGame, stepGame, flipSwitch, MAX_MISS, STEP } from './sim.js';
+import { createGame, stepGame, flipSwitch, nextSwitch, MAX_MISS, STEP } from './sim.js';
 import { LEVELS } from './levels.js';
 import { layoutView, toCell, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars, drawJar } from './render.js';
 import { createFx, clearFx, spawnBreak, spawnGood, updateFx, drawFx } from './fx.js';
@@ -14,7 +14,6 @@ const fx = createFx();
 let levelIndex = 0;
 let game;
 let view = { T: 40, ox: 0, oy: 0 };
-let travel = 0; // how far the belt surface has moved, for the slat animation
 let hover = null;
 let endReal = 0; // real seconds since the run ended
 let result = null; // { win, stars }
@@ -53,6 +52,9 @@ canvas.addEventListener('pointermove', (e) => {
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyR') return startLevel(levelIndex);
+  // N / P: next / previous level (until the level select screen exists)
+  if (e.code === 'KeyN') return startLevel(levelIndex + 1);
+  if (e.code === 'KeyP') return startLevel(levelIndex - 1);
   if (resultReady() && (e.code === 'Enter' || e.code === 'Space')) {
     e.preventDefault();
     return startLevel(result.win ? levelIndex + 1 : levelIndex);
@@ -81,7 +83,7 @@ function drawHud() {
   ctx.fillText(`${levelIndex + 1}. ${game.level.name}`, 16, HUD_H / 2);
 
   // misses: one cup per allowed miss, turns red with a cross when used
-  const total = game.level.jars.length;
+  const total = game.total;
   const done = game.good + game.bad;
   ctx.textAlign = 'right';
   ctx.fillText(`${done} / ${total}`, ui.w - 16, HUD_H / 2);
@@ -106,8 +108,8 @@ function drawHud() {
     }
   }
 
-  // next jars waiting in the chute
-  const next = game.queue.slice(0, 4);
+  // next jars waiting in the chute (one-chute levels; with two chutes each chute shows its own)
+  const next = game.drops.length === 1 ? game.drops[0].queue.filter(Boolean).slice(0, 4) : [];
   if (next.length) {
     const cx = ui.w / 2;
     ctx.textAlign = 'right';
@@ -155,7 +157,6 @@ function frame(now) {
   acc += dt;
   while (acc >= STEP) {
     stepGame(game);
-    if (!game.over) travel += game.speed * STEP;
     handleEvents();
     acc -= STEP;
   }
@@ -165,10 +166,12 @@ function frame(now) {
   view = layoutView(game.board, ui.w, ui.h, HUD_H);
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   drawFloor(ctx, ui.w, ui.h);
-  drawBelts(ctx, view, game.board, travel);
-  drawSources(ctx, view, game.board);
+  drawBelts(ctx, view, game.board, game.travel);
+  drawSources(ctx, view, game.board, game);
   drawBoxes(ctx, view, game.board, game.time);
-  drawJars(ctx, view, game);
+  drawJars(ctx, view, game, 'ground');
+  drawBelts(ctx, view, game.board, game.travel, 'bridge');
+  drawJars(ctx, view, game, 'bridge');
   drawSwitches(ctx, view, game.board, game.over ? null : hover, game.time);
   drawFx(ctx, view, fx);
   drawHud();
@@ -186,4 +189,6 @@ window.__sb = {
     return view;
   },
   startLevel,
+  nextSwitch,
+  flipSwitch,
 };
