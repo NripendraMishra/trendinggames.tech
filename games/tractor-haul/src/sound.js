@@ -7,7 +7,7 @@ let master = null;
 let engine = null;
 let muted = false;
 let noiseBuf = null;
-const VOLUME = 0.55;
+const VOLUME = 1;
 
 function init() {
   if (ac) {

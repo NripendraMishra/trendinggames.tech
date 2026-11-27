@@ -6,7 +6,7 @@ import { worldTransform, drawBackdrop, drawGround, drawStartPatch, drawFinish, d
 import { touchingGround } from './vehicle.js';
 import { setMuted, setEngine, sfx } from './sound.js';
 import { createFx, spawnCrack, spawnConfetti, spawnPuff, updateFx, clearFx, shakeOffset, drawFx, drawPops, drawPuffs } from './fx.js';
-import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint } from './ui.js';
+import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint, layoutPedals, drawPedals } from './ui.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -151,7 +151,9 @@ function rawScreen() {
           { label: n > 0 ? `Play · Level ${n + 1}` : 'Play', action: 'play', primary: true },
           { label: 'Levels', action: 'levels' },
         ],
-      footer: `★ ${totalStars()} / ${N * 3}   ·   → / D: gas   ← / A: brake   Esc: pause`,
+      footer: input.touchMode
+        ? `★ ${totalStars()} / ${N * 3}${portrait() ? '   ·   Turn your phone sideways for a wider view' : ''}`
+        : `★ ${totalStars()} / ${N * 3}   ·   → / D: gas   ← / A: brake   Esc: pause`,
     };
   }
   if (state === 'paused') {
@@ -211,7 +213,7 @@ function rawScreen() {
 }
 
 const levelGrid = () => layoutLevels(ui, N);
-const icons = () => layoutIcons(ui);
+const icons = () => layoutIcons(ui, { top: safe.top, right: safe.right });
 const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
 /** Everything clickable on the current screen. */
@@ -262,8 +264,26 @@ function resize() {
   ui.h = innerHeight;
   cam.w = canvas.width = Math.round(ui.w * ui.dpr);
   cam.h = canvas.height = Math.round(ui.h * ui.dpr);
-  // about 14 m of world visible vertically, at least 18 m horizontally
-  cam.ppm = Math.min(cam.h / 14, cam.w / 18);
+  // about 14 m of world visible vertically, at least 18 m horizontally (12 m on a phone held upright)
+  cam.ppm = Math.min(cam.h / 14, cam.w / (portrait() ? 12 : 18));
+  safe = safeInsets();
+}
+
+const portrait = () => ui.h > ui.w * 1.1;
+
+/** Safe-area insets (notch, rounded corners, home bar) in CSS px — read through a hidden probe element. */
+let safe = { top: 0, right: 0, bottom: 0, left: 0 };
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
 }
 addEventListener('resize', resize);
 resize();
@@ -306,7 +326,9 @@ function update(dt) {
   const p = c.getPosition();
   const vx = c.getLinearVelocity().x;
   const k = 1 - Math.exp(-dt * 4);
-  cam.x += (p.x + 1.5 + Math.max(-2, Math.min(4, vx * 0.3)) - cam.x) * k;
+  // (lead room shrinks on narrow screens so the trailer stays in view)
+  const lead = Math.max(0.35, Math.min(1, cam.w / cam.ppm / 18));
+  cam.x += (p.x + (1.5 + Math.max(-2, Math.min(4, vx * 0.3))) * lead - cam.x) * k;
   cam.y += (p.y + 1.5 - cam.y) * k;
   const zoom = 1 - Math.min(0.12, Math.abs(vx) * 0.011);
   cam.zoom += (zoom - cam.zoom) * (1 - Math.exp(-dt * 1.5));
@@ -380,7 +402,10 @@ function draw() {
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   const L = game.level;
   if (state === 'play' || state === 'paused' || state === 'result') {
-    drawHud(ctx, ui, {
+    drawHud(
+      ctx,
+      ui,
+      {
       level: levelIndex + 1,
       name: L.name,
       left: delivered(game),
@@ -389,15 +414,21 @@ function draw() {
       progress: Math.max(0, Math.min(1, (game.tractor.chassis.getPosition().x - 4) / (game.finishX - 4))),
       time: game.status === 'drive' ? game.time : game.endAt,
       par: L.par,
-      icons: hudIcons(),
-    });
+        icons: hudIcons(),
+      },
+      { top: safe.top, left: safe.left },
+    );
     const toScreen = (x, y) => ({
       x: ((x - view.x) * view.ppm + view.w / 2) / ui.dpr,
       y: (view.h / 2 - (y - view.y) * view.ppm) / ui.dpr,
     });
     drawPops(ctx, fx, toScreen, unit(ui));
   }
-  if (state === 'play' && levelIndex === 0 && !game.started) drawHint(ctx, ui, 'Hold → or D to drive. Hard bumps crack pumpkins!', 1);
+  if (state === 'play' && input.touchMode) drawPedals(ctx, input.pedals, { gas: input.gas, brake: input.brake });
+  if (state === 'play' && levelIndex === 0 && !game.started) {
+    const how = input.touchMode ? 'Hold GAS to drive.' : 'Hold → or D to drive.';
+    drawHint(ctx, ui, `${how} Hard bumps crack pumpkins!`, 1, input.touchMode ? ui.h * 0.42 : null);
+  }
   if (state === 'select') {
     drawLevels(ctx, ui, levelGrid(), {
       stars: progress.stars,
@@ -433,6 +464,12 @@ function engineSound() {
 }
 
 function frame(now) {
+  // pedals only while driving; on menus every tap goes to the buttons
+  if (state === 'play' && input.touchMode) input.pedals = layoutPedals(ui, safe);
+  else if (input.pedals.length) {
+    input.pedals = [];
+    input.releaseAll();
+  }
   const dt = Math.min(0.1, (now - last) / 1000); // clamp: no physics catch-up storm after a hidden tab
   last = now;
   update(dt);

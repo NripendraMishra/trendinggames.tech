@@ -14,6 +14,13 @@ function rr(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
+/** Set ctx.font at `size`, shrunk (to 10 px at least) so `text` fits in maxW. */
+function fitFont(ctx, text, weight, size, maxW) {
+  ctx.font = `${weight} ${Math.round(size)}px system-ui, sans-serif`;
+  const w = ctx.measureText(text).width;
+  if (w > maxW) ctx.font = `${weight} ${Math.max(10, Math.floor((size * maxW) / w))}px system-ui, sans-serif`;
+}
+
 /** Unit for text and buttons: grows with the screen, stays readable on phones. */
 export const unit = (ui) => Math.max(14, Math.min(ui.w / 34, ui.h / 20));
 
@@ -68,7 +75,16 @@ export function layoutButtons(ui, items, top) {
   const w = Math.min(ui.w * 0.8, u * 12);
   // finger-sized, but shrink (down to 40 px) so every button fits above the bottom edge
   const room = ui.h * (1 - top) - u * 0.6;
-  const h = Math.max(40, Math.min(Math.max(44, u * 1.8), room / (items.length * 1.25)));
+  const stackH = Math.max(40, Math.min(Math.max(44, u * 1.8), room / (items.length * 1.25)));
+  if (items.length > 1 && items.length * stackH * 1.25 > room) {
+    // short screen (phone held sideways): one row of buttons, side by side
+    const gap = u * 0.6;
+    const bw = Math.min(u * 8, (ui.w * 0.92 - gap * (items.length - 1)) / items.length);
+    const h = Math.max(40, Math.min(48, room - u * 0.3));
+    const x0 = (ui.w - (bw * items.length + gap * (items.length - 1))) / 2;
+    return items.map((it, i) => ({ ...it, x: x0 + i * (bw + gap), y: ui.h * top, w: bw, h }));
+  }
+  const h = stackH;
   const gap = h * 0.25;
   return items.map((it, i) => ({ ...it, x: (ui.w - w) / 2, y: ui.h * top + i * (h + gap), w, h }));
 }
@@ -125,14 +141,16 @@ export function drawPanel(ctx, ui, opts) {
   }
   if (opts.sub) {
     ctx.fillStyle = 'rgba(255,243,220,0.88)';
-    ctx.font = `600 ${Math.round(u * 0.95)}px system-ui, sans-serif`;
     const lines = Array.isArray(opts.sub) ? opts.sub : [opts.sub];
-    lines.forEach((line, i) => ctx.fillText(line, cx, y + i * u * 1.4));
+    lines.forEach((line, i) => {
+      fitFont(ctx, line, 600, u * 0.95, ui.w * 0.94);
+      ctx.fillText(line, cx, y + i * u * 1.4);
+    });
   }
   drawButtons(ctx, opts.buttons ?? [], opts.hover);
   if (opts.footer) {
     ctx.fillStyle = 'rgba(255,243,220,0.6)';
-    ctx.font = `600 ${Math.round(u * 0.75)}px system-ui, sans-serif`;
+    fitFont(ctx, opts.footer, 600, u * 0.75, ui.w * 0.94);
     ctx.fillText(opts.footer, cx, ui.h - u * 1.4);
   }
 }
@@ -365,19 +383,93 @@ export function drawHud(ctx, ui, hud, inset = { top: 0, left: 0 }) {
 }
 
 /** Short hint line at the bottom (first level only). */
-export function drawHint(ctx, ui, text, alpha) {
+export function drawHint(ctx, ui, text, alpha, cy = null) {
   if (alpha <= 0) return;
   const u = unit(ui);
   ctx.globalAlpha = Math.min(1, alpha);
-  ctx.font = `700 ${Math.round(u * 0.9)}px system-ui, sans-serif`;
+  // shrink the text to fit narrow (upright phone) screens
+  let size = Math.round(u * 0.9);
+  ctx.font = `700 ${size}px system-ui, sans-serif`;
+  const maxW = ui.w * 0.92 - u * 2;
+  const tw = ctx.measureText(text).width;
+  if (tw > maxW) {
+    size = Math.max(11, Math.floor((size * maxW) / tw));
+    ctx.font = `700 ${size}px system-ui, sans-serif`;
+  }
   const w = ctx.measureText(text).width + u * 2;
-  const h = u * 2;
+  const h = Math.max(size * 2.2, u * 1.6);
+  const y = cy ?? ui.h - h / 2 - u * 1.2;
   ctx.fillStyle = 'rgba(28,18,10,0.6)';
-  rr(ctx, (ui.w - w) / 2, ui.h - h - u * 1.2, w, h, h / 2);
+  rr(ctx, (ui.w - w) / 2, y - h / 2, w, h, h / 2);
   ctx.fill();
   ctx.fillStyle = UI.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, ui.w / 2, ui.h - h / 2 - u * 1.2 + 1);
+  ctx.fillText(text, ui.w / 2, y + 1);
   ctx.globalAlpha = 1;
+}
+
+/**
+ * Touch pedals. Each zone is half the screen (left = brake, right = gas); the visible pedal sits
+ * in its bottom corner. pedals = [{ name, x, y, w, h, px, py, pw, ph }] (p* = the drawn pedal).
+ */
+export function layoutPedals(ui, safe) {
+  const u = unit(ui);
+  const pw = Math.max(76, Math.min(u * 4.6, ui.w * 0.2));
+  const ph = pw * 1.25;
+  const m = Math.max(12, u * 0.8);
+  const top = safe.top + Math.max(64, u * 5.5); // below the HUD and the icons
+  const py = ui.h - safe.bottom - m - ph;
+  const half = ui.w / 2;
+  return [
+    { name: 'brake', x: 0, y: top, w: half, h: ui.h - top, px: safe.left + m, py, pw, ph },
+    { name: 'gas', x: half, y: top, w: ui.w - half, h: ui.h - top, px: ui.w - safe.right - m - pw, py, pw, ph },
+  ];
+}
+
+export function drawPedals(ctx, pedals, held) {
+  for (const p of pedals) {
+    const down = held[p.name];
+    const gas = p.name === 'gas';
+    const sink = down ? p.ph * 0.04 : 0;
+    ctx.globalAlpha = down ? 0.95 : 0.7;
+    // pedal plate with grip ridges
+    ctx.fillStyle = 'rgba(20,14,8,0.45)';
+    rr(ctx, p.px, p.py + p.ph * 0.06, p.pw, p.ph, p.pw * 0.2);
+    ctx.fill();
+    ctx.fillStyle = gas ? (down ? '#7fd05a' : '#5fb444') : down ? '#ff6b5e' : '#e0473a';
+    rr(ctx, p.px, p.py + sink, p.pw, p.ph - p.ph * 0.02, p.pw * 0.2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = Math.max(2, p.pw * 0.05);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const y = p.py + sink + p.ph * (0.52 + i * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(p.px + p.pw * 0.22, y);
+      ctx.lineTo(p.px + p.pw * 0.78, y);
+      ctx.stroke();
+    }
+    // arrow + label
+    const cx = p.px + p.pw / 2;
+    const cy = p.py + sink + p.ph * 0.2;
+    const a = p.pw * 0.13;
+    ctx.fillStyle = '#fff6e6';
+    ctx.beginPath();
+    if (gas) {
+      ctx.moveTo(cx - a * 0.7, cy - a);
+      ctx.lineTo(cx + a, cy);
+      ctx.lineTo(cx - a * 0.7, cy + a);
+    } else {
+      ctx.moveTo(cx + a * 0.7, cy - a);
+      ctx.lineTo(cx - a, cy);
+      ctx.lineTo(cx + a * 0.7, cy + a);
+    }
+    ctx.fill();
+    ctx.font = `900 ${Math.round(p.pw * 0.17)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(gas ? 'GAS' : 'BRAKE', cx, p.py + sink + p.ph * 0.33 + a * 0.4);
+    ctx.globalAlpha = 1;
+  }
 }

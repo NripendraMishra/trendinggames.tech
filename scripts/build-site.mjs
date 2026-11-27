@@ -3,8 +3,9 @@
 //
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, img/   ← from site/ (+ generated sitemap)
-//   rickshaw-jam/                                            ← games/rickshaw-jam build
+//   tractor-haul/                                            ← games/tractor-haul build
 //   trap-temple/                                             ← games/trap-temple build
+//   rickshaw-jam/                                            ← games/rickshaw-jam build
 // The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['trap-temple', 'rickshaw-jam'];
+const GAMES = ['tractor-haul', 'trap-temple', 'rickshaw-jam'];
 
 // only on the real domain — local previews of site-dist must not count as visits
 const GA_TAG = `    <script>
