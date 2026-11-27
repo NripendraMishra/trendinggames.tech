@@ -1,170 +1,342 @@
 import './style.css';
-import { createGame, stepGame, flipSwitch, nextSwitch, MAX_MISS, STEP } from './sim.js';
+import { createGame, stepGame, flipSwitch, botMove, waiting, MAX_MISS, STEP } from './sim.js';
 import { LEVELS } from './levels.js';
-import { layoutView, toCell, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars, drawJar } from './render.js';
+import { layoutView, toCell, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars } from './render.js';
 import { createFx, clearFx, spawnBreak, spawnGood, updateFx, drawFx } from './fx.js';
+import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHint, drawHud, hudLayout } from './ui.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const ui = { w: 0, h: 0, dpr: 1 };
-const HUD_H = 56;
-const RESULT_DELAY = 0.8; // seconds between the run ending and the result box
 
+const SAVE_KEY = 'spiceBelt.progress.v1';
+const RESULT_DELAY = 0.9; // seconds between the run ending and the result screen
+const N = LEVELS.length;
+
+// ---------- saved progress: stars per level, last level played, mute ----------
+function loadProgress() {
+  const fresh = { stars: Array(N).fill(0), last: 0, muted: false };
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!s || typeof s !== 'object') return fresh;
+    return {
+      stars: fresh.stars.map((_, i) => (Array.isArray(s.stars) && Number.isInteger(s.stars[i]) && s.stars[i] >= 0 && s.stars[i] <= 3 ? s.stars[i] : 0)),
+      last: Number.isInteger(s.last) && s.last >= 0 && s.last < N ? s.last : 0,
+      muted: s.muted === true,
+    };
+  } catch {
+    return fresh;
+  }
+}
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+  } catch {
+    // private mode / storage full — the game still works, it just won't remember
+  }
+}
+const progress = loadProgress();
+/** Levels open to play: the first one, plus every level after one with at least 1 star. */
+function unlockedCount() {
+  let n = 1;
+  while (n < N && progress.stars[n - 1] > 0) n++;
+  return n;
+}
+const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
+/** "Play" goes to the furthest open level, or the last one played if that is further along. */
+const continueLevel = () => Math.min(unlockedCount() - 1, Math.max(progress.last, unlockedCount() - 1));
+
+// ---------- state ----------
+const ui = { w: 0, h: 0, dpr: 1 };
 const fx = createFx();
-let levelIndex = 0;
+const touchMode = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+let state = 'title'; // title | select | play | paused | result
+let levelIndex = continueLevel();
 let game;
 let view = { T: 40, ox: 0, oy: 0 };
-let hover = null;
+let demo = true; // the bot plays behind the title screen
 let endReal = 0; // real seconds since the run ended
-let result = null; // { win, stars }
+let result = null; // { win, stars, moreStars }
+let hover = null; // button under the mouse
+let hoverCell = null; // switch under the mouse
+let sel = 0; // keyboard selection on the level grid
+let realTime = 0;
+let flipped = false; // the player has turned a switch this run (hides the first-level hint)
+let missAt = -9; // real time of the last broken jar (HUD flash)
 
+function loadLevel(i, asDemo = false) {
+  levelIndex = Math.max(0, Math.min(N - 1, i));
+  game = createGame(LEVELS[levelIndex]);
+  demo = asDemo;
+  clearFx(fx);
+  endReal = 0;
+  result = null;
+  flipped = false;
+}
+loadLevel(levelIndex, true);
+
+function startLevel(i) {
+  loadLevel(i);
+  progress.last = levelIndex;
+  saveProgress();
+  state = 'play';
+}
+
+/** Called once when a run ends: store stars. */
+function recordResult() {
+  const win = game.over === 'win';
+  const stars = win ? game.events.find((e) => e.type === 'win')?.stars ?? 0 : 0;
+  const moreStars = stars > progress.stars[levelIndex];
+  if (moreStars) progress.stars[levelIndex] = stars;
+  saveProgress();
+  result = { win, stars, moreStars };
+}
+
+const ACTIONS = {
+  play: () => startLevel(continueLevel()),
+  levels: () => {
+    state = 'select';
+    sel = Math.min(levelIndex, unlockedCount() - 1);
+  },
+  title: () => {
+    state = 'title';
+    loadLevel(continueLevel(), true);
+  },
+  level: (i) => i < unlockedCount() && startLevel(i),
+  resume: () => (state = 'play'),
+  restart: () => startLevel(levelIndex),
+  next: () => (levelIndex + 1 < N ? startLevel(levelIndex + 1) : ACTIONS.levels()),
+  mute: () => {
+    progress.muted = !progress.muted;
+    saveProgress();
+  },
+  pause: () => state === 'play' && (state = 'paused'),
+};
+const run = (b) => {
+  if (!b) return;
+  ACTIONS[b.action](b.arg);
+};
+
+// switching apps / tabs pauses the game
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) ACTIONS.pause();
+});
+
+// ---------- screens ----------
+/** The panel on show, with its buttons placed under the title / stars / text. */
+function screen() {
+  const s = rawScreen();
+  if (s) s.buttons = layoutButtons(ui, s.buttons, buttonsTop(ui, s));
+  return s;
+}
+function rawScreen() {
+  const L = game.level;
+  if (state === 'title') {
+    const n = continueLevel();
+    return {
+      title: 'Spice Belt',
+      dim: 'rgba(28,18,10,0.55)', // the demo belt keeps running behind the title
+      titleColor: UI.gold,
+      titleSize: 3.2,
+      time: realTime,
+      sub: 'Flip the switches. Send every jar to its box!',
+      buttons: [
+        { label: n > 0 ? `Play · Level ${n + 1}` : 'Play', action: 'play', primary: true },
+        { label: 'Levels', action: 'levels' },
+      ],
+      footer: touchMode
+        ? `★ ${totalStars()} / ${N * 3}   ·   Tap a switch to turn it`
+        : `★ ${totalStars()} / ${N * 3}   ·   Click a switch or press its number   ·   Esc: pause`,
+    };
+  }
+  if (state === 'paused') {
+    return {
+      title: 'Paused',
+      sub: `Level ${levelIndex + 1}: ${L.name}`,
+      buttons: [
+        { label: 'Resume', action: 'resume', primary: true },
+        { label: 'Restart Level', action: 'restart' },
+        { label: 'Levels', action: 'levels' },
+        { label: 'Main Menu', action: 'title' },
+      ],
+    };
+  }
+  if (state === 'result') {
+    if (result.win) {
+      const tip =
+        result.stars >= 3
+          ? 'Perfect sorting!'
+          : game.bad === 1
+            ? '1 jar broke. Break none for ★★★'
+            : `${game.bad} jars broke. Break none for ★★★`;
+      const last = levelIndex + 1 >= N;
+      return {
+        title: result.stars >= 3 ? 'Perfect!' : 'Level done!',
+        titleColor: UI.gold,
+        stars: result.stars,
+        sub: [`${game.good} of ${game.total} jars sorted`, tip],
+        buttons: [
+          { label: last ? 'All Levels' : 'Next Level', action: 'next', primary: true },
+          { label: 'Retry', action: 'restart' },
+          { label: 'Levels', action: 'levels' },
+        ],
+      };
+    }
+    return {
+      title: 'Too many broken!',
+      titleColor: UI.red,
+      sub: [`${game.bad} jars broke. You can break ${MAX_MISS} at most.`, 'Watch the next jars and turn switches early.'],
+      buttons: [
+        { label: 'Try Again', action: 'restart', primary: true },
+        { label: 'Levels', action: 'levels' },
+      ],
+    };
+  }
+  return null;
+}
+
+const levelGrid = () => layoutLevels(ui, N);
+const icons = () => layoutIcons(ui, { top: safe.top, right: safe.right });
+const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+/** Everything clickable on the current screen (apart from the switches). */
+function targets() {
+  const ic = icons();
+  const list = [ic.mute];
+  if (state === 'play') list.push(ic.pause);
+  if (state === 'select') {
+    const g = levelGrid();
+    list.push(...g.tiles.filter((t) => t.arg < unlockedCount()), g.back);
+  } else list.push(...(screen()?.buttons ?? []));
+  return list;
+}
+
+/** The switch under a point, if the player may turn it now. */
+function switchAt(x, y) {
+  if (state !== 'play' || game.over) return null;
+  const [c, r] = toCell(view, x, y);
+  const t = game.board.get(c, r);
+  return t?.kind === 'switch' ? t : null;
+}
+
+function turn(sw) {
+  if (sw && flipSwitch(game, sw)) flipped = true;
+}
+
+// ---------- input ----------
+canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // long press on Android
+canvas.addEventListener('pointerdown', (e) => {
+  const b = targets().find((t) => inside(t, e.clientX, e.clientY));
+  if (b) return run(b);
+  turn(switchAt(e.clientX, e.clientY));
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  hover = targets().find((b) => inside(b, e.clientX, e.clientY)) ?? null;
+  const sw = hover ? null : switchAt(e.clientX, e.clientY);
+  hoverCell = sw ? [sw.c, sw.r] : null;
+  canvas.style.cursor = hover || sw ? 'pointer' : 'default';
+});
+addEventListener('keydown', (e) => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  const code = e.code;
+  if (code === 'KeyM') return ACTIONS.mute();
+  if (code === 'Escape' || code === 'KeyP') {
+    if (state === 'play') return ACTIONS.pause();
+    if (state === 'paused') return ACTIONS.resume();
+    if (state === 'select') return ACTIONS.title();
+    return;
+  }
+  if (code === 'KeyR' && (state === 'play' || state === 'paused' || state === 'result')) return ACTIONS.restart();
+  if (code === 'Enter' || code === 'Space') {
+    if (state === 'select') return ACTIONS.level(sel);
+    if (state === 'play') return;
+    return run(screen()?.buttons.find((b) => b.primary));
+  }
+  const n = /^(Digit|Numpad)([1-9])$/.exec(code);
+  if (n && state === 'play') return turn(game.board.switches[+n[2] - 1]);
+  if (state === 'select') {
+    const cols = levelGrid().cols;
+    const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[code];
+    if (move) sel = Math.max(0, Math.min(unlockedCount() - 1, sel + move));
+  }
+  // level skipping for testing
+  if (import.meta.env.DEV && code === 'BracketRight') startLevel((levelIndex + 1) % N);
+  if (import.meta.env.DEV && code === 'BracketLeft') startLevel((levelIndex + N - 1) % N);
+});
+
+// ---------- layout ----------
+/** Safe-area insets (notch, rounded corners, home bar) in CSS px — read through a hidden probe element. */
+let safe = { top: 0, right: 0, bottom: 0, left: 0 };
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+}
 function resize() {
   ui.dpr = Math.min(2, window.devicePixelRatio || 1);
   ui.w = window.innerWidth;
   ui.h = window.innerHeight;
   canvas.width = Math.round(ui.w * ui.dpr);
   canvas.height = Math.round(ui.h * ui.dpr);
+  safe = safeInsets();
 }
 addEventListener('resize', resize);
 resize();
 
-function startLevel(i) {
-  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i));
-  game = createGame(LEVELS[levelIndex]);
-  clearFx(fx);
-  endReal = 0;
-  result = null;
-}
-startLevel(0);
-
-const resultReady = () => result && endReal >= RESULT_DELAY;
-
-canvas.addEventListener('pointerdown', (e) => {
-  if (resultReady()) return startLevel(result.win ? levelIndex + 1 : levelIndex);
-  const [c, r] = toCell(view, e.clientX, e.clientY);
-  flipSwitch(game, game.board.get(c, r));
-});
-canvas.addEventListener('pointermove', (e) => {
-  const [c, r] = toCell(view, e.clientX, e.clientY);
-  hover = game.board.get(c, r)?.kind === 'switch' ? [c, r] : null;
-  canvas.style.cursor = hover && !game.over ? 'pointer' : 'default';
-});
-addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  if (e.code === 'KeyR') return startLevel(levelIndex);
-  // N / P: next / previous level (until the level select screen exists)
-  if (e.code === 'KeyN') return startLevel(levelIndex + 1);
-  if (e.code === 'KeyP') return startLevel(levelIndex - 1);
-  if (resultReady() && (e.code === 'Enter' || e.code === 'Space')) {
-    e.preventDefault();
-    return startLevel(result.win ? levelIndex + 1 : levelIndex);
-  }
-  const n = /^(Digit|Numpad)([1-9])$/.exec(e.code);
-  if (n) flipSwitch(game, game.board.switches[+n[2] - 1]);
-});
-
-function handleEvents() {
-  for (const ev of game.events) {
-    if (ev.type === 'good') spawnGood(fx, ev.x, ev.y, ev.color);
-    else if (ev.type === 'bad') spawnBreak(fx, ev.x, ev.y, ev.color);
-    else if (ev.type === 'win' || ev.type === 'fail') result = { win: ev.type === 'win', stars: ev.stars };
-  }
-  game.events.length = 0;
-}
-
-// ---------- HUD: level name, broken jars (out of the allowed misses), next jars ----------
-function drawHud() {
-  ctx.fillStyle = 'rgba(40,18,8,0.6)';
-  ctx.fillRect(0, 0, ui.w, HUD_H);
-  ctx.fillStyle = '#fff3dc';
-  ctx.font = 'bold 20px system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillText(`${levelIndex + 1}. ${game.level.name}`, 16, HUD_H / 2);
-
-  // misses: one cup per allowed miss, turns red with a cross when used
-  const total = game.total;
-  const done = game.good + game.bad;
-  ctx.textAlign = 'right';
-  ctx.fillText(`${done} / ${total}`, ui.w - 16, HUD_H / 2);
-  const mx = ui.w - 120;
-  for (let i = 0; i < MAX_MISS; i++) {
-    const x = mx - i * 30;
-    const used = i < game.bad;
-    ctx.beginPath();
-    ctx.arc(x, HUD_H / 2, 11, 0, Math.PI * 2);
-    ctx.fillStyle = used ? '#c8352a' : 'rgba(255,243,220,0.18)';
-    ctx.fill();
-    ctx.strokeStyle = '#fff3dc';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    if (used) {
-      ctx.beginPath();
-      ctx.moveTo(x - 5, HUD_H / 2 - 5);
-      ctx.lineTo(x + 5, HUD_H / 2 + 5);
-      ctx.moveTo(x + 5, HUD_H / 2 - 5);
-      ctx.lineTo(x - 5, HUD_H / 2 + 5);
-      ctx.stroke();
-    }
-  }
-
-  // next jars waiting in the chute (one-chute levels; with two chutes each chute shows its own)
-  const next = game.drops.length === 1 ? game.drops[0].queue.filter(Boolean).slice(0, 4) : [];
-  if (next.length) {
-    const cx = ui.w / 2;
-    ctx.textAlign = 'right';
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(255,243,220,0.8)';
-    ctx.fillText('Next', cx - 52, HUD_H / 2);
-    next.forEach((c, i) => drawJar(ctx, cx - 30 + i * 36, HUD_H / 2, 52 - i * 6, c));
-  }
-}
-
-function drawResult() {
-  if (!resultReady()) return;
-  const a = Math.min(1, (endReal - RESULT_DELAY) / 0.25);
-  ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(20,8,2,0.6)';
-  ctx.fillRect(0, 0, ui.w, ui.h);
-  const bw = Math.min(420, ui.w - 40);
-  const bh = 200;
-  const bx = (ui.w - bw) / 2;
-  const by = (ui.h - bh) / 2;
-  ctx.fillStyle = '#fff3dc';
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#3b2418';
-  ctx.font = 'bold 28px system-ui, sans-serif';
-  ctx.fillText(result.win ? 'Level done!' : 'Too many broken jars!', ui.w / 2, by + 44);
-  if (result.win) {
-    ctx.font = '40px system-ui, sans-serif';
-    ctx.fillStyle = '#e0a21b';
-    ctx.fillText('★'.repeat(result.stars) + '☆'.repeat(3 - result.stars), ui.w / 2, by + 100);
-  }
-  ctx.font = '18px system-ui, sans-serif';
-  ctx.fillStyle = '#6b4a35';
-  ctx.fillText(`${game.good} right, ${game.bad} broken`, ui.w / 2, by + (result.win ? 142 : 100));
-  ctx.fillText(result.win ? 'Click for the next level' : 'Click to try again', ui.w / 2, by + 172);
-  ctx.globalAlpha = 1;
-}
-
-let last = performance.now();
+// ---------- loop ----------
 let acc = 0;
-function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
+let last = performance.now();
+
+function update(dt) {
+  realTime += dt;
+  if (state === 'paused' || state === 'select') return; // belt frozen behind the menu
   acc += dt;
   while (acc >= STEP) {
+    if (demo) botMove(game);
     stepGame(game);
     handleEvents();
     acc -= STEP;
   }
-  if (game.over) endReal += dt;
   updateFx(fx, dt);
+  if (game.over) {
+    if (demo) {
+      // the title demo just loops
+      if ((endReal += dt) > 1.5) loadLevel(levelIndex, true);
+      return;
+    }
+    if (!result) recordResult();
+    endReal += dt;
+    if (state === 'play' && endReal >= RESULT_DELAY) state = 'result';
+  }
+}
 
-  view = layoutView(game.board, ui.w, ui.h, HUD_H);
+function handleEvents() {
+  for (const ev of game.events) {
+    if (ev.type === 'good') spawnGood(fx, ev.x, ev.y, ev.color);
+    else if (ev.type === 'bad') {
+      spawnBreak(fx, ev.x, ev.y, ev.color);
+      missAt = realTime;
+    }
+  }
+  // keep the win / fail event for recordResult(), drop the rest
+  game.events = game.events.filter((e) => e.type === 'win' || e.type === 'fail');
+}
+
+function draw() {
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
+  const playing = state === 'play' || state === 'paused' || state === 'result';
+  const top = playing ? hudLayout(ui, safe).bottom : safe.top + unit(ui);
+  view = layoutView(game.board, ui.w - safe.left - safe.right, ui.h - safe.bottom, top);
+  view.ox += safe.left;
+
   drawFloor(ctx, ui.w, ui.h);
   drawBelts(ctx, view, game.board, game.travel);
   drawSources(ctx, view, game.board, game);
@@ -172,23 +344,65 @@ function frame(now) {
   drawJars(ctx, view, game, 'ground');
   drawBelts(ctx, view, game.board, game.travel, 'bridge');
   drawJars(ctx, view, game, 'bridge');
-  drawSwitches(ctx, view, game.board, game.over ? null : hover, game.time);
+  drawSwitches(ctx, view, game.board, state === 'play' ? hoverCell : null, game.time, !touchMode);
   drawFx(ctx, view, fx);
-  drawHud();
-  drawResult();
+
+  if (playing) {
+    drawHud(
+      ctx,
+      ui,
+      {
+        level: levelIndex + 1,
+        name: game.level.name,
+        done: game.good + game.bad,
+        total: game.total,
+        bad: game.bad,
+        maxMiss: MAX_MISS,
+        next: game.drops.length === 1 ? game.drops[0].queue.filter(Boolean).slice(0, 4) : [],
+        missFlash: Math.max(0, 1 - (realTime - missAt) / 0.5),
+      },
+      safe,
+    );
+  }
+  if (state === 'play' && levelIndex === 0 && !flipped && waiting(game) + game.jars.length > 0) {
+    const how = touchMode ? 'Tap a switch to turn it.' : 'Click a switch (or press 1) to turn it.';
+    drawHint(ctx, ui, `${how} Send each jar to the box of its colour!`, Math.min(1, game.time * 2));
+  }
+  if (state === 'select') {
+    drawLevels(ctx, ui, levelGrid(), { stars: progress.stars, unlocked: unlockedCount(), totalStars: totalStars(), maxStars: N * 3, hover, sel });
+  } else {
+    const s = screen();
+    if (s) drawPanel(ctx, ui, { ...s, hover });
+  }
+  drawIcons(ctx, icons(), { muted: progress.muted, showPause: state === 'play' });
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // for testing from the console / scripts
-window.__sb = {
-  get game() {
-    return game;
-  },
-  get view() {
-    return view;
-  },
-  startLevel,
-  nextSwitch,
-  flipSwitch,
-};
+if (import.meta.env.DEV) {
+  window.__sb = {
+    get game() {
+      return game;
+    },
+    get state() {
+      return state;
+    },
+    get view() {
+      return view;
+    },
+    progress,
+    targets,
+    run,
+    startLevel,
+    botMove,
+    ui,
+  };
+}

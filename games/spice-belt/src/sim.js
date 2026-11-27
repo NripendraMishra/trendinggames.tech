@@ -199,6 +199,19 @@ export function nextSwitch(board, j) {
   return null;
 }
 
+/** Perfect player (level checker, title-screen demo): set each switch for the nearest jar heading to it. */
+export function botMove(g) {
+  const best = new Map(); // switch → { dist, jar }
+  for (const j of g.jars) {
+    const n = nextSwitch(g.board, j);
+    if (n && (!best.has(n.sw) || n.dist < best.get(n.sw).dist)) best.set(n.sw, { dist: n.dist, jar: j });
+  }
+  for (const [sw, { jar }] of best) {
+    const want = sw.reach.findIndex((set) => set.has(jar.color));
+    if (want >= 0 && want !== sw.state) flipSwitch(g, sw);
+  }
+}
+
 export function stepGame(g, dt = STEP) {
   const { level, board } = g;
   if (g.over) return;

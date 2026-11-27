@@ -9,24 +9,11 @@
 //   5. jars never bunch up: two jars stay MIN_DIST tiles apart (except across a bridge)
 //   6. doing nothing never earns 3 stars
 import { LEVELS } from '../src/levels.js';
-import { createGame, stepGame, flipSwitch, nextSwitch, reachFrom, jarPos, isCrossing, DIRS, OPP } from '../src/sim.js';
+import { createGame, stepGame, botMove, reachFrom, jarPos, isCrossing, DIRS, OPP } from '../src/sim.js';
 
 const MIN_WINDOW = 0.6; // seconds
 const MIN_DIST = 0.7; // tiles (a jar is 0.54 tiles wide)
 const LIMIT = 600; // seconds of game time before giving up
-
-/** Set every switch for the nearest jar heading to it. */
-function botMove(g) {
-  const best = new Map(); // switch → { dist, jar }
-  for (const j of g.jars) {
-    const n = nextSwitch(g.board, j);
-    if (n && (!best.has(n.sw) || n.dist < best.get(n.sw).dist)) best.set(n.sw, { dist: n.dist, jar: j });
-  }
-  for (const [sw, { jar }] of best) {
-    const want = sw.reach.findIndex((set) => set.has(jar.color));
-    if (want >= 0 && want !== sw.state) flipSwitch(g, sw);
-  }
-}
 
 function play(level, bot) {
   const g = createGame(level);
