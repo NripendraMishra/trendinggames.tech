@@ -7,6 +7,7 @@ let master = null;
 let engine = null;
 let muted = false;
 let noiseBuf = null;
+const VOLUME = 0.55;
 
 function init() {
   if (ac) {
@@ -17,8 +18,17 @@ function init() {
   if (!AC) return;
   ac = new AC();
   master = ac.createGain();
-  master.gain.value = muted ? 0 : 0.8;
-  master.connect(ac.destination);
+  master.gain.value = muted ? 0 : VOLUME;
+  // soften everything: cut the harsh top end and even out loud peaks
+  const tame = ac.createBiquadFilter();
+  tame.type = 'lowpass';
+  tame.frequency.value = 3800;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -20;
+  comp.ratio.value = 4;
+  master.connect(tame);
+  tame.connect(comp);
+  comp.connect(ac.destination);
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -34,7 +44,7 @@ addEventListener('visibilitychange', () => {
 
 export function setMuted(m) {
   muted = m;
-  if (master) master.gain.setTargetAtTime(m ? 0 : 0.8, ac.currentTime, 0.02);
+  if (master) master.gain.setTargetAtTime(m ? 0 : VOLUME, ac.currentTime, 0.02);
 }
 
 // ---------- engine: two detuned low oscillators, low-passed, with a "putt-putt" amplitude wobble ----------
@@ -43,23 +53,23 @@ function makeEngine() {
   out.gain.value = 0;
   const filter = ac.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = 500;
-  filter.Q.value = 2;
+  filter.frequency.value = 300;
+  filter.Q.value = 0.7;
   const chug = ac.createGain(); // modulated by the LFO
   chug.gain.value = 0.6;
   const a = ac.createOscillator();
-  a.type = 'sawtooth';
+  a.type = 'triangle';
   const b = ac.createOscillator();
-  b.type = 'square';
+  b.type = 'sine';
   a.connect(chug);
   b.connect(chug);
   chug.connect(filter);
   filter.connect(out);
   out.connect(master);
   const lfo = ac.createOscillator();
-  lfo.type = 'square';
+  lfo.type = 'sine';
   const depth = ac.createGain();
-  depth.gain.value = 0.4;
+  depth.gain.value = 0.25;
   lfo.connect(depth);
   depth.connect(chug.gain);
   a.start();
@@ -72,12 +82,12 @@ function makeEngine() {
 export function setEngine(rpm, load, on) {
   if (!engine) return;
   const t = ac.currentTime;
-  const f = 34 + rpm * 46 + load * 10;
-  engine.a.frequency.setTargetAtTime(f, t, 0.08);
-  engine.b.frequency.setTargetAtTime(f * 0.501, t, 0.08);
-  engine.lfo.frequency.setTargetAtTime(7 + rpm * 16 + load * 4, t, 0.08);
-  engine.filter.frequency.setTargetAtTime(380 + load * 700 + rpm * 300, t, 0.1);
-  engine.out.gain.setTargetAtTime(on ? 0.05 + load * 0.05 : 0, t, on ? 0.1 : 0.05);
+  const f = 42 + rpm * 40 + load * 8;
+  engine.a.frequency.setTargetAtTime(f, t, 0.12);
+  engine.b.frequency.setTargetAtTime(f * 0.501, t, 0.12);
+  engine.lfo.frequency.setTargetAtTime(6 + rpm * 10 + load * 3, t, 0.12);
+  engine.filter.frequency.setTargetAtTime(220 + load * 260 + rpm * 160, t, 0.15);
+  engine.out.gain.setTargetAtTime(on ? 0.05 + load * 0.035 : 0, t, on ? 0.15 : 0.05);
 }
 
 // ---------- one-shots ----------
@@ -120,26 +130,26 @@ export const sfx = {
   crack() {
     if (!ac || ac.currentTime - lastCrack < 0.05) return; // several at once sound like one
     lastCrack = ac.currentTime;
-    noise(0.09, 'highpass', 1800, 0.7, 0.5); // the snap
-    noise(0.28, 'lowpass', 700, 1, 0.45, 0.01); // the squish
-    tone('sine', 150, 45, 0.22, 0.5); // the thump
+    noise(0.07, 'bandpass', 1100, 1.2, 0.18); // the snap
+    noise(0.25, 'lowpass', 450, 0.8, 0.3, 0.01); // the squish
+    tone('sine', 140, 50, 0.22, 0.35); // the thump
   },
   thud() {
     if (!ac) return;
-    tone('sine', 120, 55, 0.16, 0.35);
-    noise(0.08, 'lowpass', 400, 1, 0.2);
+    tone('sine', 110, 55, 0.16, 0.25);
+    noise(0.08, 'lowpass', 300, 0.8, 0.12);
   },
   win() {
     if (!ac) return;
-    [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.35, 0.22, i * 0.11));
-    tone('triangle', 1319, 1319, 0.5, 0.14, 0.44);
+    [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.4, 0.14, i * 0.11));
+    tone('sine', 1319, 1319, 0.6, 0.08, 0.44);
   },
   fail() {
     if (!ac) return;
-    [392, 330, 262].forEach((f, i) => tone('sawtooth', f, f * 0.97, 0.3, 0.09, i * 0.17));
+    [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.35, 0.12, i * 0.17));
   },
   click() {
     if (!ac) return;
-    tone('sine', 880, 660, 0.06, 0.15);
+    tone('sine', 700, 560, 0.06, 0.08);
   },
 };
