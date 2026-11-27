@@ -8,7 +8,7 @@ import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from
 import { drawItem } from './items.js';
 import { drawSack, sackHit, drawOrderCard, drawCoin, drawHand, drawRipple, drawTip } from './hud.js';
 import { guideStep, tipFor } from './tutorial.js';
-import { hitButton, fill, drawGameButtons, drawCard, drawTitle, drawSelect } from './ui.js';
+import { unit, sidePad, buttonH, hitButton, fill, drawGameButtons, drawCard, drawTitle, drawSelect } from './ui.js';
 import { FARM_ITEMS, farmRate, idleCoins, collectCoins, buyItem, drawFarmScreen } from './farm.js';
 import { setMuted, ambience, sfx } from './sound.js';
 
@@ -59,7 +59,7 @@ const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
 const continueLevel = () => Math.max(Math.min(progress.last, unlockedCount() - 1), unlockedCount() - 1);
 
 // ---------- state ----------
-const ui = { w: 0, h: 0, dpr: 1, fs: 16 };
+const ui = { w: 0, h: 0, dpr: 1, fs: 16, cx: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
 let screen = 'title'; // title | select | farm | game
 let screenT = 0; // seconds on this screen (for the pop-in animations)
 let paused = false;
@@ -195,17 +195,34 @@ function press(id) {
 
 function relayout() {
   const fs = (ui.fs = Math.max(14, Math.min(ui.h * 0.03, 22)));
+  const S = ui.safe;
+  const iw = ui.w - S.left - S.right;
+  ui.cx = S.left + iw / 2;
   // order cards along the top, the seed bag at the bottom, the patch in between
-  const ch = Math.max(52, Math.min(ui.h * 0.1, 86));
-  cardBox = { y: fs * 0.7, h: ch, w: ch * 1.65, gap: ch * 0.22 };
+  let ch = Math.max(52, Math.min(ui.h * 0.1, 86));
+  ch = Math.min(ch, (iw * 0.96) / (3 * 1.65 + 2 * 0.22)); // three cards always fit across
+  cardBox = { y: S.top + fs * 0.7, h: ch, w: ch * 1.65, gap: ch * 0.22 };
+  // narrow phones: if three cards would run into the HUD (left) or the buttons (right), they get their own row
+  const u = unit(ui);
+  const barLeft = ui.w - S.right - sidePad(u) * 2.2 - buttonH(u) * 3;
+  const half = (3 * cardBox.w + 2 * cardBox.gap) / 2;
+  if (ui.cx - half < S.left + fs * 7.5 || ui.cx + half > barLeft - fs * 0.4) cardBox.y = S.top + fs * 6.3;
   const top = cardBox.y + ch + fs * 0.9;
   const size = Math.max(64, Math.min(ui.h * 0.13, 112));
-  bag = { ...bag, size, x: ui.w / 2, y: ui.h - fs * 2.4 };
+  const tipH = fs * 2.6; // the tip line at the bottom
+  if (ui.h < 520 && ui.w > ui.h * 1.3) {
+    // short landscape phones: the bag stands to the right of the patch, so the patch gets the full height
+    const area = { x: S.left + iw * 0.04, y: top, w: iw * 0.92 - size * 2.2, h: ui.h - S.bottom - tipH - top };
+    L = layout(area, game.cols, game.rows);
+    bag = { ...bag, size, x: L.x + L.bw + L.pad + size * 0.95, y: L.y + L.bh / 2 + size * 0.55 };
+    return;
+  }
+  bag = { ...bag, size, x: ui.cx, y: ui.h - S.bottom - fs * 2.4 };
   const bottom = ui.h - (bag.y - size * 0.98) + fs * 0.4;
-  L = layout({ x: ui.w * 0.04, y: top, w: ui.w * 0.92, h: ui.h - top - bottom }, game.cols, game.rows);
+  L = layout({ x: S.left + iw * 0.04, y: top, w: iw * 0.92, h: ui.h - top - bottom }, game.cols, game.rows);
 }
 
-const slotX = (slot, n) => ui.w / 2 - (n * cardBox.w + (n - 1) * cardBox.gap) / 2 + slot * (cardBox.w + cardBox.gap);
+const slotX = (slot, n) => ui.cx - (n * cardBox.w + (n - 1) * cardBox.gap) / 2 + slot * (cardBox.w + cardBox.gap);
 const cardRect = (x) => ({ x, y: cardBox.y, w: cardBox.w, h: cardBox.h });
 const hitRect = (r, px, py) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
 
@@ -436,12 +453,27 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && playing()) setPaused(true);
 });
 
+/** Safe-area insets (notch, rounded corners, home bar) in CSS px — read through a hidden probe element. */
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+}
 function resize() {
   ui.dpr = Math.min(2, window.devicePixelRatio || 1);
   ui.w = window.innerWidth;
   ui.h = window.innerHeight;
   canvas.width = Math.round(ui.w * ui.dpr);
   canvas.height = Math.round(ui.h * ui.dpr);
+  ui.safe = safeInsets();
+  ui.cx = ui.w / 2;
   if (game) relayout();
 }
 addEventListener('resize', resize);
@@ -851,17 +883,25 @@ function drawGame() {
   if (drag) drawItem(ctx, dragTier, drag.x - drag.gx, drag.y - drag.gy, L.cs, time, vis[drag.from].phase, 1.12, L.cs * 0.08);
   // HUD: level, name, coins and the clock at the top left; restart and pause at the top right
   const fs = ui.fs;
-  drawText(ctx, `${TXT.level} ${levelIndex + 1}`, fs, fs * 0.8, fs);
-  drawText(ctx, game.level.name, fs, fs * 2.1, fs * 0.8, 'left', true);
+  const S = ui.safe;
+  const hx = S.left + fs; // HUD inside the safe area
+  const hy = S.top;
+  drawText(ctx, `${TXT.level} ${levelIndex + 1}`, hx, hy + fs * 0.8, fs);
+  drawText(ctx, game.level.name, hx, hy + fs * 2.1, fs * 0.8, 'left', true);
   const bump = 1 + 0.35 * Math.sin(Math.PI * coinBump) * coinBump;
-  drawCoin(ctx, fs * 1.55, fs * 4.05, fs * 0.55 * bump);
-  drawText(ctx, String(hudCoins), fs * 2.4, fs * 3.5 - (bump - 1) * fs * 0.5, fs * bump);
-  drawText(ctx, `${TXT.time} ${clock(game.time)}`, fs, fs * 4.9, fs * 0.85, 'left', true);
+  drawCoin(ctx, hx + fs * 0.55, hy + fs * 4.05, fs * 0.55 * bump);
+  drawText(ctx, String(hudCoins), hx + fs * 1.4, hy + fs * 3.5 - (bump - 1) * fs * 0.5, fs * bump);
+  drawText(ctx, `${TXT.time} ${clock(game.time)}`, hx, hy + fs * 4.9, fs * 0.85, 'left', true);
   const tip = step ? step.text : !ending && tipFor(game, weedsPulled, levelIndex === FIRST_RAIN_LEVEL);
-  if (tip) drawTip(ctx, ui, tip, ui.w / 2, ui.h - fs * 1.25, fs * 0.85);
+  const by = ui.h - S.bottom;
+  const tipW = ui.w - S.left - S.right;
+  if (tip) drawTip(ctx, { ...ui, w: tipW }, tip, ui.cx, by - fs * 1.25, fs * 0.85);
   else {
     const hint = game.cells.some((t, i) => t && shownOrders(game).some((o) => canDeliver(game, i, o))) ? TXT.orderHint : TXT.dragHint;
-    drawText(ctx, hint, ui.w / 2, ui.h - fs * 1.7, fs * 0.8, 'center', true);
+    // shrink the hint line until it fits a narrow phone
+    ctx.font = `800 ${Math.round(fs * 0.8)}px system-ui, "Segoe UI", sans-serif`;
+    const hs = Math.min(fs * 0.8, (fs * 0.8 * tipW * 0.92) / ctx.measureText(hint).width);
+    drawText(ctx, hint, ui.cx, by - fs * 1.3 - hs * 0.5, hs, 'center', true);
   }
   if (step) drawGuide(step); // over the tip line, so the hand is never hidden
   const bar = drawGameButtons(ctx, ui, progress.muted, hotButton);

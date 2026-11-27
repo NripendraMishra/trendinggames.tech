@@ -11,7 +11,7 @@ Research date: 26 Nov 2026. All 7 ideas are original concepts. They use common g
 | 3 | 1 | Tractor Haul | Done |
 | 4 | 2 | Spice Belt | Done |
 | 5 | 4 | Sand Pour | Done |
-| 6 | 6 | Pumpkin Patch Merge | Planned |
+| 6 | 6 | Pumpkin Patch Merge | Done |
 | 7 | 7 | Kart Clash .io | Planned |
 
 ## Targets every game must meet (portal benchmarks)
