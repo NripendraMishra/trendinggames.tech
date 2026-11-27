@@ -17,21 +17,40 @@ function rr(ctx, x, y, w, h, r) {
 /** Unit for text and buttons: grows with the screen, stays readable on phones. */
 export const unit = (ui) => Math.max(14, Math.min(ui.w / 34, ui.h / 20));
 
-export function drawStar(ctx, cx, cy, r, filled) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rad = i % 2 ? r * 0.46 : r;
-    ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
-  }
-  ctx.closePath();
-  ctx.fillStyle = filled ? UI.gold : 'rgba(255,243,220,0.16)';
+/** One star; fill 0 (empty), 0.5 (left half gold) or 1. */
+export function drawStar(ctx, cx, cy, r, fill) {
+  const path = () => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 ? r * 0.46 : r;
+      ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+    }
+    ctx.closePath();
+  };
+  const full = fill >= 1;
+  path();
+  ctx.fillStyle = full ? UI.gold : 'rgba(255,243,220,0.16)';
   ctx.fill();
+  if (fill > 0 && !full) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - r * 1.2, cy - r * 1.2, r * 1.2, r * 2.4);
+    ctx.clip();
+    path();
+    ctx.fillStyle = UI.gold;
+    ctx.fill();
+    ctx.restore();
+    path();
+  }
   ctx.lineWidth = Math.max(1.5, r * 0.12);
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = filled ? '#a8741a' : 'rgba(255,243,220,0.35)';
+  ctx.strokeStyle = fill > 0 ? '#a8741a' : 'rgba(255,243,220,0.35)';
   ctx.stroke();
 }
+
+/** How much of star number i (0-based) a score of `stars` (in halves) fills. */
+const starFill = (stars, i) => Math.max(0, Math.min(1, stars - i));
 
 /** Where a panel's buttons start (fraction of the height): just below the title, stars and text lines. */
 export function buttonsTop(ui, opts) {
@@ -101,7 +120,7 @@ export function drawPanel(ctx, ui, opts) {
   let y = ty + ts * 0.95;
   if (opts.stars != null) {
     const r = u * 1.5;
-    for (let i = 0; i < 3; i++) drawStar(ctx, cx + (i - 1) * r * 2.4, y + r * (i === 1 ? 0.6 : 1), r, i < opts.stars);
+    for (let i = 0; i < 3; i++) drawStar(ctx, cx + (i - 1) * r * 2.4, y + r * (i === 1 ? 0.6 : 1), r, starFill(opts.stars, i));
     y += r * 3;
   }
   if (opts.sub) {
@@ -183,7 +202,7 @@ export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalSta
     ctx.font = `900 ${Math.round(t.h * 0.34)}px system-ui, sans-serif`;
     ctx.fillText(String(i + 1), cx, t.y + t.h * 0.4);
     const r = t.w * 0.1;
-    for (let k = 0; k < 3; k++) drawStar(ctx, cx + (k - 1) * r * 2.3, t.y + t.h * 0.76, r, k < stars[i]);
+    for (let k = 0; k < 3; k++) drawStar(ctx, cx + (k - 1) * r * 2.3, t.y + t.h * 0.76, r, starFill(stars[i], k));
   }
 
   const hotBack = hover && hover.action === 'title';

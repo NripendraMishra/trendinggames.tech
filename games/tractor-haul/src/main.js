@@ -21,7 +21,7 @@ function loadProgress() {
     if (!s || typeof s !== 'object') return fresh;
     const arr = (a, ok) => fresh.stars.map((_, i) => (Array.isArray(a) && ok(a[i]) ? a[i] : null));
     return {
-      stars: arr(s.stars, (v) => Number.isInteger(v) && v >= 0 && v <= 3).map((v) => v ?? 0),
+      stars: arr(s.stars, (v) => Number.isInteger(v * 2) && v >= 0 && v <= 3).map((v) => v ?? 0),
       best: arr(s.best, (v) => typeof v === 'number' && v > 0),
       last: Number.isInteger(s.last) && s.last >= 0 && s.last < N ? s.last : 0,
       muted: s.muted === true,
@@ -160,17 +160,24 @@ function rawScreen() {
   if (state === 'result') {
     const left = delivered(game);
     if (game.status === 'won') {
-      const tips = {
-        1: 'Deliver every pumpkin, none cracked, for ★★',
-        2: `Every pumpkin within ${L.par} s for ★★★`,
-        3: result.newBest ? 'New best time!' : 'Perfect delivery!',
-      };
+      const all = left === game.cargo.length;
+      const inPar = game.endAt <= L.par;
+      const tip =
+        result.stars >= 3
+          ? result.newBest
+            ? 'New best time!'
+            : 'Perfect delivery!'
+          : all
+            ? `Beat ${L.par} s for ★★★`
+            : inPar
+              ? 'Deliver every pumpkin, none cracked, for ★★★'
+              : `Every pumpkin, within ${L.par} s, for ★★★`;
       const last = levelIndex + 1 >= N;
       return {
         title: 'Delivered!',
         titleColor: UI.gold,
         stars: result.stars,
-        sub: [`${left} of ${game.cargo.length} pumpkins  ·  ${game.endAt.toFixed(1)} s (par ${L.par} s)`, tips[result.stars]],
+        sub: [`${left} of ${game.cargo.length} pumpkins  ·  ${game.endAt.toFixed(1)} s (par ${L.par} s)`, tip],
         buttons: [
             { label: last ? 'All Levels' : 'Next Level', action: 'next', primary: true },
             { label: 'Retry', action: 'restart' },

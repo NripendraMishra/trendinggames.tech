@@ -122,11 +122,13 @@ export function createGame(levelIndex = 0) {
 export const delivered = (g) => g.cargo.filter((p) => !p.lost).length;
 export const wrapAngle = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
 
-// 1 star: finished with at least `need` pumpkins. 2: all pumpkins. 3: all pumpkins within par time.
+// Stars in halves. Pumpkins give 1 (at least `need` delivered) up to 2 (all delivered), with a half
+// star on the way for pumpkins above `need`; finishing within par adds 1. 3 stars: all pumpkins within par.
 export function starsFor(level, left, time) {
   if (left < level.need) return 0;
-  if (left < level.pumpkins) return 1;
-  return time <= level.par ? 3 : 2;
+  const extra = level.pumpkins - level.need;
+  const share = left >= level.pumpkins ? 1 : Math.floor(((left - level.need) / extra) * 2) / 2;
+  return Math.min(3, 1 + share + (time <= level.par ? 1 : 0));
 }
 
 const GAS_SPEED = 17; // rear wheel rad/s (r 0.65 m → ~40 km/h top speed)
