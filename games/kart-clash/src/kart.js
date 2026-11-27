@@ -29,12 +29,113 @@ function tyre(ctx, x, y, w, h, turn, roll) {
   ctx.restore();
 }
 
+/** A kart's paint: the garage paint for the player, else its colour from the palette. */
+export const kartColor = (k) => k.paint || COL.kartColors[k.color % COL.kartColors.length];
+
+/** The body outline: a nose cone, side pods, a rear deck. */
+function bodyPath(ctx) {
+  ctx.beginPath();
+  ctx.moveTo(33, -6);
+  ctx.quadraticCurveTo(35, 0, 33, 6);
+  ctx.lineTo(22, 9);
+  ctx.lineTo(10, 15);
+  ctx.lineTo(-8, 15);
+  ctx.lineTo(-14, 11);
+  ctx.lineTo(-24, 11);
+  ctx.lineTo(-24, -11);
+  ctx.lineTo(-14, -11);
+  ctx.lineTo(-8, -15);
+  ctx.lineTo(10, -15);
+  ctx.lineTo(22, -9);
+  ctx.closePath();
+}
+
+function lightPaint(c) {
+  const m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 165;
+}
+
+function star(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rr2 = i % 2 ? r * 0.42 : r, a = -Math.PI / 2 + (i * Math.PI) / 5;
+    ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Garage decals, painted on the body (clipped to it); the seat and helmet go on top. */
+function drawDecal(ctx, decal, color) {
+  const ink = lightPaint(color) ? COL.decalDark : COL.decalLight;
+  ctx.save();
+  bodyPath(ctx);
+  ctx.clip();
+  if (decal === 'stripes') {
+    ctx.fillStyle = ink;
+    ctx.fillRect(-26, -5.5, 62, 3);
+    ctx.fillRect(-26, 2.5, 62, 3);
+  } else if (decal === 'checker') {
+    const q = 3.6;
+    ctx.fillStyle = ink;
+    for (let ix = 0; ix < 4; ix++)
+      for (let iy = -3; iy < 3; iy++) if ((ix + iy) & 1) ctx.fillRect(21 + ix * q, iy * q, q, q);
+  } else if (decal === 'flames') {
+    ctx.strokeStyle = COL.decalDark;
+    ctx.lineWidth = 0.9;
+    for (const sd of [-1, 1]) {
+      for (const [col, k] of [[COL.flame, 1], [COL.flameCore, 0.55]]) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(16, sd * 15.5);
+        ctx.quadraticCurveTo(16, sd * (15.5 - 7 * k), 8, sd * (15.5 - 6 * k));
+        for (let i = 0; i < 3; i++) {
+          const x0 = 8 - i * 7;
+          ctx.quadraticCurveTo(x0 - 2, sd * (15.5 - 4 * k), x0 - 7 * k, sd * (15.5 - (i === 2 ? 2 : 5) * k));
+          ctx.lineTo(x0 - 4, sd * (15.5 - 5.5 * k));
+        }
+        ctx.lineTo(-14, sd * 15.5);
+        ctx.closePath();
+        ctx.fill();
+        if (k === 1) ctx.stroke();
+      }
+    }
+  } else if (decal === 'bolt') {
+    ctx.fillStyle = COL.hitSpark;
+    ctx.strokeStyle = COL.decalDark;
+    ctx.lineWidth = 1;
+    for (const sd of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(15, sd * 10.5);
+      ctx.lineTo(3, sd * 14.5);
+      ctx.lineTo(4, sd * 12);
+      ctx.lineTo(-11, sd * 14.5);
+      ctx.lineTo(-1, sd * 10.5);
+      ctx.lineTo(-2, sd * 12.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (decal === 'stars') {
+    ctx.fillStyle = ink;
+    for (const sd of [-1, 1]) {
+      star(ctx, 9, sd * 11.5, 2.6);
+      star(ctx, 1, sd * 12.5, 2);
+      star(ctx, -6, sd * 12, 1.6);
+    }
+    star(ctx, 27.5, 0, 3);
+  }
+  ctx.restore();
+}
+
 /**
- * k: { x, y, a, steer, color (index), num, boost, boostMax, roll } — pose already interpolated by the caller.
+ * k: { x, y, a, steer, color (index), paint, metal, decal, num, boost, boostMax, roll } — pose already interpolated by the caller.
  * t: clock for the flame flicker.
  */
 export function drawKart(ctx, k, t) {
-  const color = COL.kartColors[k.color % COL.kartColors.length];
+  const color = kartColor(k);
   ctx.save();
   ctx.translate(k.x, k.y);
   ctx.rotate(k.a);
@@ -81,20 +182,7 @@ export function drawKart(ctx, k, t) {
 
   // body: a nose cone, side pods, a rear deck
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(33, -6);
-  ctx.quadraticCurveTo(35, 0, 33, 6);
-  ctx.lineTo(22, 9);
-  ctx.lineTo(10, 15);
-  ctx.lineTo(-8, 15);
-  ctx.lineTo(-14, 11);
-  ctx.lineTo(-24, 11);
-  ctx.lineTo(-24, -11);
-  ctx.lineTo(-14, -11);
-  ctx.lineTo(-8, -15);
-  ctx.lineTo(10, -15);
-  ctx.lineTo(22, -9);
-  ctx.closePath();
+  bodyPath(ctx);
   ctx.fill();
   // shading on the right half, a highlight on the left
   ctx.fillStyle = COL.kartDark;
@@ -121,6 +209,23 @@ export function drawKart(ctx, k, t) {
   ctx.lineTo(8, -8);
   ctx.closePath();
   ctx.fill();
+
+  // gold and chrome: a bright sheen across the body
+  if (k.metal) {
+    ctx.save();
+    bodyPath(ctx);
+    ctx.clip();
+    const g = ctx.createLinearGradient(-20, -16, 26, 16);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.42, COL.metalShine);
+    g.addColorStop(0.5, 'rgba(255,255,255,0)');
+    g.addColorStop(0.62, COL.metalShine);
+    g.addColorStop(0.72, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-26, -16, 62, 32);
+    ctx.restore();
+  }
+  if (k.decal && k.decal !== 'none') drawDecal(ctx, k.decal, color);
 
   // front bumper and rear bumper
   ctx.fillStyle = COL.kartWing;

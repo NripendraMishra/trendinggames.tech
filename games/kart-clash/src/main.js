@@ -2,15 +2,18 @@ import './style.css';
 import { COL, TXT } from './theme.js';
 import { ARENAS } from './arena.js';
 import { DT, P, speed, damage } from './sim.js';
-import { MATCH_TIME, createMatch, stepMatch } from './match.js';
+import { MATCH_TIME, WIN_PLACES, createMatch, stepMatch, standings, placeOf } from './match.js';
 import { drawGround, drawShadows, drawObstacles, drawCones } from './render.js';
 import { drawKart, drawHusk } from './kart.js';
 import { drawBoxes, drawOils, drawShield } from './pickups.js';
-import { drawTags, drawYouRing, drawHud } from './hud.js';
+import { drawTags, drawYouRing, drawHud, RESULTS_AT } from './hud.js';
 import { createFx, stepFx, updateFx, drawSkids, drawSmoke, drawSparks } from './fx.js';
+import { PAINTS, DECALS, botColors, loadProgress, saveProgress, recordMatch, buyOrUse, openCount } from './garage.js';
+import { hitButton, drawTitle, drawArenas, drawGarage, drawResults, drawPause, drawPauseButton, lookOf } from './ui.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+const N = ARENAS.length;
 
 const ui = { w: 0, h: 0, dpr: 1 };
 let match, world, player, fx;
@@ -21,13 +24,31 @@ const cam = { x: 0, y: 0, z: 1 };
 const CAM_LAG = 0.28; // seconds
 const CAM_LEAD = 0.34; // seconds of travel kept ahead of the kart
 
-// which arena (0-based). DEV: ?arena=3 in the URL starts on arena 3; the arena select comes with the screens.
-let arenaNo = import.meta.env.DEV ? Math.max(0, Math.min(ARENAS.length - 1, (+new URLSearchParams(location.search).get('arena') || 1) - 1)) : 0;
+// ---------- saved progress ----------
+const SAVE_KEY = TXT.saveKey;
+const progress = loadProgress(SAVE_KEY);
+const save = () => saveProgress(SAVE_KEY, progress);
+const look = () => lookOf(progress.paint, progress.decal);
+/** Is there something in the garage the player can buy right now? (a "!" on the Garage button) */
+const canBuy = () => [...PAINTS.filter((x) => !progress.paints.includes(x.id)), ...DECALS.filter((x) => !progress.decals.includes(x.id))].some((x) => x.price <= progress.coins);
+
+// ---------- screens ----------
+let screen = 'title'; // title | arenas | garage | game
+let screenT = 0; // seconds on this screen (pop-in animations)
+let demo = false; // the match behind the menus: bots only, the player's kart driven by a bot
+let paused = false;
+let pauseT = 0;
+let result = null; // the results card once a match has been booked
+let buttons = []; // what can be clicked right now
+let hot = null; // the button under the pointer
+let arenaNo = progress.last; // the arena being played (0-based)
+let arenaSel = progress.last; // the highlighted tile on the arena select
+const garage = { row: 'paint', paint: progress.paint, decal: progress.decal };
 
 /** New match. opts as createMatch, plus arena = an arena number (0-based). */
 function newMatch(opts = {}) {
   if (typeof opts.arena === 'number') arenaNo = opts.arena;
-  match = createMatch({ ...opts, arena: ARENAS[arenaNo] });
+  match = createMatch({ look: look(), botColors: botColors(progress.paint), ...opts, arena: ARENAS[arenaNo] });
   world = match.world;
   player = match.player;
   fx = createFx();
@@ -35,6 +56,88 @@ function newMatch(opts = {}) {
   cam.y = player.y;
   cam.z = baseZoom();
   acc = 0;
+  result = null;
+  paused = false;
+}
+
+/** The menus run a bots-only match on the arena "Play" would start, with the player's own kart in it. */
+function startDemo() {
+  demo = true;
+  newMatch({ arena: progress.last, playerBot: 'normal', look: look() });
+  match.count = 0.5;
+}
+
+function go(to) {
+  if (to !== 'game' && (!demo || screen === 'game')) startDemo();
+  if (to === 'garage') Object.assign(garage, { row: 'paint', paint: progress.paint, decal: progress.decal });
+  if (to === 'arenas') arenaSel = Math.min(arenaNo, openCount(progress) - 1);
+  screen = to;
+  screenT = 0;
+  hot = null;
+  keys.clear();
+}
+
+function play(arena) {
+  if (arena >= openCount(progress)) return;
+  demo = false;
+  progress.last = arena;
+  save();
+  newMatch({ arena });
+  go('game');
+}
+
+function setPaused(p) {
+  if (screen !== 'game' || match.phase === 'end') return;
+  paused = p;
+  pauseT = 0;
+  keys.clear();
+}
+
+/** The match just ended: pay the coins, open the next arena, remember the best place. */
+function bookMatch() {
+  const st = match.result || standings(match);
+  const place = placeOf(match, player);
+  const r = recordMatch(progress, arenaNo, place, player.ko, WIN_PLACES);
+  save();
+  result = {
+    st, me: player, place, won: r.won, coins: r.coins, unlocked: r.unlocked,
+    allWon: r.won && r.firstWin && progress.won >= N && arenaNo === N - 1,
+    hasNext: r.won && arenaNo + 1 < openCount(progress),
+    t0: world.t,
+  };
+}
+
+function press(id) {
+  if (id === 'play') return play(progress.last);
+  if (id === 'arenas') return go('arenas');
+  if (id === 'garage') return go('garage');
+  if (id === 'back') return go(screen === 'garage' || screen === 'arenas' ? 'title' : 'arenas');
+  if (id === 'pause') return setPaused(true);
+  if (id === 'resume') return setPaused(false);
+  if (id === 'restart' || id === 'retry') return play(arenaNo);
+  if (id === 'next') return play(Math.min(arenaNo + 1, openCount(progress) - 1));
+  if (id.startsWith('arena:')) {
+    const i = +id.slice(6);
+    if (i < openCount(progress)) play(i);
+    return;
+  }
+  if (id.startsWith('paint:') || id.startsWith('decal:')) {
+    const kind = id.slice(0, 5), item = id.slice(6);
+    // a second click on the one being tried buys / puts it on
+    if (garage.row === kind && garage[kind] === item) return press('action');
+    garage.row = kind;
+    garage[kind] = item;
+    // the other row goes back to what is in use if it was only being tried
+    const other = kind === 'paint' ? 'decal' : 'paint';
+    if (!progress[other + 's'].includes(garage[other])) garage[other] = progress[other];
+    return;
+  }
+  if (id === 'action') {
+    if (buyOrUse(progress, garage.row, garage[garage.row])) {
+      save();
+      if (demo) Object.assign(player, look()); // the kart in the demo behind the menus too
+    }
+  }
 }
 
 // ---------- input ----------
@@ -48,19 +151,80 @@ const KEYMAP = {
 };
 const USE_KEYS = new Set(['KeyE', 'KeyQ', 'KeyX', 'ControlLeft', 'ControlRight']);
 let useQueued = false; // a power-up press waiting for the next sim step
+
+/** Arrow keys on the arena grid / the garage rows. */
+function moveSel(dx, dy) {
+  if (screen === 'arenas') {
+    const cols = ui.w >= ui.h ? 4 : 2;
+    const open = openCount(progress);
+    const to = arenaSel + dx + dy * cols;
+    if (to >= 0 && to < open) arenaSel = to;
+    return;
+  }
+  if (screen === 'garage') {
+    if (dy) {
+      const row = dy < 0 ? 'paint' : 'decal';
+      if (row !== garage.row) press(`${row}:${progress[row]}`);
+      return;
+    }
+    const list = garage.row === 'paint' ? PAINTS : DECALS;
+    const i = list.findIndex((x) => x.id === garage[garage.row]);
+    const to = Math.max(0, Math.min(list.length - 1, i + dx));
+    if (to !== i) press(`${garage.row}:${list[to].id}`);
+  }
+}
+
 addEventListener('keydown', (e) => {
-  if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-    e.preventDefault();
-    if (match.phase === 'end' && world.t - match.endAt > 1.6) newMatch();
-    else if (!e.repeat) useQueued = true;
+  const code = e.code;
+  const ok = code === 'Enter' || code === 'NumpadEnter' || (code === 'Space' && screen !== 'game');
+  const esc = code === 'Escape';
+  const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code];
+  if (screen !== 'game') {
+    if (ok || esc || arrow || code === 'Space') e.preventDefault();
+    if (e.repeat && !arrow) return;
+    if (screen === 'title') {
+      if (ok) press('play');
+      else if (code === 'KeyA') press('arenas');
+      else if (code === 'KeyG') press('garage');
+    } else if (screen === 'arenas') {
+      if (esc) press('back');
+      else if (ok) press(`arena:${arenaSel}`);
+      else if (arrow) moveSel(...arrow);
+    } else if (screen === 'garage') {
+      if (esc) press('back');
+      else if (ok) press('action');
+      else if (arrow) moveSel(...arrow);
+    }
     return;
   }
-  if (USE_KEYS.has(e.code)) {
-    e.preventDefault();
-    if (!e.repeat) useQueued = true;
+  // in a match
+  if (result) {
+    if (ok || esc || code === 'KeyR' || code === 'KeyG') e.preventDefault();
+    if (e.repeat || world.t - result.t0 < 0.8) return;
+    if (ok) press(result.hasNext ? 'next' : 'retry');
+    else if (code === 'KeyR') press('retry');
+    else if (code === 'KeyG') press('garage');
+    else if (esc) press('back');
     return;
   }
-  const k = KEYMAP[e.code];
+  if (esc || code === 'KeyP') {
+    e.preventDefault();
+    if (!e.repeat) setPaused(!paused);
+    return;
+  }
+  if (paused) {
+    if (ok) {
+      e.preventDefault();
+      setPaused(false);
+    } else if (code === 'KeyR') play(arenaNo);
+    return;
+  }
+  if (code === 'Enter' || code === 'NumpadEnter' || USE_KEYS.has(code)) {
+    e.preventDefault();
+    if (!e.repeat && match.phase !== 'end') useQueued = true;
+    return;
+  }
+  const k = KEYMAP[code];
   if (!k) return;
   keys.add(k);
   e.preventDefault();
@@ -70,9 +234,27 @@ addEventListener('keyup', (e) => {
   if (k) keys.delete(k);
 });
 addEventListener('blur', () => keys.clear());
+// leaving the tab pauses a match
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && screen === 'game' && !paused && match.phase !== 'end') setPaused(true);
+});
+
+const buttonAt = (x, y) => buttons.find((b) => hitButton(b, x, y));
+canvas.addEventListener('pointerdown', (e) => {
+  const b = buttonAt(e.clientX, e.clientY);
+  if (b) press(b.id);
+});
+canvas.addEventListener('pointermove', (e) => {
+  const b = buttonAt(e.clientX, e.clientY);
+  hot = b ? b.id : null;
+  const locked = b && b.id.startsWith('arena:') && +b.id.slice(6) >= openCount(progress);
+  canvas.style.cursor = b && !locked ? 'pointer' : 'default';
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
 let scripted = null; // DEV: tests drive the kart with an input object instead of keys
 let zoomOverride = null; // DEV: a fixed camera zoom for overview shots
-let paused = false; // DEV: freeze the sim for screenshots
+let frozen = false; // DEV: freeze the sim for screenshots
 const playerInput = () =>
   scripted || { up: keys.has('up'), down: keys.has('down'), left: keys.has('left'), right: keys.has('right'), drift: keys.has('drift') };
 
@@ -88,7 +270,13 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
-newMatch();
+
+// DEV: ?arena=3 in the URL skips the title and starts arena 3 (opened if it was locked)
+const devArena = import.meta.env.DEV ? +new URLSearchParams(location.search).get('arena') : 0;
+if (devArena >= 1 && devArena <= N) {
+  progress.won = Math.max(progress.won, devArena - 1);
+  play(devArena - 1);
+} else startDemo();
 
 // ---------- update ----------
 function updateCamera(dt) {
@@ -115,12 +303,14 @@ function updateCamera(dt) {
 
 function update(dt) {
   time += dt;
-  if (paused) return;
+  screenT += dt;
+  if (paused) pauseT += dt;
+  if (frozen || paused) return;
   acc += dt;
   let n = 0;
   while (acc >= DT && n < 5) {
-    const inp = playerInput();
-    stepMatch(match, useQueued ? { ...inp, use: true } : inp);
+    const inp = demo ? {} : playerInput();
+    stepMatch(match, useQueued && !demo ? { ...inp, use: true } : inp);
     useQueued = false;
     stepFx(fx, world, DT);
     acc -= DT;
@@ -128,15 +318,20 @@ function update(dt) {
   }
   if (n === 5) acc = 0; // fell far behind (tab was hidden): drop the backlog
   updateFx(fx, dt);
+  if (demo) {
+    fx.shake = 0; // the demo is scenery: no shaking, no red flash
+    fx.hurt = 0;
+    if (match.phase === 'end' && world.t - match.endAt > 2) startDemo();
+  } else if (match.phase === 'end' && !result && world.t - match.endAt >= RESULTS_AT) bookMatch();
   updateCamera(dt);
 }
 
 // ---------- draw ----------
 const lerpAngle = (a, b, u) => a + (((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * u;
 
-function draw() {
+function drawWorld() {
   const { w, h, dpr } = ui;
-  const u = paused ? 1 : acc / DT; // how far we are between the last step and the next one
+  const u = frozen || paused ? 1 : acc / DT; // how far we are between the last step and the next one
   let sx = 0, sy = 0;
   if (fx.shake > 0.02) {
     sx = (Math.random() - 0.5) * fx.shake * 16;
@@ -160,7 +355,7 @@ function draw() {
   drawSmoke(ctx, fx);
   for (const k of world.karts) if (k.out > 0) drawHusk(ctx, k);
   const poses = world.karts.map((k) => ({ ...k, x: k.px + (k.x - k.px) * u, y: k.py + (k.y - k.py) * u, a: lerpAngle(k.pa, k.a, u) }));
-  drawYouRing(ctx, poses[0], time);
+  if (!demo) drawYouRing(ctx, poses[0], time);
   // the player's kart last, so it is always on top
   for (const k of [...poses.slice(1), poses[0]]) {
     if (k.out > 0) continue;
@@ -170,29 +365,47 @@ function draw() {
     drawShield(ctx, k, time);
   }
   drawSparks(ctx, fx);
-  drawTags(ctx, { karts: poses }, time);
-
-  // screen space: HUD, and the keys for the first seconds
+  if (!demo) drawTags(ctx, { karts: poses }, time);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawHud(ctx, ui, match, fx, time);
+}
+
+function drawHelp() {
+  const { w, h } = ui;
   const since = match.phase === 'count' ? 0 : MATCH_TIME - match.time;
-  const helpA = match.phase === 'end' ? 0 : Math.max(0, Math.min(1, (14 - since) / 1.5));
-  if (helpA > 0) {
-    ctx.globalAlpha = helpA;
-    const fs = Math.max(13, Math.min(17, w / 64));
-    const hu = Math.max(0.7, Math.min(1.4, Math.min(w, h) / 720)); // the HUD's scale: sit above its bottom panel
-    const by = h - 100 * hu - fs * 1.1;
-    ctx.font = `600 ${fs}px system-ui, sans-serif`;
-    const tw = ctx.measureText(TXT.helpKeys).width;
-    ctx.fillStyle = COL.tip;
-    ctx.beginPath();
-    ctx.roundRect(w / 2 - tw / 2 - fs, by - fs * 1.1, tw + fs * 2, fs * 2.2, fs * 1.1);
-    ctx.fill();
-    ctx.fillStyle = COL.text;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(TXT.helpKeys, w / 2, by);
-    ctx.globalAlpha = 1;
+  const helpA = match.phase === 'end' || paused ? 0 : Math.max(0, Math.min(1, (14 - since) / 1.5));
+  if (helpA <= 0) return;
+  ctx.globalAlpha = helpA;
+  const fs = Math.max(13, Math.min(17, w / 64));
+  const hu = Math.max(0.7, Math.min(1.4, Math.min(w, h) / 720)); // the HUD's scale: sit above its bottom panel
+  const by = h - 100 * hu - fs * 1.1;
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  const tw = ctx.measureText(TXT.helpKeys).width;
+  ctx.fillStyle = COL.tip;
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - tw / 2 - fs, by - fs * 1.1, tw + fs * 2, fs * 2.2, fs * 1.1);
+  ctx.fill();
+  ctx.fillStyle = COL.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(TXT.helpKeys, w / 2, by);
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  drawWorld();
+  if (screen === 'title') {
+    buttons = drawTitle(ctx, ui, { arena: progress.last, coins: progress.coins, won: progress.won, canBuy: canBuy(), t: screenT }, time, hot);
+  } else if (screen === 'arenas') {
+    buttons = drawArenas(ctx, ui, { best: progress.best, open: openCount(progress), sel: arenaSel, coins: progress.coins, t: screenT, dpr: ui.dpr }, hot);
+  } else if (screen === 'garage') {
+    buttons = drawGarage(ctx, ui, { ...garage, prog: progress }, time, hot);
+  } else {
+    drawHud(ctx, ui, match, fx, time);
+    drawHelp();
+    buttons = [];
+    if (result) buttons = drawResults(ctx, ui, { ...result, t: world.t - result.t0 }, hot);
+    else if (paused) buttons = drawPause(ctx, ui, pauseT, hot);
+    else if (match.phase !== 'end') buttons = [drawPauseButton(ctx, ui, hot)];
   }
 }
 
@@ -221,6 +434,26 @@ if (import.meta.env.DEV) {
     get fx() {
       return fx;
     },
+    get screen() {
+      return screen;
+    },
+    get paused() {
+      return paused;
+    },
+    get result() {
+      return result;
+    },
+    get buttons() {
+      return buttons;
+    },
+    get garage() {
+      return garage;
+    },
+    progress,
+    save,
+    press,
+    go,
+    play,
     cam,
     P,
     /** Drive with { up, down, left, right, drift } or { throttle, steer, drift }; null gives control back to the keys. */
@@ -230,8 +463,15 @@ if (import.meta.env.DEV) {
     use() {
       useQueued = true;
     },
-    /** New match; opts as createMatch (seed, skill, time, playerBot...), arena = arena number (0-based). */
-    reset: newMatch,
+    /** New match on the current screen; opts as createMatch (seed, skill, time, playerBot...), arena = number (0-based). */
+    reset(opts) {
+      if (screen !== 'game') {
+        demo = false;
+        screen = 'game';
+        screenT = 0;
+      }
+      newMatch(opts);
+    },
     zoom(z) {
       zoomOverride = z;
     },
@@ -241,7 +481,7 @@ if (import.meta.env.DEV) {
       for (const e of world.events) if (e.type === 'ko' && e.kart === id) match.feed.push({ t: world.t, by: e.by, kart: e.kart });
     },
     pause(p) {
-      paused = p;
+      frozen = p;
     },
   };
 }

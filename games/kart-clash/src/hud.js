@@ -1,14 +1,14 @@
 // The HUD: name tags and HP bars over the karts (world space), and on screen the clock, the leaderboard,
-// the player's place, HP and power-up, the knockout feed, the countdown, big messages and the results card.
-// (The full title / garage / results screens come later; this card is the match's own end.)
+// the player's place, HP and power-up, the knockout feed, the countdown and big messages.
 import { COL, TXT } from './theme.js';
 import { HP, ITEMS } from './sim.js';
 import { MATCH_TIME, WIN_PLACES, standings } from './match.js';
 import { drawItemIcon } from './pickups.js';
 import { ARENAS } from './arena.js';
+import { kartColor } from './kart.js';
 
 const TAU = Math.PI * 2;
-const kartCol = (k) => COL.kartColors[k.color % COL.kartColors.length];
+const kartCol = kartColor;
 const hpCol = (hp) => (hp > 60 ? COL.hpGood : hp > 30 ? COL.hpMid : COL.hpLow);
 
 function pill(ctx, x, y, w, h, fill) {
@@ -236,43 +236,10 @@ export function drawHud(ctx, ui, m, fx, time) {
     }
   } else if (m.phase === 'end') {
     const since = world.t - m.endAt;
-    if (since < 1.4) text(ctx, TXT.timeUp, cx, cy, 100 * u * (1 + 0.3 * Math.max(0, 1 - since / 0.3)), COL.you, 'center', 900);
-    else drawResults(ctx, ui, m, u, Math.min(1, (since - 1.4) / 0.35));
+    // TIME! then the results card (ui.js, drawn by main.js)
+    if (since < RESULTS_AT) text(ctx, TXT.timeUp, cx, cy, 100 * u * (1 + 0.3 * Math.max(0, 1 - since / 0.3)), COL.you, 'center', 900);
   }
 }
 
-function drawResults(ctx, ui, m, u, a) {
-  const { w, h } = ui;
-  ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(0, 0, w, h);
-  const st = m.result;
-  const me = m.player;
-  const place = st.indexOf(me) + 1;
-  const won = place <= WIN_PLACES;
-  const pw = Math.min(w - 24, 440 * u), rh = 30 * u;
-  const ph = 150 * u + rh * st.length;
-  const px = w / 2 - pw / 2, py = Math.max(10, h / 2 - ph / 2 - 10 * u * (1 - a));
-  pill(ctx, px, py, pw, ph, COL.panel);
-  text(ctx, won ? TXT.win : TXT.lost, w / 2, py + 38 * u, 40 * u, won ? COL.win : COL.lose, 'center', 900);
-  text(ctx, `${TXT.place[place - 1]} · ${me.ko} ${TXT.kos} · ${TXT.winRule}`, w / 2, py + 72 * u, 14 * u, COL.textDim, 'center', 600);
-  for (let i = 0; i < st.length; i++) {
-    const k = st[i];
-    const y = py + 100 * u + rh * i + rh / 2;
-    if (k === me) pill(ctx, px + 10 * u, y - rh / 2 + 2, pw - 20 * u, rh - 4, COL.panelHi);
-    if (i === WIN_PLACES) {
-      ctx.fillStyle = COL.panelLine;
-      ctx.fillRect(px + 16 * u, y - rh / 2, pw - 32 * u, 1.5);
-    }
-    text(ctx, TXT.place[i], px + 26 * u, y, 15 * u, i < WIN_PLACES ? COL.you : COL.textDim, 'left', 800);
-    ctx.fillStyle = kartCol(k);
-    ctx.beginPath();
-    ctx.arc(px + 82 * u, y, 7 * u, 0, TAU);
-    ctx.fill();
-    text(ctx, k === me ? TXT.you : k.name, px + 98 * u, y, 16 * u, k === me ? COL.you : COL.text, 'left', 700);
-    text(ctx, `${k.wrecks} ${TXT.wrecks}`, px + pw - 90 * u, y, 13 * u, COL.textDim, 'right', 600);
-    text(ctx, `${k.ko} ${TXT.kos}`, px + pw - 22 * u, y, 16 * u, COL.text, 'right', 800);
-  }
-  text(ctx, TXT.again, w / 2, py + ph - 26 * u, 15 * u, COL.text, 'center', 700);
-  ctx.globalAlpha = 1;
-}
+/** Seconds after the flag when the results card comes up. */
+export const RESULTS_AT = 1.4;

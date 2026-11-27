@@ -11,9 +11,12 @@ export const BOT_NAMES = ['Bolt', 'Nitro', 'Dash', 'Rex', 'Zippy', 'Turbo', 'Com
 
 /**
  * opts: arena, seed, bots (how many, max 7), skill (one bot skill for all; default = the arena's own mix), time (match seconds),
- * playerBot (a skill name: a bot drives the player's kart too; for the check scripts).
+ * playerBot (a skill name: a bot drives the player's kart too; for the check scripts and the title screen),
+ * look (the player's garage look: { paint: colour, metal, decal }), botColors (7 kartColors indices for the bots).
  */
-export function createMatch({ arena, seed = (Math.random() * 1e9) | 0, bots = 7, skill = null, time = MATCH_TIME, playerBot = null }) {
+export function createMatch({
+  arena, seed = (Math.random() * 1e9) | 0, bots = 7, skill = null, time = MATCH_TIME, playerBot = null, look = null, botColors = [1, 2, 3, 4, 5, 6, 7],
+}) {
   const world = createWorld(arena, seed);
   const st = arena.starts;
   // the arena's skill mix, shuffled so the sharp bots are not always the same names
@@ -24,9 +27,10 @@ export function createMatch({ arena, seed = (Math.random() * 1e9) | 0, bots = 7,
     [skills[i], skills[j]] = [skills[j], skills[i]];
   }
   const player = addKart(world, { ...st[0], color: 0, num: 1, name: 'You' });
+  if (look) Object.assign(player, { paint: look.paint, metal: !!look.metal, decal: look.decal });
   const brains = [];
   for (let i = 1; i <= bots; i++) {
-    const k = addKart(world, { ...st[i], color: i, num: i + 1, name: BOT_NAMES[i - 1] });
+    const k = addKart(world, { ...st[i], color: botColors[i - 1] ?? i, num: i + 1, name: BOT_NAMES[i - 1] });
     const b = createBrain(k, skills[i - 1], seed * 31 + i);
     k.dmgOut = b.s.dmgOut;
     k.dmgIn = b.s.dmgIn;

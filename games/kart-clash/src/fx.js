@@ -3,7 +3,7 @@
 // wrecks, shockwave rings, item sparkles. Fed once per sim step from the karts and the world's events.
 import { COL } from './theme.js';
 import { P, chargeLevel, speed } from './sim.js';
-import { rearWheels } from './kart.js';
+import { rearWheels, kartColor } from './kart.js';
 
 const TAU = Math.PI * 2;
 const SKID_LIFE = 9; // seconds a skid mark takes to fade
@@ -117,7 +117,7 @@ export function stepFx(fx, world, dt) {
       sparks(fx, e.x, e.y, 10, COL.sparkBlue, 120, 260, 3);
     } else if (e.type === 'ko') {
       const k = world.karts[e.kart];
-      const kc = COL.kartColors[k.color % COL.kartColors.length];
+      const kc = kartColor(k);
       for (let i = 0; i < 16; i++) {
         const ang = rnd(0, TAU), v = rnd(30, 220);
         add(fx, { kind: 'flame', x: e.x, y: e.y, vx: Math.cos(ang) * v + e.vx * 0.3, vy: Math.sin(ang) * v + e.vy * 0.3, life: 0, max: rnd(0.35, 0.65), size: rnd(10, 20) });
