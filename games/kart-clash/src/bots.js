@@ -12,19 +12,22 @@ const NONE = {};
  * think: seconds between decisions; aimErr: how far off it aims; lead: how much it leads a moving target;
  * drift: how often it drifts through turns; itemSmart: chance per decision to use an item when it should;
  * avoid: how hard it steers round walls and oil.
+ * dmgOut / dmgIn: damage this bot deals / takes (x normal). Smarter driving alone barely changes the standings
+ * (measured: KOs come from bumping, which every bot does), so the levels also differ in punch and toughness.
  * careless: drives about at random and ignores the others (used by the check scripts as a careless player).
  */
 export const SKILLS = {
-  easy: { think: 0.28, aimErr: 0.35, lead: 0.3, drift: 0.25, itemSmart: 0.35, avoid: 0.85 },
-  normal: { think: 0.16, aimErr: 0.18, lead: 0.6, drift: 0.55, itemSmart: 0.7, avoid: 1 },
-  hard: { think: 0.09, aimErr: 0.08, lead: 0.9, drift: 0.85, itemSmart: 1, avoid: 1 },
-  careless: { think: 0.4, aimErr: 1, lead: 0, drift: 0.9, itemSmart: 1, avoid: 0.25, careless: true },
+  easy: { think: 0.28, aimErr: 0.35, lead: 0.3, drift: 0.25, itemSmart: 0.35, avoid: 0.85, dmgOut: 0.8, dmgIn: 1.15 },
+  normal: { think: 0.16, aimErr: 0.18, lead: 0.6, drift: 0.55, itemSmart: 0.7, avoid: 1, dmgOut: 1, dmgIn: 1 },
+  hard: { think: 0.09, aimErr: 0.08, lead: 0.9, drift: 0.85, itemSmart: 1, avoid: 1, dmgOut: 1.2, dmgIn: 0.9 },
+  careless: { think: 0.4, aimErr: 1, lead: 0, drift: 0.9, itemSmart: 1, avoid: 0.25, careless: true, dmgOut: 1, dmgIn: 1 },
 };
 
 export function createBrain(k, skill = 'normal', seed = 1) {
   return {
     k,
     s: SKILLS[skill],
+    skillName: skill,
     rng: rngFrom(seed),
     target: -1,
     retarget: 0,
@@ -45,6 +48,18 @@ function rayClear(a, x, y, ang, len) {
   const c = Math.cos(ang), s = Math.sin(ang);
   for (let d = 24; d <= len; d += 24) if (blocked(a, x + c * d, y + s * d, KART_R * 0.9)) return d - 24;
   return len;
+}
+
+/** Does a ray of this length cross a mud patch? (checked at a few points) */
+function mudOnRay(a, x, y, ang, len) {
+  if (!a.mud.length) return false;
+  const c = Math.cos(ang), s = Math.sin(ang);
+  for (let d = len * 0.35; d <= len; d += len * 0.32)
+    for (const z of a.mud) {
+      const dx = (x + c * d - z.x) / (z.rx + KART_R), dy = (y + s * d - z.y) / (z.ry + KART_R);
+      if (dx * dx + dy * dy < 1) return true;
+    }
+  return false;
 }
 
 /** Does a ray of this length pass over someone else's oil? */
@@ -72,6 +87,7 @@ function avoid(world, k, want, s) {
     let sc = Math.cos(off) + 0.15 * Math.cos(wrap(ang - k.a));
     if (clear < look) sc -= (1 - clear / look) * 3 * s.avoid;
     if (s.avoid > 0.5 && oilOnRay(world, k, ang, look)) sc -= 1.2 * s.avoid;
+    if (s.avoid > 0.5 && k.surf !== 'mud' && mudOnRay(world.arena, k.x, k.y, ang, look)) sc -= 0.5 * s.avoid;
     if (sc > bs) {
       bs = sc;
       best = ang;
@@ -169,7 +185,15 @@ function decide(world, b) {
     gy += Math.cos(ang) * e;
   } else {
     // nobody to hit right now: lap round the middle
-    const cx = a.island ? a.island.x : a.w / 2, cy = a.island ? a.island.y : a.h / 2;
+    let cx = a.w / 2, cy = a.h / 2, cd = Infinity;
+    for (const c of a.islands) {
+      const d = Math.hypot(c.x - k.x, c.y - k.y);
+      if (d < cd) {
+        cd = d;
+        cx = c.x;
+        cy = c.y;
+      }
+    }
     const ang = Math.atan2(k.y - cy, k.x - cx) + 0.8;
     const rad = Math.min(a.w, a.h) * 0.3;
     gx = cx + Math.cos(ang) * rad;

@@ -21,8 +21,13 @@ const cam = { x: 0, y: 0, z: 1 };
 const CAM_LAG = 0.28; // seconds
 const CAM_LEAD = 0.34; // seconds of travel kept ahead of the kart
 
+// which arena (0-based). DEV: ?arena=3 in the URL starts on arena 3; the arena select comes with the screens.
+let arenaNo = import.meta.env.DEV ? Math.max(0, Math.min(ARENAS.length - 1, (+new URLSearchParams(location.search).get('arena') || 1) - 1)) : 0;
+
+/** New match. opts as createMatch, plus arena = an arena number (0-based). */
 function newMatch(opts = {}) {
-  match = createMatch({ arena: ARENAS[0], ...opts });
+  if (typeof opts.arena === 'number') arenaNo = opts.arena;
+  match = createMatch({ ...opts, arena: ARENAS[arenaNo] });
   world = match.world;
   player = match.player;
   fx = createFx();
@@ -139,7 +144,7 @@ function draw() {
   }
   const z = cam.z, cx = cam.x + sx, cy = cam.y + sy;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = COL.grass;
+  ctx.fillStyle = COL.outsides[world.arena.outside].base;
   ctx.fillRect(0, 0, w, h);
   ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (w / 2 - cx * z), dpr * (h / 2 - cy * z));
   const view = { x0: cx - w / 2 / z, y0: cy - h / 2 / z, x1: cx + w / 2 / z, y1: cy + h / 2 / z };
@@ -149,7 +154,7 @@ function draw() {
   drawSkids(ctx, fx);
   drawOils(ctx, world, time);
   drawShadows(ctx, a);
-  drawObstacles(ctx, a, time);
+  drawObstacles(ctx, world, time);
   drawBoxes(ctx, world, time);
   drawCones(ctx, world.cones);
   drawSmoke(ctx, fx);
@@ -225,7 +230,7 @@ if (import.meta.env.DEV) {
     use() {
       useQueued = true;
     },
-    /** New match; opts as createMatch (seed, skill, time, playerBot...). */
+    /** New match; opts as createMatch (seed, skill, time, playerBot...), arena = arena number (0-based). */
     reset: newMatch,
     zoom(z) {
       zoomOverride = z;

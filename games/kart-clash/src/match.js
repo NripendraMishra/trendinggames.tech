@@ -1,7 +1,7 @@
 // One match: 8 karts (the player + 7 bots), a 3-second countdown, 3 minutes of battle, then the standings.
 // Score = knockouts. Ties: fewer wrecks, then more damage dealt. The player wins by finishing in the top WIN_PLACES.
 // No DOM: main.js runs it, the check scripts run it in node.
-import { DT, createWorld, addKart, step } from './sim.js';
+import { DT, createWorld, addKart, step, rngFrom } from './sim.js';
 import { createBrain, botInput } from './bots.js';
 
 export const MATCH_TIME = 180;
@@ -10,17 +10,27 @@ export const WIN_PLACES = 3;
 export const BOT_NAMES = ['Bolt', 'Nitro', 'Dash', 'Rex', 'Zippy', 'Turbo', 'Comet'];
 
 /**
- * opts: arena, seed, bots (how many, max 7), skill (bot skill), time (match seconds),
+ * opts: arena, seed, bots (how many, max 7), skill (one bot skill for all; default = the arena's own mix), time (match seconds),
  * playerBot (a skill name: a bot drives the player's kart too; for the check scripts).
  */
-export function createMatch({ arena, seed = (Math.random() * 1e9) | 0, bots = 7, skill = 'normal', time = MATCH_TIME, playerBot = null }) {
+export function createMatch({ arena, seed = (Math.random() * 1e9) | 0, bots = 7, skill = null, time = MATCH_TIME, playerBot = null }) {
   const world = createWorld(arena, seed);
   const st = arena.starts;
+  // the arena's skill mix, shuffled so the sharp bots are not always the same names
+  const skills = skill ? Array(7).fill(skill) : [...(arena.skill || Array(7).fill('normal'))];
+  const r = rngFrom(seed * 13 + 3);
+  for (let i = skills.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [skills[i], skills[j]] = [skills[j], skills[i]];
+  }
   const player = addKart(world, { ...st[0], color: 0, num: 1, name: 'You' });
   const brains = [];
   for (let i = 1; i <= bots; i++) {
     const k = addKart(world, { ...st[i], color: i, num: i + 1, name: BOT_NAMES[i - 1] });
-    brains.push(createBrain(k, skill, seed * 31 + i));
+    const b = createBrain(k, skills[i - 1], seed * 31 + i);
+    k.dmgOut = b.s.dmgOut;
+    k.dmgIn = b.s.dmgIn;
+    brains.push(b);
   }
   return {
     world,

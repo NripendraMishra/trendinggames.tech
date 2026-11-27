@@ -44,7 +44,7 @@ export function stepFx(fx, world, dt) {
     const wheels = rearWheels(k.x, k.y, k.a);
     const slip = Math.abs(k.slip);
     const sp = speed(k);
-    const marking = ((k.drift && sp > 120) || slip > 130) && k.ghost <= 0;
+    const marking = ((k.drift && sp > 120) || slip > 130) && k.ghost <= 0 && k.surf !== 'mud';
     const prev = fx.marks.get(k.id);
     if (marking && prev) {
       const w = Math.min(1, 0.45 + slip / 260);
@@ -89,6 +89,14 @@ export function stepFx(fx, world, dt) {
         kind: 'flame', x: k.x - c * 34 + rnd(-4, 4), y: k.y - s * 34 + rnd(-4, 4),
         vx: -c * 160 + rnd(-30, 30), vy: -s * 160 + rnd(-30, 30), life: 0, max: rnd(0.18, 0.32), size: rnd(5, 8),
       });
+    }
+    // mud flies up from the wheels, ice sprays in a drift
+    if (k.surf === 'mud' && sp > 140 && Math.random() < 0.5) {
+      const wpt = wheels[Math.random() < 0.5 ? 0 : 1];
+      add(fx, { kind: 'dust', col: COL.mudSplash, x: wpt.x, y: wpt.y, vx: -k.vx * 0.25 + rnd(-40, 40), vy: -k.vy * 0.25 + rnd(-40, 40), life: 0, max: rnd(0.35, 0.6), size: rnd(4, 7), grow: 10 });
+    } else if (k.surf === 'ice' && (k.drift || slip > 90) && Math.random() < 0.45) {
+      const wpt = wheels[Math.random() < 0.5 ? 0 : 1];
+      add(fx, { kind: 'dust', col: COL.iceSpray, x: wpt.x, y: wpt.y, vx: -k.vx * 0.15 + rnd(-30, 30), vy: -k.vy * 0.15 + rnd(-30, 30), life: 0, max: rnd(0.4, 0.7), size: rnd(5, 9), grow: 20 });
     }
     k.roll = (k.roll || 0) + (k.vx * Math.cos(k.a) + k.vy * Math.sin(k.a)) * dt * 0.6;
   }
@@ -158,6 +166,19 @@ export function stepFx(fx, world, dt) {
     } else if (e.type === 'cone') {
       for (let i = 0; i < 3; i++)
         add(fx, { kind: 'dust', x: e.x, y: e.y, vx: rnd(-50, 50), vy: rnd(-50, 50), life: 0, max: rnd(0.35, 0.6), size: rnd(6, 10), grow: 24 });
+    } else if (e.type === 'pad') {
+      const k = world.karts[e.kart];
+      sparks(fx, e.x, e.y, 10, COL.padGlow, 120, 280, 3);
+      for (let i = 0; i < 8; i++) {
+        const ang = k.a + Math.PI + rnd(-0.6, 0.6), v = rnd(120, 280);
+        add(fx, { kind: 'spark', x: k.x - Math.cos(k.a) * 30, y: k.y - Math.sin(k.a) * 30, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0, max: rnd(0.2, 0.35), color: COL.sparkHot, size: 3 });
+      }
+    } else if (e.type === 'bumper') {
+      sparks(fx, e.x, e.y, Math.min(16, 4 + Math.round(e.v / 50)), COL.padGlow, 120, 200 + e.v * 0.6, 3);
+      const b = world.arena.tyres[e.i];
+      fx.rings.push({ x: b.x, y: b.y, R: b.r + 50, life: 0, max: 0.25, color: COL.bumperFlash });
+      const me0 = world.karts[0];
+      if (Math.hypot(me0.x - e.x, me0.y - e.y) < 60) fx.shake = Math.max(fx.shake, Math.min(0.7, e.v / 700));
     } else if (e.type === 'boost') {
       const k = world.karts[e.kart];
       for (let i = 0; i < (e.level === 2 ? 16 : 9); i++) {
@@ -242,7 +263,7 @@ export function drawSmoke(ctx, fx) {
     if (p.kind !== 'smoke' && p.kind !== 'dust' && p.kind !== 'dark') continue;
     const base = p.kind === 'smoke' ? 0.3 : p.kind === 'dark' ? 0.42 : 0.45;
     const a = base * (1 - u) * (1 - u * 0.4);
-    ctx.fillStyle = (p.kind === 'smoke' ? COL.smoke : p.kind === 'dark' ? COL.scorch : COL.dust) + a.toFixed(3) + ')';
+    ctx.fillStyle = (p.kind === 'smoke' ? COL.smoke : p.kind === 'dark' ? COL.scorch : p.col || COL.dust) + a.toFixed(3) + ')';
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.size, 0, TAU);
     ctx.fill();

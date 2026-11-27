@@ -5,6 +5,7 @@ import { COL, TXT } from './theme.js';
 import { HP, ITEMS } from './sim.js';
 import { MATCH_TIME, WIN_PLACES, standings } from './match.js';
 import { drawItemIcon } from './pickups.js';
+import { ARENAS } from './arena.js';
 
 const TAU = Math.PI * 2;
 const kartCol = (k) => COL.kartColors[k.color % COL.kartColors.length];
@@ -212,6 +213,8 @@ export function drawHud(ctx, ui, m, fx, time) {
     const n = Math.ceil(m.count);
     const f = m.count - Math.floor(m.count); // 1 -> 0 within each second
     text(ctx, String(n), cx, cy, 120 * u * (1 + 0.35 * f * f), COL.you, 'center', 900);
+    const no = ARENAS.indexOf(world.arena) + 1;
+    text(ctx, `${TXT.arena} ${no} · ${world.arena.name}`, cx, cy - 104 * u, 30 * u, COL.text, 'center', 800);
   } else if (m.phase === 'race') {
     const since = MATCH_TIME - m.time;
     if (since < 0.9) text(ctx, TXT.go, cx, cy, 110 * u * (1 + 0.3 * (1 - since / 0.9)), COL.win, 'center', 900);

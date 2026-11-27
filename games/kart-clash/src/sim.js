@@ -10,6 +10,9 @@
 // one deals damage; boosting rams hit harder. At 0 HP the kart is wrecked (knocked out): the kart that did it gets
 // a KO point, the wreck comes back after a few seconds as a see-through ghost that cannot hit or be hit.
 // Item boxes give one power-up: boost, shield, oil slick (spins out whoever drives over it) or shockwave.
+//
+// Arena features (arena.js): mud slows karts down, ice takes the grip away, boost pads give a short boost,
+// bumpers (tyre stacks with bumper: true) kick karts back hard.
 
 export const DT = 1 / 60;
 export const KART_R = 25; // collision radius
@@ -66,9 +69,32 @@ export const P = {
   shockR: 280,
   shockDmg: 34,
   shockPush: 640,
+  // arena features
+  mudTop: 0.58, // top speed in mud (share of normal)
+  mudAcc: 0.6,
+  iceGrip: 1.5, // sideways damping on ice (normal grip is 11)
+  iceDriftGrip: 1.1,
+  iceSteer: 0.8,
+  iceAcc: 0.65,
+  padR: 52, // a kart this close to a pad's centre gets its boost
+  padBoost: 0.75,
+  padWait: 0.8, // seconds before the same kart can take a pad again
+  bumperBounce: 1.1,
+  bumperKick: 420, // speed a bumper throws a kart back with, at least
 };
 
 const NONE = {};
+
+const inBlob = (z, x, y) => {
+  const dx = (x - z.x) / z.rx, dy = (y - z.y) / z.ry;
+  return dx * dx + dy * dy < 1;
+};
+/** The ground under (x, y): 'mud', 'ice' or null (normal floor). Mud and ice patches are ellipses {x, y, rx, ry}. */
+export function surfaceAt(a, x, y) {
+  for (const z of a.mud) if (inBlob(z, x, y)) return 'mud';
+  for (const z of a.ice) if (inBlob(z, x, y)) return 'ice';
+  return a.iceFloor ? 'ice' : null;
+}
 
 /** Small seeded random numbers (mulberry32), so a match can be replayed by the check scripts. */
 export function rngFrom(seed) {
@@ -91,6 +117,7 @@ export function createWorld(arena, seed = 1) {
     karts: [],
     cones: arena.cones.map((c) => ({ x: c.x, y: c.y, vx: 0, vy: 0, a: 0, va: 0 })),
     boxes: (arena.boxes || []).map((b) => ({ x: b.x, y: b.y, t: 0 })), // t = seconds until it is back (0 = there)
+    bumpT: arena.tyres.map(() => -9), // when each bumper last kicked someone (for the flash)
     oils: [],
     nextId: 1,
     rng: rngFrom(seed),
@@ -126,6 +153,10 @@ export function addKart(world, { x, y, a, color = 0, num = 1, name = '' }) {
     ko: 0, // karts this one knocked out
     wrecks: 0,
     dealt: 0, // damage dealt (breaks ties)
+    surf: null, // the ground under the kart: null, 'mud' or 'ice'
+    padT: -9, // when the kart last took a boost pad
+    dmgOut: 1, // damage this kart deals / takes (x normal): the bot levels set it
+    dmgIn: 1,
   };
   world.karts.push(k);
   return k;
@@ -156,6 +187,9 @@ function driveKart(world, k, input, dt) {
   const throttle = input.throttle ?? (input.up ? 1 : 0) - (input.down ? 1 : 0);
   const steerIn = input.steer ?? (input.right ? 1 : 0) - (input.left ? 1 : 0);
   k.steer = approach(k.steer, steerIn, P.steerEase * dt);
+  const mud = k.surf === 'mud', ice = k.surf === 'ice';
+  const acc = P.acc * (mud ? P.mudAcc : ice ? P.iceAcc : 1);
+  const steerK = ice ? P.iceSteer : 1;
 
   // 1. turn the nose (weak at a crawl, full at speed, mirrored when reversing)
   let vf = forwardSpeed(k);
@@ -170,12 +204,12 @@ function driveKart(world, k, input, dt) {
   if (k.drift) {
     // the kart keeps turning into the drift; counter-steering opens the line, steering in tightens it
     const s = k.drift * 0.7 + k.steer * 0.45;
-    k.a += P.driftSteer * s * dt;
+    k.a += P.driftSteer * steerK * s * dt;
     k.charge += dt * (k.steer * k.drift > 0.2 ? 1.25 : 0.8);
   } else {
     // full strength from steerFullAt, then a little weaker towards top speed
     const grow = clamp(sp / P.steerFullAt, 0, 1), fade = 1 - 0.3 * clamp((sp - P.steerFullAt) / 400, 0, 1);
-    k.a += P.steer * k.steer * grow * fade * (vf < -5 ? -1 : 1) * dt;
+    k.a += P.steer * steerK * k.steer * grow * fade * (vf < -5 ? -1 : 1) * dt;
   }
 
   // 2. split the speed along the new heading: forward and sideways
@@ -184,12 +218,12 @@ function driveKart(world, k, input, dt) {
   let vr = -k.vx * fy + k.vy * fx;
 
   // 3. throttle and brake on the forward part
-  const top = k.boost > 0 ? P.boostSpeed : P.maxSpeed;
+  const top = (k.boost > 0 ? P.boostSpeed : P.maxSpeed) * (mud ? P.mudTop : 1);
   if (throttle > 0) {
-    if (vf < top) vf = Math.min(top, vf + P.acc * throttle * dt);
+    if (vf < top) vf = Math.min(top, vf + acc * throttle * dt);
   } else if (throttle < 0) {
-    if (vf > 0) vf = Math.max(0, vf - P.brake * -throttle * dt);
-    else vf = Math.max(-P.revMax, vf - P.acc * 0.6 * -throttle * dt);
+    if (vf > 0) vf = Math.max(0, vf - P.brake * (ice ? 0.45 : 1) * -throttle * dt);
+    else vf = Math.max(-P.revMax, vf - acc * 0.6 * -throttle * dt);
   } else {
     vf = approach(vf, 0, P.roll * dt);
   }
@@ -201,7 +235,8 @@ function driveKart(world, k, input, dt) {
 
   // 4. grip kills the sideways part: fast when gripping, slowly while drifting. In a drift part of the lost
   // sideways speed goes forward again, so a good drift does not stall the kart.
-  const keep = Math.exp(-(k.drift ? P.driftGrip : k.stun > 0 ? P.stunGrip : P.grip) * dt);
+  const grip = ice ? (k.drift ? P.iceDriftGrip : P.iceGrip) : k.drift ? P.driftGrip : k.stun > 0 ? P.stunGrip : P.grip;
+  const keep = Math.exp(-grip * dt);
   const lost = Math.abs(vr) * (1 - keep);
   vr *= keep;
   if (k.drift) vf = Math.min(top, vf * Math.exp(-P.driftDrag * dt) + lost * 0.55);
@@ -211,7 +246,7 @@ function driveKart(world, k, input, dt) {
   const tot = Math.hypot(vf, vr);
   if (tot > cap) {
     const from = Math.min(tot, Math.max(sp, cap));
-    const s = Math.max(cap, from - ((from - cap) * 3 + 40) * dt) / tot;
+    const s = Math.max(cap, from - ((from - cap) * (mud ? 6 : 3) + 40) * dt) / tot;
     vf *= s;
     vr *= s;
   }
@@ -299,8 +334,29 @@ function collideSolid(world, o, r, bounce, slide) {
     if (v > 0 && (!best || v > best.v)) best = { v, x, y };
   };
   hit(containArena(a, o, r, bounce, slide), o.x, o.y);
-  if (a.island) hit(pushOutCircle(o, r, a.island, bounce, slide), o.x, o.y);
-  for (const t of a.tyres) hit(pushOutCircle(o, r, t, bounce, slide), o.x, o.y);
+  for (const c of a.islands) hit(pushOutCircle(o, r, c, bounce, slide), o.x, o.y);
+  for (let i = 0; i < a.tyres.length; i++) {
+    const t = a.tyres[i];
+    if (!t.bumper) {
+      hit(pushOutCircle(o, r, t, bounce, slide), o.x, o.y);
+      continue;
+    }
+    // a bumper throws whatever hits it back out, faster than it came in
+    const v = pushOutCircle(o, r, t, P.bumperBounce, 0.9);
+    if (v > 0) {
+      const dx = o.x - t.x, dy = o.y - t.y, d = Math.hypot(dx, dy) || 1;
+      const out = (o.vx * dx + o.vy * dy) / d;
+      if (out < P.bumperKick) {
+        o.vx += (dx / d) * (P.bumperKick - out);
+        o.vy += (dy / d) * (P.bumperKick - out);
+      }
+      if (v > 40) {
+        world.bumpT[i] = world.t;
+        world.events.push({ type: 'bumper', i, v, x: t.x + (dx / d) * t.r, y: t.y + (dy / d) * t.r });
+      }
+      hit(v, o.x, o.y);
+    }
+  }
   for (const b of a.crates) hit(pushOutBox(o, r, b, bounce, slide), o.x, o.y);
   return best;
 }
@@ -310,7 +366,7 @@ export function blocked(a, x, y, r) {
   const R = a.r;
   const qx = clamp(x, R, a.w - R), qy = clamp(y, R, a.h - R);
   if (Math.hypot(x - qx, y - qy) > R - r) return true;
-  if (a.island && Math.hypot(x - a.island.x, y - a.island.y) < a.island.r + r) return true;
+  for (const c of a.islands) if (Math.hypot(x - c.x, y - c.y) < c.r + r) return true;
   for (const t of a.tyres) if (Math.hypot(x - t.x, y - t.y) < t.r + r) return true;
   for (const b of a.crates) {
     const bx = clamp(x, b.x - b.w / 2, b.x + b.w / 2), by = clamp(y, b.y - b.h / 2, b.y + b.h / 2);
@@ -384,6 +440,7 @@ export function damage(world, k, amount, by, kind) {
     world.events.push({ type: 'block', kart: k.id, x: k.x, y: k.y });
     return 0;
   }
+  amount *= k.dmgIn * (by >= 0 && by !== k.id ? world.karts[by].dmgOut : 1);
   k.hp -= amount;
   if (by >= 0 && by !== k.id) {
     k.lastHitBy = by;
@@ -500,6 +557,19 @@ function kartsCollide(world) {
   }
 }
 
+/** Boost pads: driving over one gives a short boost (it tops up a boost that is already running). */
+function takePads(world, k) {
+  if (k.spin > 0 || world.t - k.padT < P.padWait) return;
+  for (const p of world.arena.pads) {
+    if (Math.hypot(k.x - p.x, k.y - p.y) > P.padR) continue;
+    k.padT = world.t;
+    if (k.boost < P.padBoost) k.boost = P.padBoost;
+    k.boostMax = Math.max(k.boost, P.padBoost);
+    world.events.push({ type: 'pad', kart: k.id, x: p.x, y: p.y });
+    return;
+  }
+}
+
 function pickItem(world) {
   const r = world.rng();
   return r < 0.3 ? 'boost' : r < 0.52 ? 'shield' : r < 0.76 ? 'oil' : 'shock';
@@ -593,7 +663,9 @@ export function step(world, inputs) {
     if (k.shield > 0) k.shield = Math.max(0, k.shield - dt);
     if (k.stun > 0) k.stun = Math.max(0, k.stun - dt);
     const input = inputs[k.id] || NONE;
+    k.surf = surfaceAt(world.arena, k.x, k.y);
     driveKart(world, k, input, dt);
+    takePads(world, k);
     if (input.use && k.item && k.spin <= 0 && world.t >= k.itemReady) useItem(world, k);
     const hit = collideSolid(world, k, KART_R, P.wallBounce, P.wallSlide);
     if (hit && hit.v > 60) {
