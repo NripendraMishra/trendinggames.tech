@@ -12,8 +12,11 @@
 // chime for a new arena. Behind the menus the demo match plays quiet and muffled; a pause silences the match.
 // Browsers only allow audio after a user gesture, so the audio context is made on the first key press or tap.
 // Everything runs through a low-pass and a limiter so nothing is harsh.
+// The horror page (HORROR) adds horror-sound.js: an echo, its own background and crowd, and its own cues.
 
 import { P, chargeLevel, speed } from './sim.js';
+import { HORROR } from './theme.js';
+import * as NightSound from './horror-sound.js';
 
 let ac = null;
 let master = null; // mute
@@ -64,6 +67,7 @@ function init() {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   loops = makeLoops();
+  if (HORROR) NightSound.start({ ac, master, bus, uiBus, noiseBuf });
 }
 addEventListener('keydown', init);
 addEventListener('pointerdown', init);
@@ -336,10 +340,13 @@ export function frame(dt, s) {
   // the crowd: a murmur that rises and falls, a roar after a knockout
   crowdT += dt;
   cheer = Math.max(0, cheer - dt * 0.45);
-  const sway = 0.5 + 0.5 * Math.sin(crowdT * 0.37) * Math.sin(crowdT * 0.13 + 2);
-  L.crowdLo.g.gain.setTargetAtTime(0.022 + 0.01 * sway + 0.07 * cheer, t, 0.25);
-  L.crowdLo.f.frequency.setTargetAtTime(560 + 300 * cheer, t, 0.3);
-  L.crowdHi.g.gain.setTargetAtTime(0.006 + 0.004 * sway + 0.05 * cheer, t, 0.2);
+  if (HORROR) NightSound.crowd(dt, cheer, md.g); // the dead crowd: whispers and a wailing choir
+  else {
+    const sway = 0.5 + 0.5 * Math.sin(crowdT * 0.37) * Math.sin(crowdT * 0.13 + 2);
+    L.crowdLo.g.gain.setTargetAtTime(0.022 + 0.01 * sway + 0.07 * cheer, t, 0.25);
+    L.crowdLo.f.frequency.setTargetAtTime(560 + 300 * cheer, t, 0.3);
+    L.crowdHi.g.gain.setTargetAtTime(0.006 + 0.004 * sway + 0.05 * cheer, t, 0.2);
+  }
 
   // drift charge chimes (the sparks turn blue, then orange)
   const lvl = live ? chargeLevel(me) : 0;
@@ -672,10 +679,16 @@ export const sfx = {
   },
 };
 
+/** Horror: thunder after a lightning flash (main.js, when horror.js says it struck). */
+export function thunder() {
+  if (HORROR && ac) NightSound.thunder();
+}
+
 /** DEV: the match bus loudness and the mode, for the tests. */
 export const busState = () => (ac ? { world: world.gain.value, muffle: muffle.frequency.value, mode: prevMode, ui: uiBus.gain.value } : null);
 
-// DEV: every one-shot is logged by name, so the tests can check what played
+// Every one-shot goes through this wrapper: the horror version on the horror page, and in DEV a log by name so the
+// tests can check what played.
 export const soundLog = [];
 for (const k of Object.keys(sfx)) {
   const f = sfx[k];
@@ -685,6 +698,8 @@ for (const k of Object.keys(sfx)) {
       soundLog.push(k);
       if (soundLog.length > 400) soundLog.shift();
     }
+    // horror: its own version of the sound, or its own on top of the normal one ('both')
+    if (HORROR && NightSound.sfx[k] && NightSound.sfx[k](...a) !== 'both') return;
     return f(...a);
   };
 }

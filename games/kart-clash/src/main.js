@@ -1,5 +1,6 @@
 import './style.css';
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as Night from './horror.js';
 import { ARENAS } from './arena.js';
 import { DT, P, speed, damage } from './sim.js';
 import { MATCH_TIME, WIN_PLACES, createMatch, stepMatch, standings, placeOf } from './match.js';
@@ -445,8 +446,16 @@ function drawWorld() {
     drawShield(ctx, k, time);
   }
   drawSparks(ctx, fx);
+  if (HORROR) {
+    Night.drawNight(ctx, { ui, cam: { x: cx, y: cy, z }, world, poses, time, me: demo ? null : poses[0] });
+    Night.drawFog(ctx, view, time);
+  }
   if (!demo) drawTags(ctx, { karts: poses }, time);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (HORROR) {
+    Night.drawOverlay(ctx, w, h, time, paused || frozen ? 0 : frameDt);
+    if (Night.takeThunder()) safe(sound.thunder);
+  }
 }
 
 function drawHelp() {
@@ -492,8 +501,10 @@ function draw() {
 }
 
 let last = performance.now();
+let frameDt = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
+  frameDt = dt;
   last = now;
   update(dt);
   draw();

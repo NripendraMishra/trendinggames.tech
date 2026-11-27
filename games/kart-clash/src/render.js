@@ -2,8 +2,9 @@
 // the tyre wall, the floor with its painted lines, the floor features (mud, ice, boost pads) and the obstacles.
 // Everything is drawn in code. Each arena picks a floor (asphalt, concrete, dirt, snow) and an outside (grass, sand,
 // snow); the trees outside follow the outside (round trees, rocks and cacti, snowy pines).
-import { COL } from './theme.js';
+import { COL, HORROR } from './theme.js';
 import { CONE_R } from './sim.js';
+import * as Night from './horror.js';
 
 const TAU = Math.PI * 2;
 
@@ -276,6 +277,7 @@ function dressing(a) {
 }
 
 function drawTree(ctx, tr, t) {
+  if (HORROR && tr.kind === 'tree') return Night.drawDeadTree(ctx, tr, t);
   if (tr.kind === 'tree') {
     const sway = Math.sin(t * 0.9 + tr.x * 0.01) * 2;
     ctx.fillStyle = COL.shadow;
@@ -527,6 +529,7 @@ export function drawGround(ctx, a, view, t) {
     ctx.beginPath();
     ctx.arc(p.x, p.y - 2 - bob, 7, 0, TAU);
     ctx.fill();
+    if (HORROR) Night.drawSkull(ctx, p.x, p.y - 2 - bob);
   }
 
   for (const tr of D.trees) {
@@ -534,6 +537,7 @@ export function drawGround(ctx, a, view, t) {
     drawTree(ctx, tr, t);
   }
 
+  if (HORROR) Night.drawOutside(ctx, a, view, t);
   // flags on poles, waving in the wind
   for (const f of D.flags) drawFlag(ctx, f.x, f.y, f.c, t + f.ph, 1);
 
@@ -596,6 +600,7 @@ export function drawGround(ctx, a, view, t) {
   }
   ctx.setLineDash([]);
 
+  if (HORROR) Night.drawFloor(ctx, a, view);
   // floor features
   for (const z of D.ice) drawIce(ctx, z, t);
   for (const z of D.mud) drawMud(ctx, z, t);

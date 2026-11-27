@@ -233,7 +233,7 @@ export const NORMAL = {
   },
 };
 
-// horror: the same arena, abandoned at midnight. For now only darker colours; the horror look comes in step 6.
+// horror: the same arena, abandoned at midnight (darkness, lights, graves, bones: horror.js). Painted lines are blood red.
 const NIGHT = {
   col: {
     ...NORMAL.col,
@@ -264,10 +264,10 @@ const NIGHT = {
     flagPole: '#55585e',
     flags: ['#5a1616', '#2a2f3a', '#4a4020', '#203020'],
     floors: {
-      asphalt: { base: '#2b2c30', dark: '#232428', light: '#36373c', crack: 'rgba(0,0,0,0.5)', paint: 'rgba(210,215,225,0.42)', paintSoft: 'rgba(210,215,225,0.14)' },
-      concrete: { base: '#3a3b3d', dark: '#303133', light: '#454749', crack: 'rgba(0,0,0,0.45)', seam: 'rgba(0,0,0,0.4)', paint: 'rgba(170,140,50,0.45)', paintSoft: 'rgba(210,215,225,0.14)' },
-      dirt: { base: '#3a2e22', dark: '#30261c', light: '#45372a', crack: 'rgba(0,0,0,0.45)', paint: 'rgba(210,205,190,0.35)', paintSoft: 'rgba(210,205,190,0.12)' },
-      snow: { base: '#4a515c', dark: '#3f4550', light: '#59616d', crack: 'rgba(0,0,0,0.35)', paint: 'rgba(90,120,170,0.5)', paintSoft: 'rgba(90,120,170,0.2)' },
+      asphalt: { base: '#2b2c30', dark: '#232428', light: '#36373c', crack: 'rgba(0,0,0,0.5)', paint: 'rgba(150,24,18,0.6)', paintSoft: 'rgba(150,24,18,0.26)' },
+      concrete: { base: '#3a3b3d', dark: '#303133', light: '#454749', crack: 'rgba(0,0,0,0.45)', seam: 'rgba(0,0,0,0.4)', paint: 'rgba(150,24,18,0.6)', paintSoft: 'rgba(150,24,18,0.26)' },
+      dirt: { base: '#3a2e22', dark: '#30261c', light: '#45372a', crack: 'rgba(0,0,0,0.45)', paint: 'rgba(150,24,18,0.55)', paintSoft: 'rgba(150,24,18,0.24)' },
+      snow: { base: '#4a515c', dark: '#3f4550', light: '#59616d', crack: 'rgba(0,0,0,0.35)', paint: 'rgba(150,24,18,0.6)', paintSoft: 'rgba(150,24,18,0.26)' },
     },
     paintYellow: 'rgba(200,170,60,0.4)',
     skid: 'rgba(0,0,0,',
