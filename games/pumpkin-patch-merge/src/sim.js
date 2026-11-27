@@ -3,10 +3,11 @@
 //   0 = empty soil, 1 = seed … MAX_TIER = prize pumpkin, WEED = a weed (two weeds pulled together both vanish),
 //   ROCK = a stone that never moves and takes up the cell.
 // Dropping a plant on the same plant merges both into the next tier, on an empty cell moves it, on another item swaps.
-// The seed bag drops one item (mostly seeds, sometimes a sprout or a weed) into a random empty cell per tap.
+// The seed bag drops one item (mostly seeds, sometimes a sprout or a weed) into a random empty cell: when the player
+// taps it, and — on levels with seed rain — by itself every few seconds, a little faster after every drop.
 // Orders are filled by dragging the asked plant onto the order card. All orders filled = won.
-// Lost = nothing useful is left to do: no pair to merge, nothing an open order wants, and the bag can't drop
-// (the patch is full, or the bag is empty).
+// Lost ("patch full"): with seed rain, a drop is due and no cell is free. Without rain (the tutorial level): the
+// patch is full and nothing is left to merge or sell.
 
 export const MAX_TIER = 6;
 export const WEED = 7;
@@ -14,7 +15,7 @@ export const ROCK = 8;
 export const SHOWN_ORDERS = 3; // order cards on screen at once; the rest wait in line
 export const COINS = [0, 1, 3, 7, 15, 35, 80]; // coins paid per delivered plant, by tier
 
-/** Small seeded random (mulberry32), so a level's bag drops the same way for the same moves. */
+/** Small seeded random (mulberry32), so a level's bag drops the same items in the same order every time. */
 export function rng(seed) {
   let s = seed >>> 0 || 1;
   return () => {
@@ -29,28 +30,40 @@ export function rng(seed) {
 const CHAR = { '.': 0, w: WEED, '#': ROCK };
 
 /**
- * level = { name, grid: ['..1.', …], bag: { seeds, sprout?, weed?, seed? }, orders: [[tier, count], …] }
- * grid: a digit is a plant tier, 'w' a weed, '#' a rock, '.' empty soil.
- * bag.seeds = how many drops the bag holds; sprout / weed = the chance that a drop is a sprout / a weed.
+ * level = { name, grid, bag: { sprout?, weed?, seed? }, rain?: { every, min, speedup }, orders: [[tier, count], …], par }
+ * grid: one string per row; a digit is a plant tier, 'w' a weed, '#' a rock, '.' empty soil.
+ * bag: the chance that a drop is a sprout / a weed (else a seed), and the random seed for the drops.
+ * rain: seconds between drops at the start, the fastest it gets, and the factor per drop (e.g. 0.98).
+ * par: winning time in seconds for 3 stars (set from scripts/check-levels.js).
  */
 export function createGame(level) {
   const rows = level.grid.length;
   const cols = level.grid[0].length;
   const cells = [];
   for (const line of level.grid) for (const ch of line) cells.push(ch in CHAR ? CHAR[ch] : Number(ch));
-  const bag = level.bag;
-  return {
+  const g = {
     level,
     cols,
     rows,
     cells,
-    bag: bag.seeds,
-    rand: rng(bag.seed ?? 1),
+    rand: rng(level.bag.seed ?? 1),
     orders: level.orders.map(([tier, need]) => ({ tier, need, got: 0 })),
     coins: 0,
     merges: 0,
-    taps: 0,
+    taps: 0, // drops so far (tapped or rained)
+    time: 0,
+    overflow: false,
+    rainT: 0,
   };
+  g.rainT = rainEvery(g);
+  return g;
+}
+
+/** Seconds until the next rain drop is due after a drop (Infinity without rain). */
+export function rainEvery(g) {
+  const r = g.level.rain;
+  if (!r) return Infinity;
+  return Math.max(r.min, r.every * (r.speedup ?? 1) ** g.taps);
 }
 
 export const isPlant = (t) => t >= 1 && t <= MAX_TIER;
@@ -104,9 +117,8 @@ export function deliver(g, a, o) {
 
 export const emptyCells = (g) => g.cells.reduce((out, t, i) => (t === 0 ? (out.push(i), out) : out), []);
 
-/** Tap the seed bag. Returns { cell, tier } or { fail: 'empty' | 'full' }. */
-export function tapBag(g) {
-  if (g.bag <= 0) return { fail: 'empty' };
+/** One drop from the bag into a random empty cell. Returns { cell, tier } or { fail: 'full' }. */
+function dropOne(g) {
   const empties = emptyCells(g);
   if (!empties.length) return { fail: 'full' };
   const { sprout = 0, weed = 0 } = g.level.bag;
@@ -114,9 +126,31 @@ export function tapBag(g) {
   const tier = r < weed ? WEED : r < weed + sprout ? 2 : 1;
   const cell = empties[Math.floor(g.rand() * empties.length)];
   g.cells[cell] = tier;
-  g.bag--;
   g.taps++;
   return { cell, tier };
+}
+
+/** The player taps the bag: one drop now, and the rain timer starts over. Returns { cell, tier } or { fail }. */
+export function tapBag(g) {
+  if (g.overflow || won(g)) return { fail: 'over' };
+  const r = dropOne(g);
+  if (!r.fail) g.rainT = rainEvery(g);
+  return r;
+}
+
+/** Let time pass: the clock runs and seed rain falls. Returns the drops that happened ([{ cell, tier } | { fail }]). */
+export function tick(g, dt) {
+  if (g.overflow || won(g)) return [];
+  g.time += dt;
+  const out = [];
+  g.rainT -= dt;
+  while (g.rainT <= 0 && !g.overflow) {
+    const r = dropOne(g);
+    out.push(r);
+    if (r.fail) g.overflow = true;
+    else g.rainT += rainEvery(g);
+  }
+  return out;
 }
 
 export function hasPair(g) {
@@ -136,10 +170,16 @@ export function hasDelivery(g) {
 
 export const won = (g) => g.orders.every((o) => o.got >= o.need);
 
-/** 'won', 'full' (lost: patch full), 'out' (lost: bag empty) or 'play'. */
+/** 'won', 'full' (lost: the patch is full) or 'play'. */
 export function status(g) {
   if (won(g)) return 'won';
-  if (hasPair(g) || hasDelivery(g)) return 'play';
-  if (g.bag > 0 && emptyCells(g).length) return 'play';
-  return g.bag > 0 ? 'full' : 'out';
+  if (g.overflow) return 'full';
+  if (g.level.rain || hasPair(g) || hasDelivery(g) || emptyCells(g).length) return 'play';
+  return 'full';
+}
+
+/** Stars for a win in `time` seconds: 3 within par, 2 within par × 1.35 + 3 s, else 1. */
+export function stars(level, time) {
+  if (time <= level.par) return 3;
+  return time <= level.par * 1.35 + 3 ? 2 : 1;
 }

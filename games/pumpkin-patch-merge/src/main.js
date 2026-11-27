@@ -1,7 +1,7 @@
 import './style.css';
 import { COL, TXT } from './theme.js';
 import { LEVELS } from './levels.js';
-import { createGame, drop, canMerge, movable, tapBag, shownOrders, canDeliver, deliver, status, WEED } from './sim.js';
+import { createGame, drop, canMerge, movable, tapBag, tick, rainEvery, shownOrders, canDeliver, deliver, status, stars, emptyCells, WEED } from './sim.js';
 import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from './render.js';
 import { drawItem } from './items.js';
 import { drawSack, sackHit, drawOrderCard, drawCoin, drawBanner, drawHand, drawRipple, drawTip } from './hud.js';
@@ -24,7 +24,7 @@ let vis = []; // per cell: offset (in cells) the item eases back from, pop timer
 let fx = []; // bursts, deliveries, weed bits, little texts
 let drag = null; // { from, id, x, y, gx, gy }
 let hover = -1;
-let ending = null; // { kind: 'won' | 'full' | 'out', t }
+let ending = null; // { kind: 'won' | 'full', t, stars }
 let guide = { key: '', t: 0 }; // level-1 hand: which step it shows and for how long
 let weedsPulled = false; // the weed tip stops once the player has pulled a pair
 let time = 0;
@@ -71,7 +71,13 @@ function cardAt(px, py) {
 function checkEnd() {
   if (ending) return;
   const s = status(game);
-  if (s !== 'play') ending = { kind: s, t: 0 };
+  if (s !== 'play') ending = { kind: s, t: 0, stars: s === 'won' ? stars(game.level, game.time) : 0 };
+}
+
+/** A drop from the bag (tapped or rained) flies from the bag mouth to its cell. */
+function landDrop(r) {
+  const c = cellCenter(L, r.cell);
+  vis[r.cell] = { ...newVis(), fly: 0, fx0: (bag.x - c.x) / L.cs, fy0: (bag.y - bag.size * 0.75 - c.y) / L.cs };
 }
 
 // ---------- actions ----------
@@ -79,14 +85,15 @@ function pressBag() {
   if (ending || drag) return;
   const r = tapBag(game);
   if (r.fail) {
-    bag.shake = 1;
-    fx.push({ kind: 'text', text: r.fail === 'full' ? TXT.noRoom : TXT.bagEmpty, x: bag.x, y: bag.y - bag.size * 1.05, t: 0 });
+    if (r.fail === 'full') {
+      bag.shake = 1;
+      fx.push({ kind: 'text', text: TXT.noRoom, x: bag.x, y: bag.y - bag.size * 1.05, t: 0 });
+    }
     checkEnd();
     return;
   }
   bag.squash = 1;
-  const c = cellCenter(L, r.cell);
-  vis[r.cell] = { ...newVis(), fly: 0, fx0: (bag.x - c.x) / L.cs, fy0: (bag.y - bag.size * 0.75 - c.y) / L.cs };
+  landDrop(r);
   checkEnd();
 }
 
@@ -201,6 +208,16 @@ loadLevel(0);
 // ---------- loop ----------
 function update(dt) {
   time += dt;
+  if (!ending) {
+    for (const r of tick(game, dt)) {
+      if (r.fail) bag.shake = 1; // the patch overflowed
+      else {
+        bag.squash = 1;
+        landDrop(r);
+      }
+    }
+    checkEnd();
+  }
   const k = Math.exp(-dt * 13);
   for (const v of vis) {
     v.ox *= k;
@@ -244,6 +261,8 @@ function update(dt) {
 }
 
 const TUTORIAL_LEVEL = 0;
+const FIRST_RAIN_LEVEL = 1;
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const showGuide = () => levelIndex === TUTORIAL_LEVEL && !ending;
 
 /** The level-1 hand: taps the bag, or drags a plant to its partner / its order card, on a loop. */
@@ -386,7 +405,10 @@ function draw() {
     const match = dragTier && canDeliver(game, drag.from, o);
     drawOrderCard(ctx, cardRect(c.x), game.orders[o], { a: Math.max(0, c.a), glow: match, over: match && over === o, bump: c.bump, t: time });
   }
-  drawSack(ctx, bag.x, bag.y, bag.size, game.bag, time, bag.squash, bag.shake);
+  const every = rainEvery(game);
+  const due = every < Infinity && !ending ? 1 - game.rainT / every : null; // how close the next rain drop is
+  const wobble = due !== null && due > 0.82 ? (due - 0.82) / 0.18 : 0;
+  drawSack(ctx, bag.x, bag.y, bag.size, due, time, bag.squash, Math.max(bag.shake, wobble * 0.35), emptyCells(game).length <= 2);
   for (const f of fx) drawFx(f);
   const step = showGuide() ? guideStep(game) : null;
   if (drag) drawItem(ctx, dragTier, drag.x - drag.gx, drag.y - drag.gy, L.cs, time, vis[drag.from].phase, 1.12, L.cs * 0.08);
@@ -396,7 +418,8 @@ function draw() {
   drawText(ctx, game.level.name, fs, fs * 2.1, fs * 0.8, 'left', true);
   drawCoin(ctx, fs * 1.55, fs * 4.05, fs * 0.55);
   drawText(ctx, String(game.coins), fs * 2.4, fs * 3.5, fs);
-  const tip = step ? step.text : !ending && tipFor(game, weedsPulled);
+  drawText(ctx, `${TXT.time} ${clock(game.time)}`, fs, fs * 4.9, fs * 0.85, 'left', true);
+  const tip = step ? step.text : !ending && tipFor(game, weedsPulled, levelIndex === FIRST_RAIN_LEVEL);
   if (tip) drawTip(ctx, ui, tip, ui.w / 2, ui.h - fs * 1.25, fs * 0.85);
   else {
     const hint = game.cells.some((t, i) => t && shownOrders(game).some((o) => canDeliver(game, i, o))) ? TXT.orderHint : TXT.dragHint;
@@ -405,8 +428,8 @@ function draw() {
   if (step) drawGuide(step); // over the tip line, so the hand is never hidden
   if (ending && ending.t > 0.6) {
     const a = Math.min(1, (ending.t - 0.6) / 0.3);
-    if (ending.kind === 'won') drawBanner(ctx, ui, a, TXT.won, [`${TXT.seedsLeft}: ${game.bag}`, TXT.tapNext], false);
-    else drawBanner(ctx, ui, a, ending.kind === 'full' ? TXT.full : TXT.out, [ending.kind === 'full' ? TXT.fullInfo : TXT.outInfo, TXT.tapRetry], true);
+    if (ending.kind === 'won') drawBanner(ctx, ui, a, TXT.won, [`${TXT.time} ${clock(game.time)}   ${'★'.repeat(ending.stars)}${'☆'.repeat(3 - ending.stars)}`, TXT.tapNext], false);
+    else drawBanner(ctx, ui, a, TXT.full, [TXT.fullInfo, TXT.tapRetry], true);
   }
 }
 
@@ -431,6 +454,9 @@ if (import.meta.env.DEV) {
     },
     get bag() {
       return bag;
+    },
+    get level() {
+      return levelIndex;
     },
     get ending() {
       return ending;

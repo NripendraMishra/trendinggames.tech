@@ -8,15 +8,14 @@ const TAU = Math.PI * 2;
 
 /**
  * The seed bag, standing on the ground at (x, y), `size` tall.
- * squash = 0…1 bounce after a tap, shake = 0…1 wobble after a failed tap.
+ * due = 0…1 how close the next rain drop is (null = no seed rain), squash = 0…1 bounce after a drop,
+ * shake = 0…1 wobble, danger = the patch is almost full (the badge pulses red).
  */
-export function drawSack(ctx, x, y, size, count, t, squash = 0, shake = 0) {
+export function drawSack(ctx, x, y, size, due, t, squash = 0, shake = 0, danger = false) {
   const S = size;
-  const empty = count <= 0;
   ctx.save();
   ctx.translate(x + Math.sin(t * 55) * S * 0.05 * shake, y);
   ctx.scale(1 + 0.12 * squash, 1 - 0.12 * squash);
-  if (empty) ctx.scale(1.06, 0.82);
   // shadow
   ctx.fillStyle = COL.itemShadow;
   ctx.beginPath();
@@ -96,22 +95,27 @@ export function drawSack(ctx, x, y, size, count, t, squash = 0, shake = 0) {
   ctx.quadraticCurveTo(n * 0.2, top + S * 0.14, n * 0.5, top + S * 0.22);
   ctx.stroke();
   ctx.restore();
-  // count badge
+  // rain timer: a clock face that fills up until the next seed falls
+  if (due === null) return;
   const bx = x + S * 0.34;
   const by = y - S * 0.62;
   const br = S * 0.17;
-  ctx.fillStyle = empty ? COL.badgeOff : COL.badge;
+  const hot = danger ? 0.5 + 0.5 * Math.sin(t * 10) : 0;
+  ctx.fillStyle = danger ? COL.badgeDanger : COL.badge;
   ctx.beginPath();
-  ctx.arc(bx, by, br, 0, TAU);
+  ctx.arc(bx, by, br * (1 + 0.12 * hot), 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = COL.badgeRing;
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.arc(bx, by, br * 0.72, -Math.PI / 2, -Math.PI / 2 + Math.max(0, Math.min(1, due)) * TAU);
+  ctx.closePath();
   ctx.fill();
   ctx.lineWidth = Math.max(2, br * 0.16);
   ctx.strokeStyle = COL.badgeText;
+  ctx.beginPath();
+  ctx.arc(bx, by, br * (1 + 0.12 * hot), 0, TAU);
   ctx.stroke();
-  ctx.fillStyle = COL.badgeText;
-  ctx.font = `900 ${Math.round(br * (count > 99 ? 0.85 : 1.05))}px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(count), bx, by + br * 0.06);
 }
 
 /** Bag hit area for a bag drawn at (x, y) with height `size`. */

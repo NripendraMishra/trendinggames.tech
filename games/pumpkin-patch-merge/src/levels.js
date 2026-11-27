@@ -1,62 +1,221 @@
-// Levels. grid: one string per row; a digit is a plant tier (1 seed … 6 prize pumpkin), 'w' a weed, '#' a rock,
-// '.' empty soil. bag: how many drops the seed bag holds, the chance a drop is a sprout or a weed, and the random
-// seed for where drops land. orders: [tier, count] — filled in this order, SHOWN_ORDERS (3) on screen at once.
-// Step 2 test levels; the real 20 come in step 3.
+// The 20 levels. Checked by `npm run check-levels` (bots play every level on the real rules; see that file).
+// grid: one string per row; a digit is a plant tier (1 seed … 6 prize pumpkin), 'w' a weed, '#' a rock, '.' soil.
+// bag: chance that a drop is a sprout / a weed (else a seed), and the random seed for the drops.
+// rain: seed rain — seconds between drops at the start, the fastest it gets, and the factor per drop.
+//       No rain on the tutorial level: there the bag only drops when tapped.
+// orders: [tier, count], filled in this order, 3 on screen at once.
+// par: winning time in seconds for 3 stars (the check-levels "normal" bot's time × 1.2).
 export const LEVELS = [
   {
     name: 'First Order',
-    grid: [
-      '....', //
-      '....',
-      '....',
-      '....',
-    ],
-    bag: { seeds: 12, seed: 11 },
+    grid: ['....', '....', '....', '....'],
+    bag: { seed: 11 },
     orders: [
       [2, 1],
       [3, 1],
     ],
+    par: 15,
+  },
+  {
+    name: 'Gentle Rain',
+    grid: ['....', '....', '....', '....'],
+    bag: { seed: 2 },
+    rain: { every: 3, min: 2.2, speedup: 0.98 },
+    orders: [
+      [3, 1],
+      [2, 2],
+    ],
+    par: 17,
   },
   {
     name: 'Stony Corner',
-    grid: [
-      '#....', //
-      '.....',
-      '..#..',
-      '.....',
-    ],
-    bag: { seeds: 26, sprout: 0.1, weed: 0.1, seed: 5 },
+    grid: ['#...', '....', '....', '...#'],
+    bag: { seed: 5 },
+    rain: { every: 2.6, min: 1.9, speedup: 0.98 },
     orders: [
-      [3, 2],
-      [2, 2],
       [4, 1],
+      [2, 1],
     ],
+    par: 22,
   },
   {
-    name: 'Weedy Patch',
-    grid: [
-      'w...w', //
-      '..1..',
-      '.#.#.',
-      '..1..',
-      'w...w',
+    name: 'Weeds!',
+    grid: ['w...', '....', '....', '...w'],
+    bag: { weed: 0.1, seed: 9 },
+    rain: { every: 2.4, min: 1.7, speedup: 0.98 },
+    orders: [
+      [3, 2],
+      [4, 1],
     ],
-    bag: { seeds: 40, sprout: 0.15, weed: 0.12, seed: 9 },
+    par: 35,
+  },
+  {
+    name: 'Sprout Luck',
+    grid: ['.....', '.....', '.....', '.....'],
+    bag: { sprout: 0.2, seed: 4 },
+    rain: { every: 2.2, min: 1.6, speedup: 0.98 },
     orders: [
       [4, 1],
       [3, 2],
+      [2, 1],
+    ],
+    par: 33,
+  },
+  {
+    name: 'First Pumpkin',
+    grid: ['....', '.#..', '....', '....'],
+    bag: { weed: 0.08, seed: 6 },
+    rain: { every: 1.9, min: 1.35, speedup: 0.98 },
+    orders: [[5, 1]],
+    par: 34,
+  },
+  {
+    name: 'Market Day',
+    grid: ['.....', '..1..', '.....', '.....'],
+    bag: { sprout: 0.1, weed: 0.1, seed: 7 },
+    rain: { every: 1.8, min: 1.3, speedup: 0.98 },
+    orders: [
+      [2, 2],
+      [3, 2],
+      [4, 1],
+      [2, 1],
+    ],
+    par: 37,
+  },
+  {
+    name: 'Narrow Bed',
+    grid: ['...', '.#.', '...', '.#.', '...'],
+    bag: { weed: 0.12, seed: 8 },
+    rain: { every: 1.7, min: 1.25, speedup: 0.98 },
+    orders: [
+      [5, 1],
+      [3, 1],
+    ],
+    par: 38,
+  },
+  {
+    name: 'Pumpkin Pair',
+    grid: ['#....', '.....', '..#..', '.....', '....#'],
+    bag: { sprout: 0.15, weed: 0.1, seed: 10 },
+    rain: { every: 1.5, min: 1.1, speedup: 0.98 },
+    orders: [[5, 2]],
+    par: 50,
+  },
+  {
+    name: 'Busy Patch',
+    grid: ['.....', '.....', '.....', '.....'],
+    bag: { weed: 0.15, seed: 12 },
+    rain: { every: 1.45, min: 1.05, speedup: 0.98 },
+    orders: [
+      [4, 1],
+      [3, 1],
+      [2, 1],
+      [4, 1],
+      [3, 1],
+    ],
+    par: 44,
+  },
+  {
+    name: 'Thistle Field',
+    grid: ['w..w', '....', '....', 'w..w'],
+    bag: { weed: 0.2, seed: 13 },
+    rain: { every: 1.45, min: 1, speedup: 0.98 },
+    orders: [[4, 2]],
+    par: 37,
+  },
+  {
+    name: 'Stone Garden',
+    grid: ['#.#.#', '.....', '#...#', '.....', '#.#..'],
+    bag: { sprout: 0.1, weed: 0.1, seed: 14 },
+    rain: { every: 1.4, min: 1.05, speedup: 0.98 },
+    orders: [
+      [5, 1],
+      [4, 1],
+    ],
+    par: 44,
+  },
+  {
+    name: 'Blossom Fair',
+    grid: ['.....', '.....', '.....', '.....'],
+    bag: { weed: 0.1, seed: 15 },
+    rain: { every: 1.4, min: 1, speedup: 0.98 },
+    orders: [[4, 3]],
+    par: 45,
+  },
+  {
+    name: 'Weed Storm',
+    grid: ['....', '.w..', '..w.', '....'],
+    bag: { weed: 0.25, seed: 19 },
+    rain: { every: 1.4, min: 0.98, speedup: 0.98 },
+    orders: [
+      [5, 1],
+      [4, 1],
+    ],
+    par: 52,
+  },
+  {
+    name: 'Harvest Rush',
+    grid: ['.....', '.....', '.....', '.....', '.....'],
+    bag: { sprout: 0.12, weed: 0.12, seed: 18 },
+    rain: { every: 1.4, min: 1, speedup: 0.98 },
+    orders: [
+      [3, 2],
+      [4, 2],
       [5, 1],
       [2, 2],
     ],
+    par: 65,
   },
   {
-    name: 'Tight Squeeze',
-    grid: [
-      '#..', //
-      '...',
-      '..#',
+    name: 'The Big One',
+    grid: ['#...', '....', '....', '...#'],
+    bag: { sprout: 0.1, weed: 0.08, seed: 16 },
+    rain: { every: 1.55, min: 1.1, speedup: 0.98 },
+    orders: [[6, 1]],
+    par: 56,
+  },
+  {
+    name: 'Tight Rows',
+    grid: ['...', '.#.', '...', '...'],
+    bag: { weed: 0.12, seed: 17 },
+    rain: { every: 1.45, min: 1, speedup: 0.98 },
+    orders: [
+      [5, 1],
+      [3, 2],
     ],
-    bag: { seeds: 24, weed: 0.15, seed: 3 },
+    par: 44,
+  },
+  {
+    name: 'Prize Fair',
+    grid: ['#...#', '.....', '.....', '.....', '#...#'],
+    bag: { sprout: 0.1, weed: 0.12, seed: 21 },
+    rain: { every: 1.45, min: 1.05, speedup: 0.98 },
+    orders: [
+      [6, 1],
+      [5, 1],
+    ],
+    par: 87,
+  },
+  {
+    name: 'Little Plot',
+    grid: ['...', '.#.', '...'],
+    bag: { weed: 0.1, seed: 20 },
+    rain: { every: 1.5, min: 1, speedup: 0.98 },
     orders: [[5, 1]],
+    par: 33,
+  },
+  {
+    name: 'Grand Harvest',
+    grid: ['w...#', '.....', '..#..', '.....', '#...w'],
+    bag: { sprout: 0.12, weed: 0.12, seed: 22 },
+    rain: { every: 1.4, min: 1, speedup: 0.98 },
+    orders: [
+      [4, 1],
+      [5, 1],
+      [3, 2],
+      [6, 1],
+      [2, 2],
+    ],
+    par: 95,
   },
 ];

@@ -20,14 +20,15 @@ export function guideStep(g) {
     if (idx.length >= 2) return { kind: 'merge', from: idx[0], to: idx[1], tier: t, text: fill(TXT.tutMerge, name(t), name(t + 1)) };
   }
   // 3. otherwise → more seeds
-  if (g.bag > 0 && emptyCells(g).length) return { kind: 'bag', text: TXT.tutBag };
+  if (emptyCells(g).length) return { kind: 'bag', text: TXT.tutBag };
   return null;
 }
 
 /** A short tip for the bottom line on any level, or null. */
-export function tipFor(g, weedsPulled) {
+export function tipFor(g, weedsPulled, firstRain) {
+  if (firstRain && g.time < 7) return TXT.tipRain;
   if (!weedsPulled && g.cells.includes(WEED)) return TXT.tipWeed;
   const plants = g.cells.filter(isPlant).length;
-  if (g.bag > 0 && emptyCells(g).length <= 1 && plants > 1) return TXT.tipFull;
+  if (emptyCells(g).length <= 2 && plants > 1) return TXT.tipFull;
   return null;
 }
