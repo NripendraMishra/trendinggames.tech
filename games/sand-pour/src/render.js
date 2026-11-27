@@ -101,7 +101,8 @@ export function drawBottleShadow(ctx, s, pose) {
   ctx.globalAlpha = 1;
 }
 
-export function drawBottle(ctx, s, pose, tube) {
+/** cork = 0..1: how far the cork of a finished bottle has popped in (0 = none). */
+export function drawBottle(ctx, s, pose, tube, cork = 0) {
   const { w, h, cs } = s;
   const rim = cs * 1.3;
   const wall = cs * 0.7;
@@ -140,6 +141,7 @@ export function drawBottle(ctx, s, pose, tube) {
   roundRect(ctx, cs * 0.6, cs * 1.2, cs * 1.1, h - r - cs * 2.2, cs * 0.55);
   ctx.fill();
   ctx.fillRect(w - cs * 1.4, cs * 2, cs * 0.45, h * 0.35);
+  if (cork > 0) drawCork(ctx, w, cs, rim, cork);
   // rim
   roundRect(ctx, -wall - cs * 0.45, -rim - cs * 0.5, w + wall * 2 + cs * 0.9, cs * 1.2, cs * 0.6);
   ctx.fillStyle = COL.rim;
@@ -147,6 +149,43 @@ export function drawBottle(ctx, s, pose, tube) {
   ctx.strokeStyle = COL.rimLine;
   ctx.lineWidth = Math.max(1, cs * 0.25);
   ctx.stroke();
+  ctx.restore();
+}
+
+const easeOutBack = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+
+/** A cork plugged into the mouth (bottle frame); it drops in and squashes a little as k goes 0 → 1. */
+function drawCork(ctx, w, cs, rim, k) {
+  const e = easeOutBack(Math.min(1, k));
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, k * 3);
+  ctx.translate(w / 2, -rim + (1 - e) * -cs * 7);
+  const sq = 1 + Math.max(0, e - 1) * 1.5; // squash on the overshoot
+  ctx.scale(sq, 1 / sq);
+  const top = -cs * 2.5;
+  const bot = cs * 1.4;
+  const tw = w * 0.47;
+  const bw = w * 0.39;
+  ctx.beginPath();
+  ctx.moveTo(-tw, top + cs * 0.5);
+  ctx.quadraticCurveTo(-tw, top, -tw + cs * 0.5, top);
+  ctx.lineTo(tw - cs * 0.5, top);
+  ctx.quadraticCurveTo(tw, top, tw, top + cs * 0.5);
+  ctx.lineTo(bw, bot);
+  ctx.lineTo(-bw, bot);
+  ctx.closePath();
+  ctx.fillStyle = COL.cork;
+  ctx.fill();
+  ctx.strokeStyle = COL.corkLine;
+  ctx.lineWidth = Math.max(1, cs * 0.25);
+  ctx.stroke();
+  ctx.fillStyle = COL.corkTop;
+  roundRect(ctx, -tw + cs * 0.4, top + cs * 0.3, tw * 2 - cs * 0.8, cs * 0.7, cs * 0.35);
+  ctx.fill();
+  // cork pores
+  ctx.fillStyle = COL.corkLine;
+  ctx.globalAlpha *= 0.45;
+  for (const [px, py] of [[-0.55, 0.45], [0.2, 0.3], [0.6, 0.62], [-0.15, 0.75], [0.35, 0.9]]) ctx.fillRect(px * tw, top + (bot - top) * py, cs * 0.4, cs * 0.4);
   ctx.restore();
 }
 
@@ -159,16 +198,3 @@ const shadeCss = (c, s) => {
   const [r, g, b] = shadeRgb(c, s);
   return `rgb(${r},${g},${b})`;
 };
-
-// ---------- HUD ----------
-export function drawHud(ctx, ui, top, lines) {
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const u = Math.max(14, Math.min(26, Math.min(ui.w, ui.h) * 0.035));
-  ctx.fillStyle = COL.text;
-  ctx.font = `800 ${Math.round(u * 1.15)}px system-ui, "Segoe UI", sans-serif`;
-  ctx.fillText(lines[0], ui.w / 2, top);
-  ctx.fillStyle = COL.textSoft;
-  ctx.font = `700 ${Math.round(u * 0.85)}px system-ui, "Segoe UI", sans-serif`;
-  for (let i = 1; i < lines.length; i++) ctx.fillText(lines[i], ui.w / 2, top + u * 1.6 + (i - 1) * u * 1.25);
-}

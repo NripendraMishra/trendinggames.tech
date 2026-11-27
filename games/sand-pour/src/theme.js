@@ -25,9 +25,31 @@ export const NORMAL = {
     glassShine: 'rgba(255,255,255,0.55)',
     rim: '#eef5f6',
     rimLine: '#7f9398',
+    // cork on a finished bottle
+    cork: '#c08a55',
+    corkTop: '#dcae7c',
+    corkLine: '#6e4522',
     // text
     text: '#5b3a1d',
     textSoft: 'rgba(91,58,29,0.72)',
+    textBad: '#c2412c',
+    // stars
+    star: '#f6b928',
+    starLine: '#a66d12',
+    starOff: 'rgba(120,80,40,0.22)',
+    // buttons
+    button: '#e9863a',
+    buttonLine: '#a4531a',
+    buttonText: '#fffaf2',
+    buttonSoft: '#fff3df',
+    buttonSoftLine: '#c69862',
+    buttonSoftText: '#6a4322',
+    // result card
+    dim: 'rgba(70,40,15,0.38)',
+    panel: '#fff7ea',
+    panelLine: '#d2a36b',
+    // little bursts of sand when a level is sorted
+    confetti: ['#e5523f', '#f29a2e', '#f3cb3a', '#5fb655', '#29b2a5', '#3f7ed8', '#9057ce', '#ee7fae'],
   },
   sand: {
     R: '#e5523f', // red
@@ -44,7 +66,16 @@ export const NORMAL = {
   txt: {
     level: 'Level',
     moves: 'Moves',
+    movesLeft: 'Moves left',
     sorted: 'Sorted!',
+    outOfMoves: 'Out of moves!',
+    stuck: 'No moves left!',
+    outInfo: 'The move budget is used up.',
+    stuckInfo: 'No pour is possible any more.',
+    best: 'best',
+    undo: 'Undo',
+    retry: 'Retry',
+    next: 'Next',
   },
 };
 
