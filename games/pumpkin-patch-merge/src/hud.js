@@ -235,3 +235,72 @@ export function drawBanner(ctx, ui, a, title, lines, bad) {
   rows.forEach(([r, soft], i) => drawText(ctx, r, ui.w / 2, y + fs * (3.5 + i * 1.35), fs * 0.9, 'center', soft));
   ctx.restore();
 }
+
+/** Pointing hand for the tutorial; the fingertip is at (x, y). press = 0…1 squeezes it a little. */
+export function drawHand(ctx, x, y, s, press = 0, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(-0.4);
+  ctx.scale(1 - 0.1 * press, 1 - 0.1 * press);
+  ctx.fillStyle = COL.hand;
+  ctx.strokeStyle = COL.handLine;
+  ctx.lineWidth = Math.max(2, s * 0.035);
+  ctx.lineJoin = 'round';
+  const part = (fn) => {
+    ctx.beginPath();
+    fn();
+    ctx.fill();
+    ctx.stroke();
+  };
+  // shadow
+  ctx.save();
+  ctx.fillStyle = COL.itemShadow;
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.06, s * 0.36, s * 0.44, s * 0.4, s * 0.13);
+  ctx.fill();
+  ctx.restore();
+  part(() => ctx.ellipse(-s * 0.14, s * 0.48, s * 0.07, s * 0.13, -0.5, 0, TAU)); // thumb
+  part(() => ctx.roundRect(-s * 0.12, s * 0.3, s * 0.42, s * 0.4, s * 0.13)); // palm
+  for (let k = 0; k < 3; k++) part(() => ctx.roundRect(s * (0.06 + k * 0.08), s * 0.24, s * 0.1, s * 0.18, s * 0.05)); // curled fingers
+  part(() => ctx.roundRect(-s * 0.09, 0, s * 0.17, s * 0.44, s * 0.085)); // index finger
+  ctx.restore();
+}
+
+/** Expanding ring where the hand taps. u = 0…1. */
+export function drawRipple(ctx, x, y, r, u) {
+  ctx.save();
+  ctx.globalAlpha = (1 - u) * 0.9;
+  ctx.strokeStyle = COL.ripple;
+  ctx.lineWidth = Math.max(2, r * 0.12 * (1 - u));
+  ctx.beginPath();
+  ctx.arc(x, y, r * (0.3 + u), 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The tip / guide line in a pill, centred at x with its middle at y. */
+export function drawTip(ctx, ui, text, x, y, fs) {
+  ctx.save();
+  ctx.font = `800 ${Math.round(fs)}px ${FONT}`;
+  const maxW = ui.w * 0.92;
+  let size = fs;
+  while (ctx.measureText(text).width + size * 2 > maxW && size > 10) {
+    size -= 1;
+    ctx.font = `800 ${Math.round(size)}px ${FONT}`;
+  }
+  const w = ctx.measureText(text).width + size * 2;
+  const h = size * 2;
+  ctx.fillStyle = COL.tip;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, size * 0.12);
+  ctx.strokeStyle = COL.tipLine;
+  ctx.stroke();
+  ctx.fillStyle = COL.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + size * 0.05);
+  ctx.restore();
+}

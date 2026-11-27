@@ -4,7 +4,8 @@ import { LEVELS } from './levels.js';
 import { createGame, drop, canMerge, movable, tapBag, shownOrders, canDeliver, deliver, status, WEED } from './sim.js';
 import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from './render.js';
 import { drawItem } from './items.js';
-import { drawSack, sackHit, drawOrderCard, drawCoin, drawBanner } from './hud.js';
+import { drawSack, sackHit, drawOrderCard, drawCoin, drawBanner, drawHand, drawRipple, drawTip } from './hud.js';
+import { guideStep, tipFor } from './tutorial.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -24,6 +25,8 @@ let fx = []; // bursts, deliveries, weed bits, little texts
 let drag = null; // { from, id, x, y, gx, gy }
 let hover = -1;
 let ending = null; // { kind: 'won' | 'full' | 'out', t }
+let guide = { key: '', t: 0 }; // level-1 hand: which step it shows and for how long
+let weedsPulled = false; // the weed tip stops once the player has pulled a pair
 let time = 0;
 
 const newVis = () => ({ ox: 0, oy: 0, pop: 9, phase: Math.random() * TAU, fly: 1, fx0: 0, fy0: 0 });
@@ -125,6 +128,7 @@ function endDrag(px, py) {
     vis[to] = newVis();
     vis[from] = newVis();
     fx.push({ kind: 'weeds', cell: to, t: 0 });
+    weedsPulled = true;
   } else {
     // move or swap: the cells trade their looks, then each item eases in from where it was
     [vis[from], vis[to]] = [vis[to], vis[from]];
@@ -236,6 +240,68 @@ function update(dt) {
   }
   fx = fx.filter((f) => f.t < (f.kind === 'text' ? 1 : 0.6));
   if (ending) ending.t += dt;
+  guide.t += dt;
+}
+
+const TUTORIAL_LEVEL = 0;
+const showGuide = () => levelIndex === TUTORIAL_LEVEL && !ending;
+
+/** The level-1 hand: taps the bag, or drags a plant to its partner / its order card, on a loop. */
+function drawGuide(step) {
+  const key = `${step.kind}:${step.from}:${step.to}:${step.o}`;
+  if (key !== guide.key) guide = { key, t: 0 };
+  if (drag || vis.some((v) => v.fly < 1)) {
+    guide.t = 0;
+    return;
+  }
+  const s = L.cs * 0.85;
+  if (step.kind === 'bag') {
+    const p = guide.t % 1.3;
+    const tx = bag.x;
+    const ty = bag.y - bag.size * 0.45;
+    const u = Math.min(1, p / 0.35);
+    const e = 1 - (1 - u) ** 2;
+    if (p > 0.38 && p < 1.0) drawRipple(ctx, tx, ty, bag.size * 0.6, (p - 0.38) / 0.62);
+    const lift = p > 0.5 ? Math.min(1, (p - 0.5) / 0.3) * s * 0.12 : 0;
+    const press = p > 0.32 && p < 0.55 ? 1 : 0;
+    drawHand(ctx, tx + (1 - e) * s * 0.5, ty + (1 - e) * s * 0.4 + lift, s, press, Math.min(u * 1.5, p > 1.0 ? 1 - (p - 1.0) / 0.3 : 1));
+    return;
+  }
+  const a = cellCenter(L, step.from);
+  let b;
+  if (step.kind === 'merge') b = cellCenter(L, step.to);
+  else {
+    const c = cards.get(step.o);
+    if (!c) return;
+    b = { x: c.x + cardBox.w / 2, y: cardBox.y + cardBox.h / 2 };
+  }
+  const p = guide.t % 1.9;
+  let x = a.x;
+  let y = a.y;
+  let press = 0;
+  let alpha = 1;
+  if (p < 0.3) {
+    alpha = p / 0.3;
+    press = p / 0.3;
+  } else if (p < 1.3) {
+    const u = (p - 0.3) / 1.0;
+    const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    x = a.x + (b.x - a.x) * e;
+    y = a.y + (b.y - a.y) * e;
+    press = 1;
+  } else {
+    x = b.x;
+    y = b.y;
+    press = Math.max(0, 1 - (p - 1.3) / 0.25);
+    alpha = p < 1.55 ? 1 : 1 - (p - 1.55) / 0.35;
+  }
+  if (press > 0.5 && p >= 0.3) {
+    ctx.save();
+    ctx.globalAlpha = 0.6 * alpha;
+    drawItem(ctx, step.tier, x, y, L.cs, time, 0, 0.9);
+    ctx.restore();
+  }
+  drawHand(ctx, x + s * 0.02, y + s * 0.05, s, press, alpha);
 }
 
 /** Pop after a merge: squash small, overshoot, settle. */
@@ -322,6 +388,7 @@ function draw() {
   }
   drawSack(ctx, bag.x, bag.y, bag.size, game.bag, time, bag.squash, bag.shake);
   for (const f of fx) drawFx(f);
+  const step = showGuide() ? guideStep(game) : null;
   if (drag) drawItem(ctx, dragTier, drag.x - drag.gx, drag.y - drag.gy, L.cs, time, vis[drag.from].phase, 1.12, L.cs * 0.08);
   // HUD (plain text until step 4)
   const fs = ui.fs;
@@ -329,8 +396,13 @@ function draw() {
   drawText(ctx, game.level.name, fs, fs * 2.1, fs * 0.8, 'left', true);
   drawCoin(ctx, fs * 1.55, fs * 4.05, fs * 0.55);
   drawText(ctx, String(game.coins), fs * 2.4, fs * 3.5, fs);
-  const hint = game.cells.some((t, i) => t && shownOrders(game).some((o) => canDeliver(game, i, o))) ? TXT.orderHint : TXT.dragHint;
-  drawText(ctx, hint, ui.w / 2, ui.h - fs * 1.7, fs * 0.8, 'center', true);
+  const tip = step ? step.text : !ending && tipFor(game, weedsPulled);
+  if (tip) drawTip(ctx, ui, tip, ui.w / 2, ui.h - fs * 1.25, fs * 0.85);
+  else {
+    const hint = game.cells.some((t, i) => t && shownOrders(game).some((o) => canDeliver(game, i, o))) ? TXT.orderHint : TXT.dragHint;
+    drawText(ctx, hint, ui.w / 2, ui.h - fs * 1.7, fs * 0.8, 'center', true);
+  }
+  if (step) drawGuide(step); // over the tip line, so the hand is never hidden
   if (ending && ending.t > 0.6) {
     const a = Math.min(1, (ending.t - 0.6) / 0.3);
     if (ending.kind === 'won') drawBanner(ctx, ui, a, TXT.won, [`${TXT.seedsLeft}: ${game.bag}`, TXT.tapNext], false);
@@ -362,6 +434,9 @@ if (import.meta.env.DEV) {
     },
     get ending() {
       return ending;
+    },
+    get guide() {
+      return showGuide() ? guideStep(game) : null;
     },
     cardCenter(o) {
       const c = cards.get(o);
