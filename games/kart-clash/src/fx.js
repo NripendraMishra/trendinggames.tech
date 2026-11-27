@@ -1,16 +1,18 @@
 // Effects: skid marks that fade, tyre smoke, drift sparks (their colour shows the boost charge), boost puffs,
-// wall-hit sparks and cone dust. Fed once per sim step from the karts and the world's events.
+// wall-hit and bump sparks, cone dust, KO explosions with flying bits and a scorch mark, smoke from hurt karts and
+// wrecks, shockwave rings, item sparkles. Fed once per sim step from the karts and the world's events.
 import { COL } from './theme.js';
-import { chargeLevel, speed } from './sim.js';
+import { P, chargeLevel, speed } from './sim.js';
 import { rearWheels } from './kart.js';
 
 const TAU = Math.PI * 2;
 const SKID_LIFE = 9; // seconds a skid mark takes to fade
+const SCORCH_LIFE = 16;
 const MAX_SKIDS = 1400;
-const MAX_PARTS = 500;
+const MAX_PARTS = 700;
 
 export function createFx() {
-  return { skids: [], parts: [], marks: new Map(), shake: 0 };
+  return { skids: [], parts: [], rings: [], scorch: [], marks: new Map(), shake: 0, hurt: 0 };
 }
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -20,13 +22,29 @@ function add(fx, p) {
   fx.parts.push(p);
 }
 
+function sparks(fx, x, y, n, color, vmin, vmax, size = 2.5) {
+  for (let i = 0; i < n; i++) {
+    const ang = rnd(0, TAU), v = rnd(vmin, vmax);
+    add(fx, { kind: 'spark', x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0, max: rnd(0.15, 0.35), color, size });
+  }
+}
+
 /** After each sim step: skid marks, smoke and sparks from every kart, then the step's events. */
 export function stepFx(fx, world, dt) {
+  const me = world.karts[0];
   for (const k of world.karts) {
+    if (k.out > 0) {
+      // the wreck smokes and burns a little
+      fx.marks.set(k.id, null);
+      if (Math.random() < 0.35)
+        add(fx, { kind: 'dark', x: k.x + rnd(-10, 10), y: k.y + rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-30, -10), life: 0, max: rnd(0.8, 1.3), size: rnd(9, 14), grow: 28 });
+      if (Math.random() < 0.2) add(fx, { kind: 'flame', x: k.x + rnd(-12, 12), y: k.y + rnd(-10, 10), vx: rnd(-10, 10), vy: rnd(-40, -15), life: 0, max: rnd(0.25, 0.45), size: rnd(4, 7) });
+      continue;
+    }
     const wheels = rearWheels(k.x, k.y, k.a);
     const slip = Math.abs(k.slip);
     const sp = speed(k);
-    const marking = (k.drift && sp > 120) || slip > 130;
+    const marking = ((k.drift && sp > 120) || slip > 130) && k.ghost <= 0;
     const prev = fx.marks.get(k.id);
     if (marking && prev) {
       const w = Math.min(1, 0.45 + slip / 260);
@@ -45,6 +63,11 @@ export function stepFx(fx, world, dt) {
         vx: -k.vx * 0.12 + rnd(-20, 20), vy: -k.vy * 0.12 + rnd(-20, 20),
         life: 0, max: rnd(0.5, 0.9), size: rnd(9, 14), grow: rnd(26, 40),
       });
+    }
+    // a hurt kart smokes from the engine, more as it gets closer to a wreck
+    if (k.hp < 45 && Math.random() < (45 - k.hp) / 70) {
+      const c = Math.cos(k.a), s = Math.sin(k.a);
+      add(fx, { kind: 'dark', x: k.x - c * 20, y: k.y - s * 20, vx: -k.vx * 0.2 + rnd(-15, 15), vy: -k.vy * 0.2 + rnd(-15, 15), life: 0, max: rnd(0.5, 0.9), size: rnd(6, 9), grow: 22 });
     }
     // drift sparks: white while charging, blue for a small boost, orange for a big one
     if (k.drift) {
@@ -73,13 +96,65 @@ export function stepFx(fx, world, dt) {
   for (const e of world.events) {
     if (e.type === 'wall') {
       const n = Math.min(14, 3 + Math.round(e.v / 60));
-      for (let i = 0; i < n; i++) {
-        const ang = rnd(0, TAU), v = rnd(80, 120 + e.v * 0.6);
-        add(fx, { kind: 'spark', x: e.x, y: e.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0, max: rnd(0.15, 0.35), color: COL.hitSpark, size: 2.5 });
-      }
+      sparks(fx, e.x, e.y, n, COL.hitSpark, 80, 120 + e.v * 0.6);
       for (let i = 0; i < 3; i++)
         add(fx, { kind: 'dust', x: e.x + rnd(-10, 10), y: e.y + rnd(-10, 10), vx: rnd(-40, 40), vy: rnd(-40, 40), life: 0, max: rnd(0.5, 0.8), size: rnd(10, 16), grow: 30 });
       if (e.kart === 0) fx.shake = Math.max(fx.shake, Math.min(1, e.v / 520));
+    } else if (e.type === 'bump') {
+      if (e.v > 80) sparks(fx, e.x, e.y, Math.min(18, 2 + Math.round(e.v / 45)), COL.hitSpark, 90, 140 + e.v * 0.7, 3);
+      if (e.a === 0 || e.b === 0) fx.shake = Math.max(fx.shake, Math.min(1, e.v / 600));
+    } else if (e.type === 'hit') {
+      if (e.kart === 0) fx.hurt = Math.min(1, Math.max(fx.hurt, 0.35 + e.amount / 40));
+    } else if (e.type === 'block') {
+      sparks(fx, e.x, e.y, 10, COL.sparkBlue, 120, 260, 3);
+    } else if (e.type === 'ko') {
+      const k = world.karts[e.kart];
+      const kc = COL.kartColors[k.color % COL.kartColors.length];
+      for (let i = 0; i < 16; i++) {
+        const ang = rnd(0, TAU), v = rnd(30, 220);
+        add(fx, { kind: 'flame', x: e.x, y: e.y, vx: Math.cos(ang) * v + e.vx * 0.3, vy: Math.sin(ang) * v + e.vy * 0.3, life: 0, max: rnd(0.35, 0.65), size: rnd(10, 20) });
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = rnd(0, TAU), v = rnd(20, 90);
+        add(fx, { kind: 'dark', x: e.x + rnd(-12, 12), y: e.y + rnd(-12, 12), vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0, max: rnd(0.9, 1.6), size: rnd(14, 24), grow: 34 });
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = rnd(0, TAU), v = rnd(160, 420);
+        add(fx, {
+          kind: 'bit', x: e.x, y: e.y, vx: Math.cos(ang) * v + e.vx * 0.4, vy: Math.sin(ang) * v + e.vy * 0.4,
+          life: 0, max: rnd(0.8, 1.4), size: rnd(4, 8), a: rnd(0, TAU), va: rnd(-14, 14), color: i % 3 ? kc : COL.kartTyre,
+        });
+      }
+      sparks(fx, e.x, e.y, 20, COL.sparkHot, 150, 480, 3.5);
+      fx.rings.push({ x: e.x, y: e.y, R: 110, life: 0, max: 0.35, color: COL.shock });
+      fx.scorch.push({ x: e.x, y: e.y, age: 0, r: rnd(34, 44) });
+      if (fx.scorch.length > 30) fx.scorch.shift();
+      const d = Math.hypot(e.x - me.x, e.y - me.y);
+      if (e.kart === 0) fx.shake = 1;
+      else if (d < 700) fx.shake = Math.max(fx.shake, 0.6 * (1 - d / 700));
+    } else if (e.type === 'spin') {
+      for (let i = 0; i < 8; i++)
+        add(fx, { kind: 'smoke', x: e.x + rnd(-14, 14), y: e.y + rnd(-14, 14), vx: rnd(-60, 60), vy: rnd(-60, 60), life: 0, max: rnd(0.5, 0.9), size: rnd(10, 15), grow: 30 });
+      if (e.kart === 0) fx.shake = Math.max(fx.shake, 0.4);
+    } else if (e.type === 'item') {
+      if (e.item === 'shock') {
+        fx.rings.push({ x: e.x, y: e.y, R: P.shockR, life: 0, max: 0.45, color: COL.shock });
+        fx.rings.push({ x: e.x, y: e.y, R: P.shockR * 0.7, life: -0.08, max: 0.4, color: COL.shock });
+        if (e.kart === 0) fx.shake = Math.max(fx.shake, 0.5);
+      } else if (e.item === 'shield') {
+        fx.rings.push({ x: e.x, y: e.y, R: 60, life: 0, max: 0.3, color: COL.shield });
+      } else if (e.item === 'boost') {
+        const k = world.karts[e.kart];
+        for (let i = 0; i < 16; i++) {
+          const ang = k.a + Math.PI + rnd(-0.9, 0.9), v = rnd(100, 260);
+          add(fx, { kind: 'spark', x: k.x - Math.cos(k.a) * 30, y: k.y - Math.sin(k.a) * 30, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0, max: rnd(0.2, 0.4), color: COL.sparkHot, size: 3 });
+        }
+      }
+    } else if (e.type === 'pickup') {
+      sparks(fx, e.x, e.y, 8, COL.boxA, 80, 220, 3);
+      sparks(fx, e.x, e.y, 8, COL.boxB, 80, 220, 3);
+    } else if (e.type === 'spawn') {
+      fx.rings.push({ x: e.x, y: e.y, R: 70, life: 0, max: 0.4, color: 'rgba(255,255,255,' });
     } else if (e.type === 'cone') {
       for (let i = 0; i < 3; i++)
         add(fx, { kind: 'dust', x: e.x, y: e.y, vx: rnd(-50, 50), vy: rnd(-50, 50), life: 0, max: rnd(0.35, 0.6), size: rnd(6, 10), grow: 24 });
@@ -99,21 +174,37 @@ export function updateFx(fx, dt) {
   let n = 0;
   while (n < fx.skids.length && fx.skids[n].age > SKID_LIFE) n++;
   if (n) fx.skids.splice(0, n);
+  for (const s of fx.scorch) s.age += dt;
+  fx.scorch = fx.scorch.filter((s) => s.age < SCORCH_LIFE);
   for (const p of fx.parts) {
     p.life += dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    const drag = p.kind === 'spark' ? 4 : 2.5;
+    const drag = p.kind === 'spark' ? 4 : p.kind === 'bit' ? 3 : 2.5;
     p.vx *= Math.exp(-drag * dt);
     p.vy *= Math.exp(-drag * dt);
+    if (p.va) p.a += p.va * dt;
     if (p.grow) p.size += p.grow * dt;
   }
   fx.parts = fx.parts.filter((p) => p.life < p.max);
+  for (const r of fx.rings) r.life += dt;
+  fx.rings = fx.rings.filter((r) => r.life < r.max);
   fx.shake *= Math.exp(-7 * dt);
+  fx.hurt *= Math.exp(-3 * dt);
 }
 
-/** Skid marks: on the floor, under everything else. Drawn in a few alpha buckets to keep it cheap. */
+/** Skid marks and scorch marks: on the floor, under everything else. Skids go in a few alpha buckets (cheap). */
 export function drawSkids(ctx, fx) {
+  for (const s of fx.scorch) {
+    const a = 0.55 * Math.min(1, (SCORCH_LIFE - s.age) / 4);
+    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+    g.addColorStop(0, COL.scorch + a.toFixed(3) + ')');
+    g.addColorStop(1, COL.scorch + '0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.fill();
+  }
   ctx.lineCap = 'round';
   const buckets = 6;
   for (let b = 0; b < buckets; b++) {
@@ -133,20 +224,32 @@ export function drawSkids(ctx, fx) {
   }
 }
 
-/** Smoke and dust (under the karts). */
+/** Smoke, dust and flying bits (under the karts). */
 export function drawSmoke(ctx, fx) {
   for (const p of fx.parts) {
-    if (p.kind !== 'smoke' && p.kind !== 'dust') continue;
     const u = p.life / p.max;
-    const a = (p.kind === 'smoke' ? 0.3 : 0.45) * (1 - u) * (1 - u * 0.4);
-    ctx.fillStyle = (p.kind === 'smoke' ? COL.smoke : COL.dust) + a.toFixed(3) + ')';
+    if (p.kind === 'bit') {
+      ctx.globalAlpha = Math.min(1, (1 - u) * 3);
+      ctx.fillStyle = p.color;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.a);
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    if (p.kind !== 'smoke' && p.kind !== 'dust' && p.kind !== 'dark') continue;
+    const base = p.kind === 'smoke' ? 0.3 : p.kind === 'dark' ? 0.42 : 0.45;
+    const a = base * (1 - u) * (1 - u * 0.4);
+    ctx.fillStyle = (p.kind === 'smoke' ? COL.smoke : p.kind === 'dark' ? COL.scorch : COL.dust) + a.toFixed(3) + ')';
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.size, 0, TAU);
     ctx.fill();
   }
 }
 
-/** Sparks and flame puffs (over the karts). */
+/** Sparks, flame puffs and rings (over the karts). */
 export function drawSparks(ctx, fx) {
   ctx.lineCap = 'round';
   for (const p of fx.parts) {
@@ -161,11 +264,21 @@ export function drawSparks(ctx, fx) {
       ctx.stroke();
     } else if (p.kind === 'flame') {
       ctx.globalAlpha = 1 - u;
-      ctx.fillStyle = u < 0.4 ? COL.flameCore : COL.flame;
+      ctx.fillStyle = u < 0.3 ? COL.flameCore : u < 0.6 ? COL.flame : COL.fire;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size * (1 - u * 0.5), 0, TAU);
       ctx.fill();
     }
   }
   ctx.globalAlpha = 1;
+  for (const r of fx.rings) {
+    if (r.life < 0) continue;
+    const u = r.life / r.max;
+    const rad = r.R * (1 - (1 - u) * (1 - u) * (1 - u) * 0.85);
+    ctx.strokeStyle = r.color + (0.85 * (1 - u)).toFixed(3) + ')';
+    ctx.lineWidth = 14 * (1 - u) + 2;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, rad, 0, TAU);
+    ctx.stroke();
+  }
 }

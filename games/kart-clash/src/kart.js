@@ -196,6 +196,47 @@ export function drawKart(ctx, k, t) {
   ctx.restore();
 }
 
+/** A burnt-out wreck where a kart was knocked out (shown until it comes back). */
+export function drawHusk(ctx, k) {
+  ctx.save();
+  ctx.translate(k.x, k.y);
+  ctx.rotate(k.a + 0.35);
+  ctx.fillStyle = COL.shadow;
+  rr(ctx, -27, -20, 60, 44, 12);
+  ctx.fill();
+  ctx.fillStyle = COL.kartTyre;
+  for (const [x, y, w, h] of [[-18, -21, 18, 10], [-14, 21, 18, 10], [18, -18, 14, 9], [22, 19, 14, 9]]) {
+    rr(ctx, x - w / 2, y - h / 2, w, h, 3);
+    ctx.fill();
+  }
+  ctx.fillStyle = COL.husk;
+  ctx.beginPath();
+  ctx.moveTo(31, -5);
+  ctx.lineTo(24, 8);
+  ctx.lineTo(9, 15);
+  ctx.lineTo(-10, 13);
+  ctx.lineTo(-24, 9);
+  ctx.lineTo(-22, -12);
+  ctx.lineTo(-6, -15);
+  ctx.lineTo(12, -13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = COL.huskLight;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-16, -6);
+  ctx.lineTo(-2, 2);
+  ctx.lineTo(14, -4);
+  ctx.moveTo(-8, 9);
+  ctx.lineTo(6, 4);
+  ctx.stroke();
+  ctx.fillStyle = '#1a1716';
+  ctx.beginPath();
+  ctx.arc(-5, 0, 7, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Where the two rear tyres touch the ground, in world units (for skid marks and smoke). */
 export function rearWheels(x, y, a) {
   const c = Math.cos(a), s = Math.sin(a);

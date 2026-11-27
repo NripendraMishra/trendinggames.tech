@@ -1,7 +1,7 @@
 // Arenas: a rounded-rectangle floor (world units, about 1 unit = 1 cm of kart) with fixed obstacles and loose cones.
 // tyres = round tyre stacks {x, y, r}; crates = wooden barriers {x, y, w, h} (centre + size, axis aligned);
 // island = the big round tyre ring in the middle {x, y, r}; cones = loose cones {x, y} that karts knock around;
-// starts = where the karts line up {x, y, a} (a = heading in radians, 0 = facing right).
+// boxes = item boxes {x, y}; starts = where the karts line up {x, y, a} (a = heading in radians, 0 = facing right).
 
 function ringStarts(cx, cy, rad, n) {
   const out = [];
@@ -38,6 +38,16 @@ export const ARENAS = [
       { x: 1520, y: 560 },
       { x: 880, y: 1040 },
       { x: 1520, y: 1040 },
+    ],
+    boxes: [
+      { x: 760, y: 800 },
+      { x: 1640, y: 800 },
+      { x: 1200, y: 470 },
+      { x: 1200, y: 1130 },
+      { x: 430, y: 300 },
+      { x: 1970, y: 300 },
+      { x: 430, y: 1300 },
+      { x: 1970, y: 1300 },
     ],
     starts: ringStarts(1200, 800, 440, 8),
   },
