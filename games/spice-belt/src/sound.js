@@ -24,9 +24,12 @@ function init() {
   const tame = ac.createBiquadFilter();
   tame.type = 'lowpass';
   tame.frequency.value = 4200;
-  const comp = ac.createDynamicsCompressor();
-  comp.threshold.value = -20;
-  comp.ratio.value = 4;
+  const comp = ac.createDynamicsCompressor(); // a gentle limiter: only the loudest moments are held down
+  comp.threshold.value = -8;
+  comp.knee.value = 6;
+  comp.ratio.value = 12;
+  comp.attack.value = 0.001;
+  comp.release.value = 0.15;
   master.connect(tame);
   tame.connect(comp);
   comp.connect(ac.destination);
@@ -82,7 +85,7 @@ export function setHum(speed, on) {
   const t = ac.currentTime;
   hum.f.frequency.setTargetAtTime(130 + speed * 40, t, 0.2);
   hum.lfo.frequency.setTargetAtTime(speed * 4, t, 0.2); // 4 slats per tile
-  hum.out.gain.setTargetAtTime(on ? 0.1 + speed * 0.03 : 0, t, on ? 0.3 : 0.1);
+  hum.out.gain.setTargetAtTime(on ? 0.5 + speed * 0.05 : 0, t, on ? 0.3 : 0.1);
 }
 
 // ---------- one-shots ----------
@@ -128,48 +131,48 @@ export const sfx = {
   /** Player turns a switch: a short brass clack. */
   flip() {
     if (!ac) return;
-    tone('triangle', 520, 360, 0.07, 0.16);
-    noise(0.03, 'bandpass', 1800, 2, 0.06);
+    tone('triangle', 520, 360, 0.07, 0.52);
+    noise(0.03, 'bandpass', 1800, 2, 0.19);
   },
   /** A shaky switch turns itself: two quick ticks, lower. */
   auto() {
     if (!ac) return;
-    tone('triangle', 380, 300, 0.06, 0.12);
-    tone('triangle', 330, 260, 0.06, 0.1, 0.07);
+    tone('triangle', 380, 300, 0.06, 0.38);
+    tone('triangle', 330, 260, 0.06, 0.32, 0.07);
   },
   /** A jar drops from the chute onto the belt. */
   drop() {
     if (!ac) return;
-    tone('sine', 180, 120, 0.08, 0.07);
+    tone('sine', 180, 120, 0.08, 0.19);
   },
   /** Right box: a soft wooden plop; `streak` (1, 2, …) raises the pitch along a pentatonic scale. */
   good(streak = 1) {
     if (!ac) return;
     const step = PENTA[Math.min(PENTA.length - 1, streak - 1)];
     const f = 330 * Math.pow(2, step / 12);
-    tone('sine', f * 1.4, f, 0.12, 0.22);
-    tone('sine', f * 2, f * 2, 0.18, 0.05, 0.02); // a little shine on top
-    noise(0.05, 'lowpass', 600, 0.7, 0.08);
+    tone('sine', f * 1.4, f, 0.12, 0.4);
+    tone('sine', f * 2, f * 2, 0.18, 0.09, 0.02); // a little shine on top
+    noise(0.05, 'lowpass', 600, 0.7, 0.14);
   },
   /** Wrong box: a gentle glass break — a thud and a few soft tinkles. */
   bad() {
     if (!ac || ac.currentTime - lastBreak < 0.05) return;
     lastBreak = ac.currentTime;
-    tone('sine', 150, 70, 0.18, 0.3);
-    noise(0.18, 'bandpass', 2200, 1.5, 0.08, 0.005);
-    for (let i = 0; i < 4; i++) tone('sine', 1500 + Math.random() * 1200, 1400, 0.12, 0.04, 0.02 + i * 0.035);
+    tone('sine', 150, 70, 0.18, 0.42);
+    noise(0.18, 'bandpass', 2200, 1.5, 0.11, 0.005);
+    for (let i = 0; i < 4; i++) tone('sine', 1500 + Math.random() * 1200, 1400, 0.12, 0.056, 0.02 + i * 0.035);
   },
   win() {
     if (!ac) return;
-    [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.4, 0.14, i * 0.11));
-    tone('sine', 1319, 1319, 0.6, 0.08, 0.44);
+    [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.4, 0.31, i * 0.11));
+    tone('sine', 1319, 1319, 0.6, 0.18, 0.44);
   },
   fail() {
     if (!ac) return;
-    [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.35, 0.12, i * 0.17));
+    [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.35, 0.41, i * 0.17));
   },
   click() {
     if (!ac) return;
-    tone('sine', 700, 560, 0.06, 0.08);
+    tone('sine', 700, 560, 0.06, 0.27);
   },
 };
