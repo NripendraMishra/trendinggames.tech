@@ -200,6 +200,7 @@ export const NORMAL = {
     tipFull: 'Careful! If a seed falls on a full patch, you lose',
     tipRain: 'Seeds now fall by themselves! Keep merging to make room',
     noRoom: 'No room!',
+    combo: 'Combo x{n}!',
     // screens
     tagline: 'Merge seeds into pumpkins, sell them, grow your farm',
     play: 'Play',

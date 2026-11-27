@@ -20,7 +20,7 @@ export const buttonH = (u) => Math.round(Math.max(36, Math.min(52, u * 2)));
 
 /**
  * kind 'main' (pumpkin orange) or 'soft' (cream). icon: 'retry' | 'next' | 'pause' | 'play' | 'grid' | 'home' |
- * 'farm' | 'lock' | 'coin' | 'check' | null. badge: a small red bubble with text at the top right.
+ * 'farm' | 'lock' | 'coin' | 'check' | 'sound' | 'mute' | null. badge: a small red bubble with text at the top right.
  */
 export function drawButton(ctx, b, label, { kind = 'main', icon = null, off = false, hot = false, badge = null } = {}) {
   const main = kind === 'main';
@@ -172,6 +172,30 @@ export function drawIcon(ctx, icon, x, y, s, ink) {
     ctx.lineTo(x - r * 0.2, y + r * 0.7);
     ctx.lineTo(x + r * 0.9, y - r * 0.65);
     ctx.stroke();
+  } else if (icon === 'sound' || icon === 'mute') {
+    // a speaker, with waves or crossed out
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.95, y - r * 0.32);
+    ctx.lineTo(x - r * 0.5, y - r * 0.32);
+    ctx.lineTo(x - r * 0.02, y - r * 0.8);
+    ctx.lineTo(x - r * 0.02, y + r * 0.8);
+    ctx.lineTo(x - r * 0.5, y + r * 0.32);
+    ctx.lineTo(x - r * 0.95, y + r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, s * 0.12);
+    ctx.beginPath();
+    if (icon === 'sound') {
+      ctx.arc(x + r * 0.1, y, r * 0.45, -0.8, 0.8);
+      ctx.moveTo(x + r * 0.1 + Math.cos(-0.8) * r * 0.85, y + Math.sin(-0.8) * r * 0.85);
+      ctx.arc(x + r * 0.1, y, r * 0.85, -0.8, 0.8);
+    } else {
+      ctx.moveTo(x + r * 0.3, y - r * 0.4);
+      ctx.lineTo(x + r * 1.0, y + r * 0.4);
+      ctx.moveTo(x + r * 1.0, y - r * 0.4);
+      ctx.lineTo(x + r * 0.3, y + r * 0.4);
+    }
+    ctx.stroke();
   } else if (icon === 'lock') {
     ctx.lineWidth = Math.max(1.5, s * 0.13);
     ctx.beginPath();
@@ -236,8 +260,14 @@ export function drawCoins(ctx, x, y, u, n, align = 'left', color = COL.text) {
   return w;
 }
 
-/** Restart and pause at the top right while playing. Returns their buttons. */
-export function drawGameButtons(ctx, ui, hot) {
+/** The sound on / off button. */
+function drawMute(ctx, b, muted, hot) {
+  drawButton(ctx, b, '', { kind: 'soft', icon: muted ? 'mute' : 'sound', hot: hot === 'mute' });
+  return b;
+}
+
+/** Mute, restart and pause at the top right while playing. Returns their buttons. */
+export function drawGameButtons(ctx, ui, muted, hot) {
   const u = unit(ui);
   const S = safeOf(ui);
   const top = topY(ui);
@@ -245,9 +275,11 @@ export function drawGameButtons(ctx, ui, hot) {
   const pad = sidePad(u);
   const pause = { id: 'pause', x: ui.w - S.right - pad - bh, y: top, w: bh, h: bh };
   const retry = { id: 'retry', x: pause.x - bh - pad * 0.6, y: top, w: bh, h: bh };
+  const mute = { id: 'mute', x: retry.x - bh - pad * 0.6, y: top, w: bh, h: bh };
+  drawMute(ctx, mute, muted, hot);
   drawButton(ctx, retry, '', { kind: 'soft', icon: 'retry', hot: hot === 'retry' });
   drawButton(ctx, pause, '', { kind: 'soft', icon: 'pause', hot: hot === 'pause' });
-  return [retry, pause];
+  return [mute, retry, pause];
 }
 
 /**
@@ -456,7 +488,10 @@ export function drawTitle(ctx, ui, t, info, time, hot) {
   ctx.textAlign = 'left';
   ctx.fillText(sLine, x0 + ss * 2.6, ly + u * 0.05);
   drawCoins(ctx, x0 + sw + u * 2, ly, u, info.coins);
-  return [play, levels, farm];
+  // sound on / off at the top right
+  const sb = buttonH(u);
+  const mute = drawMute(ctx, { id: 'mute', x: ui.w - S.right - sidePad(u) - sb, y: topY(ui), w: sb, h: sb }, info.muted, hot);
+  return [play, levels, farm, mute];
 }
 
 /**

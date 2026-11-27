@@ -6,8 +6,9 @@ import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from
 import { drawItem } from './items.js';
 import { drawSack, sackHit, drawOrderCard, drawCoin, drawHand, drawRipple, drawTip } from './hud.js';
 import { guideStep, tipFor } from './tutorial.js';
-import { hitButton, drawGameButtons, drawCard, drawTitle, drawSelect } from './ui.js';
+import { hitButton, fill, drawGameButtons, drawCard, drawTitle, drawSelect } from './ui.js';
 import { FARM_ITEMS, farmRate, idleCoins, collectCoins, buyItem, drawFarmScreen } from './farm.js';
+import { setMuted, ambience, sfx } from './sound.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -16,9 +17,9 @@ const TAU = Math.PI * 2;
 const N = LEVELS.length;
 const SAVE_KEY = TXT.saveKey;
 
-// ---------- saved progress: best stars per level, the last level played, the coin wallet and the farm ----------
+// ---------- saved progress: best stars per level, the last level played, the coin wallet, the farm and mute ----------
 function loadProgress() {
-  const fresh = { stars: Array(N).fill(0), last: 0, coins: 0, farm: { owned: {}, since: 0 } };
+  const fresh = { stars: Array(N).fill(0), last: 0, coins: 0, farm: { owned: {}, since: 0 }, muted: false };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!s || typeof s !== 'object') return fresh;
@@ -30,6 +31,7 @@ function loadProgress() {
       last: Number.isInteger(s.last) && s.last >= 0 && s.last < N ? s.last : 0,
       coins: Number.isInteger(s.coins) && s.coins >= 0 ? s.coins : 0,
       farm: { owned, since: Object.keys(owned).length ? since || Date.now() : 0 },
+      muted: s.muted === true,
     };
   } catch {
     return fresh;
@@ -43,6 +45,7 @@ function saveProgress() {
   }
 }
 const progress = loadProgress();
+setMuted(progress.muted);
 /** Levels open to play: the first one, plus every level after one with at least 1 star. */
 function unlockedCount() {
   let n = 1;
@@ -78,7 +81,14 @@ let ending = null; // { kind: 'won' | 'full', t, stars, coins, best (beat an ear
 let guide = { key: '', t: 0 }; // level-1 hand: which step it shows and for how long
 let weedsPulled = false; // the weed tip stops once the player has pulled a pair
 let time = 0;
+let combo = { n: 0, at: -9 }; // merges in quick succession (game clock of the last one)
+let hudCoins = 0; // coins shown in the HUD: they count when the sold plant reaches its card
+let coinBump = 0; // the HUD coin pops when it counts
+let shake = 0; // the board shakes when the patch overflows
+let confetti = []; // petals and leaves falling after a win
+let prevDue = 0; // how close the next rain drop was last frame (for the warning ticks)
 
+const COMBO_GAP = 2.2; // seconds between merges that still count as a combo
 const newVis = () => ({ ox: 0, oy: 0, pop: 9, phase: Math.random() * TAU, fly: 1, fx0: 0, fy0: 0 });
 
 function loadLevel(i) {
@@ -91,6 +101,12 @@ function loadLevel(i) {
   drag = null;
   ending = null;
   paused = false;
+  combo = { n: 0, at: -9 };
+  hudCoins = 0;
+  coinBump = 0;
+  shake = 0;
+  confetti = [];
+  prevDue = 0;
   relayout();
 }
 
@@ -121,22 +137,38 @@ function setPaused(on) {
 
 function collectFarm() {
   const n = collectCoins(progress.farm, Date.now());
-  if (n <= 0) return;
+  if (n <= 0) return sfx.nope();
+  sfx.collect(n);
   progress.coins += n;
   saveProgress();
   farmFx.push({ text: `+${n}`, t: 0 });
 }
 
 function buyFarm(id) {
-  if (!buyItem(progress, id, Date.now())) return;
+  if (!buyItem(progress, id, Date.now())) return sfx.nope();
+  sfx.buy();
   farmPops[id] = 0;
   saveProgress();
 }
 
+function toggleMute() {
+  progress.muted = !progress.muted;
+  setMuted(progress.muted);
+  saveProgress();
+}
+
 function press(id) {
-  if (id.startsWith('level:')) return startLevel(Number(id.slice(6)));
+  if (id.startsWith('level:')) {
+    const i = Number(id.slice(6));
+    if (i >= unlockedCount()) return sfx.nope();
+    sfx.click();
+    return startLevel(i);
+  }
   if (id.startsWith('buy:')) return buyFarm(id.slice(4));
+  if (id !== 'collect') sfx.click();
   switch (id) {
+    case 'mute':
+      return toggleMute();
     case 'play':
       return startLevel(continueLevel());
     case 'levels':
@@ -190,11 +222,45 @@ function checkEnd() {
   if (s === 'play') return;
   if (drag) endDrag(-9999, -9999);
   const st = s === 'won' ? stars(game.level, game.time) : 0;
-  ending = { kind: s, t: 0, stars: st, coins: game.coins, best: st > progress.stars[levelIndex] && progress.stars[levelIndex] > 0 };
+  ending = { kind: s, t: 0, chimed: 0, stars: st, coins: game.coins, best: st > progress.stars[levelIndex] && progress.stars[levelIndex] > 0 };
   // the coins from what was sold go to the wallet, won or lost; a win keeps the best stars
   progress.coins += game.coins;
   if (st > progress.stars[levelIndex]) progress.stars[levelIndex] = st;
   saveProgress();
+  if (s === 'won') {
+    sfx.win();
+    startConfetti();
+  } else {
+    sfx.lose();
+    shake = 1;
+  }
+}
+
+/** Petals, leaves and pumpkin bits rain down over the patch after a win. */
+function startConfetti() {
+  const cols = [...COL.meadowFlowers, COL.leaf, COL.pumpkin, COL.flower];
+  confetti = Array.from({ length: 70 }, (_, i) => ({
+    x: Math.random() * ui.w,
+    y: -ui.fs * (1 + Math.random() * 12),
+    vx: (Math.random() - 0.5) * ui.fs * 3,
+    vy: ui.fs * (6 + Math.random() * 6),
+    rot: Math.random() * TAU,
+    vr: (Math.random() - 0.5) * 8,
+    s: ui.fs * (0.3 + Math.random() * 0.3),
+    col: cols[i % cols.length],
+    leaf: i % 3 === 0,
+  }));
+}
+
+/** The result card's sounds, in step with its animation: a chime per star, coin ticks, New best. */
+function resultSounds() {
+  const t = ending.t - 0.6; // the card's own clock
+  while (ending.chimed < ending.stars && t >= 0.35 + ending.chimed * 0.3 + 0.12) sfx.star(ending.chimed++);
+  if (ending.coins > 0 && t >= 1.0 && t <= 1.5) sfx.tick();
+  if (ending.best && !ending.bestPlayed && t >= 1.3) {
+    ending.bestPlayed = true;
+    sfx.newBest();
+  }
 }
 
 /** A drop from the bag (tapped or rained) flies from the bag mouth to its cell. */
@@ -209,6 +275,7 @@ function pressBag() {
   const r = tapBag(game);
   if (r.fail) {
     if (r.fail === 'full') {
+      sfx.noRoom();
       bag.shake = 1;
       fx.push({ kind: 'text', text: TXT.noRoom, x: bag.x, y: bag.y - bag.size * 1.05, t: 0 });
     }
@@ -216,6 +283,7 @@ function pressBag() {
     return;
   }
   bag.squash = 1;
+  sfx.bag();
   landDrop(r);
   checkEnd();
 }
@@ -230,7 +298,8 @@ function endDrag(px, py) {
   if (o >= 0 && canDeliver(game, from, o)) {
     const r = deliver(game, from, o);
     vis[from] = newVis();
-    fx.push({ kind: 'deliver', tier: r.tier, o, x: ix, y: iy, t: 0 });
+    sfx.sell();
+    fx.push({ kind: 'deliver', tier: r.tier, coins: r.coins, filled: r.filled, o, x: ix, y: iy, t: 0 });
     if (r.filled) {
       const c = cards.get(o);
       leaving.push({ o, x: c.x, t: 0 });
@@ -246,6 +315,7 @@ function endDrag(px, py) {
     const c = cellCenter(L, from);
     vis[from].ox = (ix - c.x) / L.cs;
     vis[from].oy = (iy - c.y) / L.cs;
+    if (Math.hypot(ix - c.x, iy - c.y) > L.cs * 0.3) sfx.place();
     return;
   }
   const ct = cellCenter(L, to);
@@ -253,13 +323,24 @@ function endDrag(px, py) {
   if (r.kind === 'merge') {
     vis[to] = { ...newVis(), pop: 0 };
     vis[from] = newVis();
-    fx.push({ kind: 'burst', cell: to, t: 0, tier: r.tier });
+    // merges close together make a combo: each one pops a little higher
+    combo = { n: game.time - combo.at < COMBO_GAP ? combo.n + 1 : 0, at: game.time };
+    sfx.merge(r.tier, combo.n);
+    if (r.tier >= 6) {
+      sfx.prize();
+      shake = Math.max(shake, 0.25);
+    }
+    fx.push({ kind: 'burst', cell: to, t: 0, tier: r.tier, life: r.tier >= 6 ? 0.9 : 0.6 });
+    if (combo.n >= 2) fx.push({ kind: 'text', text: fill(TXT.combo, { n: combo.n + 1 }), x: ct.x, y: ct.y - L.cs * 0.55, t: 0, small: true });
   } else if (r.kind === 'clear') {
     vis[to] = newVis();
     vis[from] = newVis();
+    sfx.weeds();
     fx.push({ kind: 'weeds', cell: to, t: 0 });
     weedsPulled = true;
   } else {
+    if (r.kind === 'swap') sfx.swap();
+    else sfx.place();
     // move or swap: the cells trade their looks, then each item eases in from where it was
     [vis[from], vis[to]] = [vis[to], vis[from]];
     vis[to].ox = (ix - ct.x) / L.cs;
@@ -288,6 +369,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const v = vis[i];
   drag = { from: i, id: e.pointerId, x: e.clientX, y: e.clientY, gx: e.clientX - c.x - v.ox * L.cs, gy: e.clientY - c.y - v.oy * L.cs };
   v.ox = v.oy = 0;
+  sfx.grab(game.cells[i]);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (drag && e.pointerId === drag.id) {
@@ -313,6 +395,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   const ok = k === 'enter' || k === ' ';
   if (ok) e.preventDefault();
+  if (k === 'm') return press('mute');
   if (screen === 'title') {
     if (ok) press('play');
     else if (k === 'l') press('levels');
@@ -366,6 +449,7 @@ loadLevel(levelIndex);
 function update(dt) {
   time += dt;
   screenT += dt;
+  ambience(dt);
   for (const id in farmPops) farmPops[id] += dt;
   for (const f of farmFx) f.t += dt;
   farmFx = farmFx.filter((f) => f.t < 1.2);
@@ -379,10 +463,16 @@ function update(dt) {
       if (r.fail) bag.shake = 1; // the patch overflowed
       else {
         bag.squash = 1;
+        sfx.bag(true);
         landDrop(r);
       }
     }
     checkEnd();
+    // a nearly full patch: dry ticks as the next drop comes close
+    const every = rainEvery(game);
+    const due = every < Infinity ? 1 - game.rainT / every : 0;
+    if (!ending && emptyCells(game).length <= 2) for (const at of [0.7, 0.8, 0.9]) if (prevDue < at && due >= at) sfx.warn();
+    prevDue = due;
   }
   const k = Math.exp(-dt * 13);
   for (const v of vis) {
@@ -391,14 +481,17 @@ function update(dt) {
     if (Math.abs(v.ox) < 0.002) v.ox = 0;
     if (Math.abs(v.oy) < 0.002) v.oy = 0;
     v.pop += dt;
-    if (v.fly < 1) {
-      v.fly += dt / 0.38;
-      if (v.fly >= 1) {
-        v.fly = 1;
-        v.pop = 0.12; // lands with a small bounce
-      }
-    }
   }
+  vis.forEach((v, i) => {
+    if (v.fly >= 1) return;
+    v.fly += dt / 0.38;
+    if (v.fly >= 1) {
+      v.fly = 1;
+      v.pop = 0.12; // lands with a small bounce and a puff of dust
+      sfx.land();
+      fx.push({ kind: 'dust', cell: i, t: 0, life: 0.45 });
+    }
+  });
   bag.squash = Math.max(0, bag.squash - dt * 5);
   bag.shake = Math.max(0, bag.shake - dt * 2.5);
   // order cards slide to their slots
@@ -419,10 +512,28 @@ function update(dt) {
       f.hit = true;
       const c = cards.get(f.o);
       if (c) c.bump = 1;
+      hudCoins += f.coins;
+      coinBump = 1;
+      sfx.coin(f.coins);
+      if (f.filled) sfx.order();
     }
   }
-  fx = fx.filter((f) => f.t < (f.kind === 'text' ? 1 : 0.6));
-  if (ending) ending.t += dt;
+  fx = fx.filter((f) => f.t < (f.life || (f.kind === 'text' ? 1 : 0.6)));
+  coinBump = Math.max(0, coinBump - dt * 4);
+  shake = Math.max(0, shake - dt * 1.6);
+  for (const p of confetti) {
+    p.vy += ui.fs * 4 * dt;
+    p.vx += Math.sin(time * 3 + p.rot) * ui.fs * 6 * dt;
+    p.vx *= Math.exp(-dt * 1.5);
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+  }
+  confetti = confetti.filter((p) => p.y < ui.h + ui.fs * 2);
+  if (ending) {
+    ending.t += dt;
+    resultSounds();
+  }
   guide.t += dt;
 }
 
@@ -497,9 +608,51 @@ function popScale(t) {
 }
 
 function drawFx(f) {
-  const u = Math.min(1, f.t / 0.6);
+  const u = Math.min(1, f.t / (f.life || 0.6));
   ctx.save();
-  if (f.kind === 'burst' || f.kind === 'weeds') {
+  if (f.kind === 'burst' && f.tier >= 6) {
+    // prize pumpkin: golden rays, a ring and sparkles thrown wide
+    const c = cellCenter(L, f.cell);
+    ctx.globalAlpha = (1 - u) ** 1.2;
+    ctx.translate(c.x, c.y);
+    ctx.rotate(u * 0.8);
+    ctx.fillStyle = COL.sunGlow;
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate(TAU / 10);
+      ctx.beginPath();
+      ctx.moveTo(0, -L.cs * 0.15);
+      ctx.lineTo(L.cs * 0.09, -L.cs * (0.5 + u * 0.7));
+      ctx.lineTo(-L.cs * 0.09, -L.cs * (0.5 + u * 0.7));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
+    ctx.strokeStyle = COL.star;
+    ctx.lineWidth = L.cs * 0.07 * (1 - u);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, L.cs * (0.25 + 0.7 * u), 0, TAU);
+    ctx.stroke();
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU + 0.3;
+      const d = L.cs * (0.3 + 0.9 * Math.sqrt(u));
+      ctx.fillStyle = i % 2 ? COL.star : COL.sparkle;
+      ctx.beginPath();
+      ctx.arc(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d + u * u * L.cs * 0.4, L.cs * 0.05 * (1 - u * 0.6), 0, TAU);
+      ctx.fill();
+    }
+  } else if (f.kind === 'dust') {
+    // a seed lands: little puffs of soil to both sides
+    const c = cellCenter(L, f.cell);
+    ctx.fillStyle = COL.moundLight;
+    ctx.globalAlpha = 0.7 * (1 - u);
+    for (let i = 0; i < 5; i++) {
+      const side = i % 2 ? 1 : -1;
+      const k = 0.5 + (i >> 1) * 0.35;
+      ctx.beginPath();
+      ctx.arc(c.x + side * L.cs * (0.12 + u * 0.3 * k), c.y + L.cs * (0.18 - u * 0.12 * k), L.cs * (0.04 + u * 0.05), 0, TAU);
+      ctx.fill();
+    }
+  } else if (f.kind === 'burst' || f.kind === 'weeds') {
     const c = cellCenter(L, f.cell);
     ctx.globalAlpha = (1 - u) ** 1.5;
     if (f.kind === 'burst') {
@@ -530,9 +683,37 @@ function drawFx(f) {
     }
   } else if (f.kind === 'text') {
     ctx.globalAlpha = 1 - f.t;
-    drawText(ctx, f.text, f.x, f.y - f.t * ui.fs * 1.5, ui.fs, 'center');
+    const pop = f.t < 0.15 ? 0.7 + (f.t / 0.15) * 0.4 : f.t < 0.25 ? 1.1 - ((f.t - 0.15) / 0.1) * 0.1 : 1;
+    const y = f.y - f.t * ui.fs * 1.5;
+    if (f.small) {
+      // combo: bold pumpkin letters with a dark outline
+      ctx.font = `900 ${Math.round(ui.fs * 1.15 * pop)}px system-ui, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = ui.fs * 0.3;
+      ctx.strokeStyle = COL.titleLine;
+      ctx.strokeText(f.text, f.x, y);
+      ctx.fillStyle = COL.titleLight;
+      ctx.fillText(f.text, f.x, y);
+    } else drawText(ctx, f.text, f.x, y, ui.fs * pop, 'center');
   }
   ctx.restore();
+}
+
+function drawConfetti() {
+  for (const p of confetti) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.scale(1, 0.55 + 0.45 * Math.sin(time * 6 + p.rot)); // tumbling
+    ctx.fillStyle = p.col;
+    ctx.beginPath();
+    if (p.leaf) ctx.ellipse(0, 0, p.s, p.s * 0.45, 0, 0, TAU);
+    else ctx.arc(0, 0, p.s * 0.6, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function draw() {
@@ -540,7 +721,7 @@ function draw() {
   if (screen === 'title') {
     drawBackdrop(ctx, ui, null);
     const info = { total: totalStars(), max: N * 3, coins: progress.coins, ready: idleCoins(progress.farm, Date.now()).coins, level: continueLevel() + 1 };
-    buttons = drawTitle(ctx, ui, TXT, info, time, hotButton);
+    buttons = drawTitle(ctx, ui, TXT, { ...info, muted: progress.muted }, time, hotButton);
     return;
   }
   if (screen === 'select') {
@@ -610,6 +791,14 @@ function pauseCard() {
 }
 
 function drawGame() {
+  // the board jolts when the patch overflows (and a little for a prize pumpkin)
+  const jig = shake > 0 ? Math.sin(time * 52) * L.cs * 0.12 * shake * shake : 0;
+  if (jig) {
+    ctx.fillStyle = COL.grassBottom;
+    ctx.fillRect(0, 0, ui.w, ui.h);
+    ctx.save();
+    ctx.translate(jig, Math.cos(time * 41) * jig * 0.4);
+  }
   drawBackdrop(ctx, ui, L);
   // highlights while dragging: same plants glow, the cell under the pointer shows what a drop would do
   const dragTier = drag ? game.cells[drag.from] : 0;
@@ -649,14 +838,16 @@ function drawGame() {
   const wobble = due !== null && due > 0.82 ? (due - 0.82) / 0.18 : 0;
   drawSack(ctx, bag.x, bag.y, bag.size, due, time, bag.squash, Math.max(bag.shake, wobble * 0.35), emptyCells(game).length <= 2);
   for (const f of fx) drawFx(f);
+  if (jig) ctx.restore();
   const step = showGuide() ? guideStep(game) : null;
   if (drag) drawItem(ctx, dragTier, drag.x - drag.gx, drag.y - drag.gy, L.cs, time, vis[drag.from].phase, 1.12, L.cs * 0.08);
   // HUD: level, name, coins and the clock at the top left; restart and pause at the top right
   const fs = ui.fs;
   drawText(ctx, `${TXT.level} ${levelIndex + 1}`, fs, fs * 0.8, fs);
   drawText(ctx, game.level.name, fs, fs * 2.1, fs * 0.8, 'left', true);
-  drawCoin(ctx, fs * 1.55, fs * 4.05, fs * 0.55);
-  drawText(ctx, String(game.coins), fs * 2.4, fs * 3.5, fs);
+  const bump = 1 + 0.35 * Math.sin(Math.PI * coinBump) * coinBump;
+  drawCoin(ctx, fs * 1.55, fs * 4.05, fs * 0.55 * bump);
+  drawText(ctx, String(hudCoins), fs * 2.4, fs * 3.5 - (bump - 1) * fs * 0.5, fs * bump);
   drawText(ctx, `${TXT.time} ${clock(game.time)}`, fs, fs * 4.9, fs * 0.85, 'left', true);
   const tip = step ? step.text : !ending && tipFor(game, weedsPulled, levelIndex === FIRST_RAIN_LEVEL);
   if (tip) drawTip(ctx, ui, tip, ui.w / 2, ui.h - fs * 1.25, fs * 0.85);
@@ -665,10 +856,11 @@ function drawGame() {
     drawText(ctx, hint, ui.w / 2, ui.h - fs * 1.7, fs * 0.8, 'center', true);
   }
   if (step) drawGuide(step); // over the tip line, so the hand is never hidden
-  const bar = drawGameButtons(ctx, ui, hotButton);
+  const bar = drawGameButtons(ctx, ui, progress.muted, hotButton);
   buttons = !paused && !ending ? bar : [];
   if (paused) buttons = drawCard(ctx, ui, pauseCard(), hotButton);
   else if (ending && ending.t > 0.6) buttons = drawCard(ctx, ui, resultCard(), hotButton);
+  drawConfetti();
 }
 
 let last = performance.now();
@@ -683,7 +875,17 @@ requestAnimationFrame(frame);
 
 // for testing from the console / scripts
 if (import.meta.env.DEV) {
+  // every sound effect is logged with its name, so tests can check what played
+  const soundLog = [];
+  for (const k of Object.keys(sfx)) {
+    const f = sfx[k];
+    sfx[k] = (...args) => {
+      soundLog.push(k);
+      return f(...args);
+    };
+  }
   window.__pm = {
+    soundLog,
     get game() {
       return game;
     },
