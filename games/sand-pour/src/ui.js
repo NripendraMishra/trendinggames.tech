@@ -2,7 +2,8 @@
 // pause), the title and the level select, and the little bursts of sand when a level is sorted.
 // Buttons are plain rects { id, x, y, w, h }; every draw function returns the buttons it drew and main.js
 // hit-tests them.
-import { COL, SAND } from './theme.js';
+import { COL, SAND, HORROR } from './theme.js';
+import * as NightUI from './horror-ui.js';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 export const unit = (ui) => Math.max(14, Math.min(26, Math.min(ui.w, ui.h) * 0.035));
@@ -265,6 +266,7 @@ export function drawCard(ctx, ui, c, hot) {
   ctx.fillStyle = c.bad ? COL.textBad : COL.text;
   ctx.font = `900 ${Math.round(u * 1.9)}px ${FONT}`;
   let y = cy + u * 2.3;
+  if (HORROR) NightUI.cardTitle(ctx, c, ui.w / 2, y, u);
   ctx.fillText(c.title, ui.w / 2, y);
   y += u * 1.9;
   if (c.sub) {
@@ -320,6 +322,7 @@ export function drawCard(ctx, ui, c, hot) {
 
 /** The game's name in sand: stripes of sand colours inside the letters. */
 function drawSandTitle(ctx, text, x, y, size) {
+  if (HORROR) return NightUI.title(ctx, text, x, y, size);
   ctx.save();
   ctx.font = `900 ${Math.round(size)}px ${FONT}`;
   ctx.textAlign = 'center';
@@ -438,6 +441,7 @@ export function drawSelect(ctx, ui, t, s, hot) {
     const sc = 0.85 + 0.15 * k - (hot === r.id && open ? 0.04 : 0);
     ctx.scale(sc, sc);
     ctx.translate(-cxm, -cym);
+    if (HORROR && NightUI.coffin(ctx, r, i, { open, current: i === s.current, hot: hot === r.id, stars: s.stars[i] }, drawStar, drawIcon)) { ctx.restore(); out.push(r); continue; }
     ctx.fillStyle = open ? COL.tileShadow : COL.tileLockedShadow;
     ctx.beginPath();
     ctx.roundRect(r.x, r.y + tile * 0.05, tile, tile, tile * 0.2);

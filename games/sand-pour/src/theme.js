@@ -163,7 +163,18 @@ const NIGHT = {
     W: '#ddd4bf', // bone
     N: '#6a4530', // earth
   },
-  txt: { ...NORMAL.txt, saveKey: 'sandPour.horror.progress.v1' }, // its own progress, like Tractor Haul's night
+  txt: {
+    ...NORMAL.txt,
+    saveKey: 'sandPour.horror.progress.v1', // its own progress, like Tractor Haul's night
+    title: 'Sand Pour Horror', // the last word is scrawled in blood over the title (horror-ui.js)
+    tagline: 'Sort the cursed sand. Seal every bottle…',
+    chooseLevel: 'Choose your coffin',
+    sorted: 'Sealed!',
+    outOfMoves: 'LOST',
+    stuck: 'LOST',
+    outInfo: 'Your moves ran out… the crypt keeps you.',
+    stuckInfo: 'No pour is left… the crypt keeps you.',
+  },
 };
 
 export const THEMES = { normal: NORMAL, horror: NIGHT };

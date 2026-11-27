@@ -4,8 +4,8 @@
 // - Background: a low drone a tritone apart, wind that rises and falls, and now and then a drip, a creak, a
 //   whisper or a far-off moan.
 // - The sand: a dry, duller trickle, hollow bony ticks as it lands, and a faint breath that follows the stream.
-// - One-shots: hollow glass, stone thuds, wax seals, funeral bells for stars, a music box for a win and a
-//   dissonant sting for a loss.
+// - One-shots: hollow glass, stone thuds, wax seals, funeral bells for stars, a music box for a win; for a loss
+//   a quiet swell, the jump scare's shriek (horror-scare.js) and a dissonant sting under "LOST".
 
 let ac = null;
 let bus = null; // the game's sound bus (scene volume → mute → master chain)
@@ -391,8 +391,105 @@ export function win() {
   }
   bell(110, 0.08, 0.9, 2.2);
 }
-/** Lost: a dissonant low stab falling into the dark, and a tritone bell. */
+// ---------- losing: a quiet dread swell, the scream with the jump scare, the sting under "LOST" ----------
+/** At the loss: the crypt goes quiet (the background ducks) and a low swell rises, the calm before the scare. */
 export function lose() {
+  const t = ac.currentTime;
+  amb.gain.cancelScheduledValues(t);
+  amb.gain.setTargetAtTime(0.08, t, 0.08);
+  amb.gain.setTargetAtTime(1, t + 2.2, 1.2); // back after the LOST card is up
+  noise(0.42, 'lowpass', 120, 0.8, 0.3, 0, 600, bus, 0.38);
+  tone('sine', 55, 46, 0.45, 0.22, 0, 0.3);
+  screamNoise();
+}
+
+let screamBuf = null;
+/** 1.5 s of noise for the scream's breath, made once (at the first loss, before the scare). */
+function screamNoise() {
+  if (screamBuf) return screamBuf;
+  screamBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.5), ac.sampleRate);
+  const d = screamBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return screamBuf;
+}
+
+/** The jump scare: a torn, wavering shriek (three rough voices through vowel formants) on a heavy hit. */
+export function scream() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  const dur = 1.25;
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.4, t + 0.025);
+  out.gain.setValueAtTime(0.4, t + 0.5);
+  out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const grit = ac.createWaveShaper(); // soft clipping makes the voice tear
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 3.5);
+  grit.curve = curve;
+  const voice = ac.createGain();
+  voice.gain.value = 0.5;
+  voice.connect(grit);
+  // an "ah" turning into "ee" as it goes on
+  for (const [f, f1, q, g] of [
+    [800, 420, 5, 1],
+    [1250, 2100, 7, 0.65],
+    [2700, 3000, 9, 0.35],
+  ]) {
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(f, t);
+    bp.frequency.linearRampToValueAtTime(f1, t + dur);
+    bp.Q.value = q;
+    const bg = ac.createGain();
+    bg.gain.value = g * 2.2;
+    grit.connect(bp);
+    bp.connect(bg);
+    bg.connect(out);
+  }
+  // pitch: jumps up, wavers, sags as the breath runs out
+  const vib = ac.createOscillator();
+  vib.frequency.value = 8;
+  const vibAmt = ac.createGain();
+  vibAmt.gain.value = 30;
+  vib.connect(vibAmt);
+  for (const det of [1, 1.014, 0.987]) {
+    const o = ac.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(520 * det, t);
+    o.frequency.exponentialRampToValueAtTime(1020 * det, t + 0.08);
+    o.frequency.linearRampToValueAtTime(900 * det, t + 0.6);
+    o.frequency.exponentialRampToValueAtTime(540 * det, t + dur);
+    vibAmt.connect(o.frequency);
+    o.connect(voice);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+  vib.start(t);
+  vib.stop(t + dur + 0.02);
+  // breath: hiss in the upper formant
+  const src = ac.createBufferSource();
+  src.buffer = screamNoise();
+  const hp = ac.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.frequency.value = 2200;
+  hp.Q.value = 1.2;
+  const ng = ac.createGain();
+  ng.gain.value = 0.35;
+  src.connect(hp);
+  hp.connect(ng);
+  ng.connect(out);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+  out.connect(bus);
+  // the hit under it, and a burst of sand hissing out
+  tone('sine', 95, 30, 0.6, 0.6);
+  noise(0.5, 'bandpass', 4200, 0.8, 0.25, 0, 1200, bus, 0.01);
+}
+
+/** Under the dripping "LOST": a dissonant low stab falling into the dark, and a tritone bell. */
+export function lost() {
+  if (!ac) return;
   const t = ac.currentTime;
   const lp = ac.createBiquadFilter();
   lp.type = 'lowpass';

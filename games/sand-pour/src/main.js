@@ -1,6 +1,7 @@
 import './style.css';
 import { COL, SAND, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
+import * as Scare from './horror-scare.js';
 import { LEVELS, DEMO } from './levels.js';
 import { CAP, COLORS, createGame, pour, undo, canPour, corked, status, limits, starsFor } from './sim.js';
 import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube, PER_LAYER, WALL } from './sand.js';
@@ -282,7 +283,7 @@ function checkEnd() {
     shake = 1;
     sfx.lose();
   }
-  // horror: the jump scare will start here (step 7)
+  if (HORROR && s !== 'won') Scare.begin();
 }
 
 function updateEnding(dt) {
@@ -293,6 +294,7 @@ function updateEnding(dt) {
     for (const s of lay.spots) burst(fx, s.x + s.w / 2, s.y - s.cs * 3, 14, s.cs * 0.9);
     sfx.win();
   }
+  if (HORROR && !won && Scare.hold(endT)) return;
   if (endT < (won ? 1.25 : 0.9)) return;
   phase = 'result';
   const L = limits(game.level);
@@ -512,6 +514,7 @@ function draw() {
     },
     phase === 'play' && !paused ? hot : null,
   );
+  if (HORROR) Scare.draw(ctx, ui, phase, endKind, endT, result ? result.t : 0);
   buttons = phase === 'play' && !paused ? bar : [];
   if (paused) buttons = drawCard(ctx, ui, pauseCard(), hot);
   else if (phase === 'result') buttons = drawCard(ctx, ui, resultCard(), hot);
