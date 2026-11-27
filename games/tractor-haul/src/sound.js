@@ -2,6 +2,9 @@
 // thud, win / fail jingles and a button click. Browsers only allow audio after a user gesture,
 // so the audio context is created on the first key press or tap.
 
+import { HORROR } from './theme.js';
+import * as NightSound from './horror-sound.js';
+
 let ac = null;
 let master = null;
 let engine = null;
@@ -36,6 +39,7 @@ function init() {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   engine = makeEngine();
+  if (HORROR) NightSound.start({ ac, master, noise, tone });
 }
 addEventListener('keydown', init);
 addEventListener('pointerdown', init);
@@ -84,6 +88,7 @@ function makeEngine() {
 /** rpm 0..1 (wheel speed), load 0..1 (gas held), on: engine audible at all. */
 export function setEngine(rpm, load, on) {
   if (!engine) return;
+  if (HORROR) return NightSound.setEngine(rpm, load, on);
   const t = ac.currentTime;
   const f = 42 + rpm * 40 + load * 8;
   engine.a.frequency.setTargetAtTime(f, t, 0.12);
@@ -133,6 +138,7 @@ export const sfx = {
   crack() {
     if (!ac || ac.currentTime - lastCrack < 0.05) return; // several at once sound like one
     lastCrack = ac.currentTime;
+    if (HORROR) return NightSound.crack();
     noise(0.07, 'bandpass', 1100, 1.2, 0.18); // the snap
     noise(0.25, 'lowpass', 450, 0.8, 0.3, 0.01); // the squish
     tone('sine', 140, 50, 0.22, 0.35); // the thump
@@ -144,11 +150,13 @@ export const sfx = {
   },
   win() {
     if (!ac) return;
+    if (HORROR) return NightSound.win();
     [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.4, 0.31, i * 0.11));
     tone('sine', 1319, 1319, 0.6, 0.18, 0.44);
   },
   fail() {
     if (!ac) return;
+    if (HORROR) return NightSound.fail();
     [392, 330, 262].forEach((f, i) => tone('triangle', f, f * 0.97, 0.35, 0.42, i * 0.17));
   },
   click() {
