@@ -124,6 +124,33 @@ export function drawIcon(ctx, icon, x, y, s, ink) {
     ctx.beginPath();
     ctx.roundRect(x - r * 0.68, y - r * 0.2, r * 1.36, r * 1.15, r * 0.12);
     ctx.fill();
+  } else if (icon === 'sound' || icon === 'mute') {
+    // a speaker, with waves or crossed out
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.95, y - r * 0.32);
+    ctx.lineTo(x - r * 0.5, y - r * 0.32);
+    ctx.lineTo(x - r * 0.02, y - r * 0.8);
+    ctx.lineTo(x - r * 0.02, y + r * 0.8);
+    ctx.lineTo(x - r * 0.5, y + r * 0.32);
+    ctx.lineTo(x - r * 0.95, y + r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, s * 0.12);
+    if (icon === 'sound') {
+      ctx.beginPath();
+      ctx.arc(x + r * 0.1, y, r * 0.45, -0.8, 0.8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + r * 0.1, y, r * 0.85, -0.8, 0.8);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.3, y - r * 0.4);
+      ctx.lineTo(x + r * 1.0, y + r * 0.4);
+      ctx.moveTo(x + r * 1.0, y - r * 0.4);
+      ctx.lineTo(x + r * 0.3, y + r * 0.4);
+      ctx.stroke();
+    }
   } else if (icon === 'lock') {
     ctx.lineWidth = Math.max(1.5, s * 0.13);
     ctx.beginPath();
@@ -200,10 +227,12 @@ export function drawTopBar(ctx, ui, info, hot) {
   const undo = { id: 'undo', x: pad, y: top, w: Math.round(bh * 2.6), h: bh };
   const pause = { id: 'pause', x: ui.w - pad - bh, y: top, w: bh, h: bh };
   const retry = { id: 'retry', x: pause.x - bh - pad * 0.6, y: top, w: bh, h: bh };
+  const mute = { id: 'mute', x: retry.x - bh - pad * 0.6, y: top, w: bh, h: bh };
+  drawButton(ctx, mute, '', { kind: 'soft', icon: info.muted ? 'mute' : 'sound', hot: hot === 'mute' });
   drawButton(ctx, undo, info.undoLabel, { kind: 'soft', icon: 'undo', off: !info.canUndo, hot: hot === 'undo' });
   drawButton(ctx, retry, '', { kind: 'soft', icon: 'retry', hot: hot === 'retry' });
   drawButton(ctx, pause, '', { kind: 'soft', icon: 'pause', hot: hot === 'pause' });
-  return [undo, retry, pause];
+  return [undo, mute, retry, pause];
 }
 
 /**
@@ -343,7 +372,11 @@ export function drawTitle(ctx, ui, t, info, hot) {
     ctx.textAlign = 'left';
     ctx.fillText(line, lx + ss * 2.6, ly + u * 0.05);
   }
-  return [play, levels];
+  const top = Math.max(10, Math.min(ui.h * 0.03, 22));
+  const sb = buttonH(u);
+  const mute = { id: 'mute', x: ui.w - Math.round(Math.max(10, u * 0.6)) - sb, y: top, w: sb, h: sb };
+  drawButton(ctx, mute, '', { kind: 'soft', icon: info.muted ? 'mute' : 'sound', hot: hot === 'mute' });
+  return [play, levels, mute];
 }
 
 /** Where the title's demo bottles go: below the buttons. */

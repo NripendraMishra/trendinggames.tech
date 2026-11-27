@@ -10,12 +10,16 @@ const G = 2600; // px/s² for grains in the air
 export const LEAN = 0.75; // rad
 
 export function createPours() {
-  return { list: [], stream: [] };
+  // landed: grains that dropped into a bottle since main.js last looked; events: 'tip' (sand starts to run),
+  // 'down' (a bottle is back on the shelf), read and cleared by main.js for the sounds
+  return { list: [], stream: [], landed: 0, events: [] };
 }
 
 export function clearPours(P) {
   P.list.length = 0;
   P.stream.length = 0;
+  P.landed = 0;
+  P.events.length = 0;
 }
 
 /** color = colour index; layers = how many layers move. */
@@ -61,6 +65,7 @@ export function updatePours(P, dt, tubes, spots, poses) {
     if (p.phase === 'lift' && (there || p.t >= MAX_LIFT_T)) {
       p.phase = 'emit';
       p.t = 0;
+      P.events.push({ type: 'tip', i: p.from });
     }
     if (p.phase === 'emit') {
       p.acc += (p.total / emitTime(p.total)) * dt;
@@ -91,7 +96,10 @@ export function updatePours(P, dt, tubes, spots, poses) {
       // the last grain has left the lip: back to the shelf
       p.phase = 'back';
       p.t = 0;
-    } else if (p.phase === 'back' && p.t >= BACK_T) P.list.splice(k, 1);
+    } else if (p.phase === 'back' && p.t >= BACK_T) {
+      P.list.splice(k, 1);
+      P.events.push({ type: 'down', i: p.from });
+    }
   }
   for (let k = P.stream.length - 1; k >= 0; k--) {
     const g = P.stream[k];
@@ -120,6 +128,7 @@ export function updatePours(P, dt, tubes, spots, poses) {
     const s = spots[g.to];
     const vy = (g.vy + G * g.T) / s.cs; // rows/s
     dropIn(tubes[g.to], pourColumn(), -2, Math.max(8, vy), g.c, g.s);
+    P.landed++;
     P.stream.splice(k, 1);
   }
 }

@@ -1,8 +1,9 @@
 import './style.css';
 import { COL, SAND, TXT } from './theme.js';
 import { LEVELS, DEMO } from './levels.js';
-import { COLORS, createGame, pour, undo, canPour, corked, status, limits, starsFor } from './sim.js';
-import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube } from './sand.js';
+import { CAP, COLORS, createGame, pour, undo, canPour, corked, status, limits, starsFor } from './sim.js';
+import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube, PER_LAYER, WALL } from './sand.js';
+import { setMuted, setSceneVolume, setSand, sfx } from './sound.js';
 import { createPours, clearPours, startPour, updatePours, busy, poseTarget, drawStream, STREAM_G } from './pour.js';
 import { layout, hitSpot, drawBackdrop, drawBottleShadow, drawBottle } from './render.js';
 import { drawTopBar, drawCard, drawTitle, titleDemoArea, drawSelect, hitButton, createFx, burst, updateFx, drawFx } from './ui.js';
@@ -15,15 +16,16 @@ const colorIndex = (letter) => COLORS.indexOf(letter) + 1;
 const N = LEVELS.length;
 const SAVE_KEY = TXT.saveKey;
 
-// ---------- saved progress: best stars per level and the last level played ----------
+// ---------- saved progress: best stars per level, the last level played and mute ----------
 function loadProgress() {
-  const fresh = { stars: Array(N).fill(0), last: 0 };
+  const fresh = { stars: Array(N).fill(0), last: 0, muted: false };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!s || typeof s !== 'object') return fresh;
     return {
       stars: fresh.stars.map((_, i) => (Array.isArray(s.stars) && Number.isInteger(s.stars[i]) && s.stars[i] >= 0 && s.stars[i] <= 3 ? s.stars[i] : 0)),
       last: Number.isInteger(s.last) && s.last >= 0 && s.last < N ? s.last : 0,
+      muted: s.muted === true,
     };
   } catch {
     return fresh;
@@ -37,6 +39,7 @@ function saveProgress() {
   }
 }
 const progress = loadProgress();
+setMuted(progress.muted);
 /** Levels open to play: the first one, plus every level after one with at least 1 star. */
 function unlockedCount() {
   let n = 1;
@@ -105,6 +108,7 @@ function startLevel(i) {
 
 function go(s) {
   screen = s;
+  setSceneVolume(s === 'title' ? 0.35 : 1);
   screenT = 0;
   paused = false;
   hotButton = null;
@@ -125,11 +129,15 @@ function tap(i) {
   if (i < 0 || i >= tubes.length || busy(P, tubes, i)) return;
   const pickable = (k) => game.bottles[k].length > 0 && !corked(game.bottles[k]);
   if (picked < 0) {
-    if (pickable(i)) picked = i;
+    if (pickable(i)) {
+      picked = i;
+      sfx.pick();
+    } else sfx.nope();
     return;
   }
   if (picked === i) {
     picked = -1;
+    sfx.down();
     return;
   }
   if (canPour(game, picked, i)) {
@@ -139,7 +147,9 @@ function tap(i) {
     return;
   }
   // can't pour there: pick that bottle instead
+  sfx.down();
   picked = pickable(i) ? i : -1;
+  if (picked >= 0) sfx.pick();
 }
 
 /** Takes the last pour back (the sand pours back); the move stays spent. Only while nothing is pouring. */
@@ -148,6 +158,13 @@ function undoMove() {
   const m = undo(game);
   startPour(P, m.to, m.from, colorIndex(m.color), m.n);
   picked = -1;
+  sfx.undo();
+}
+
+function toggleMute() {
+  progress.muted = !progress.muted;
+  setMuted(progress.muted);
+  saveProgress();
 }
 
 function setPaused(on) {
@@ -158,8 +175,12 @@ function setPaused(on) {
 }
 
 function press(id) {
+  if (id !== 'undo' && !(id.startsWith('level:') && Number(id.slice(6)) >= unlockedCount())) sfx.click();
+  else if (id.startsWith('level:')) sfx.nope();
   if (id.startsWith('level:')) return startLevel(Number(id.slice(6)));
   switch (id) {
+    case 'mute':
+      return toggleMute();
     case 'play':
       return startLevel(continueLevel());
     case 'levels':
@@ -202,6 +223,7 @@ canvas.addEventListener('pointermove', (e) => {
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (k === 'm') return toggleMute();
   if (screen === 'title') {
     if (k === 'enter' || k === ' ') press('play');
     else if (k === 'l') press('levels');
@@ -255,7 +277,10 @@ function checkEnd() {
   endKind = s;
   endT = 0;
   picked = -1;
-  if (s !== 'won') shake = 1;
+  if (s !== 'won') {
+    shake = 1;
+    sfx.lose();
+  }
   // horror: the jump scare will start here (step 7)
 }
 
@@ -265,6 +290,7 @@ function updateEnding(dt) {
   // sand bursts out of the corked bottles once the last cork is in
   if (won && endT - dt < 0.45 && endT >= 0.45) {
     for (const s of lay.spots) burst(fx, s.x + s.w / 2, s.y - s.cs * 3, 14, s.cs * 0.9);
+    sfx.win();
   }
   if (endT < (won ? 1.25 : 0.9)) return;
   phase = 'result';
@@ -276,7 +302,7 @@ function updateEnding(dt) {
       progress.stars[levelIndex] = stars;
       saveProgress();
     }
-    result = { won, stars, best: before > 0 && stars > before, moves: game.moves, par: L.par, t: 0 };
+    result = { won, stars, best: before > 0 && stars > before, moves: game.moves, par: L.par, t: 0, chimed: 0, bestRung: false };
   } else result = { won, kind: endKind, t: 0 };
 }
 
@@ -335,6 +361,7 @@ function updateBot(dt) {
       for (const s of lay.spots) burst(fx, s.x + s.w / 2, s.y - s.cs * 3, 8, s.cs * 0.9);
       bot.step++;
       bot.wait = 2.2;
+      sfx.win();
       return;
     }
     setBoard(DEMO.level);
@@ -369,6 +396,7 @@ function update(dt) {
   screenT += dt;
   if (paused) {
     pauseT += dt;
+    setSand(0, 0, 0, dt);
     return; // everything stands still
   }
   time += dt;
@@ -381,11 +409,19 @@ function update(dt) {
     poses[i].dx += (want.dx - poses[i].dx) * k;
     poses[i].lift += (want.lift - poses[i].lift) * k;
     poses[i].lean += (want.lean - poses[i].lean) * k;
-    // a finished bottle gets its cork once its sand is in
-    if (corked(game.bottles[i]) && !busy(P, tubes, i)) corks[i] = Math.min(1, corks[i] + dt / 0.4);
-    else corks[i] = 0;
+    // a finished bottle gets its cork once its sand is in (pop when it lands)
+    if (corked(game.bottles[i]) && !busy(P, tubes, i)) {
+      const was = corks[i];
+      corks[i] = Math.min(1, corks[i] + dt / 0.4);
+      if (was < 0.55 && corks[i] >= 0.55) sfx.cork(corks.filter((c) => c >= 0.55).length);
+    } else corks[i] = 0;
   }
   updatePours(P, dt, tubes, lay.spots, poses);
+  for (const ev of P.events) {
+    if (ev.type === 'tip') sfx.tip();
+    else if (ev.type === 'down') sfx.down();
+  }
+  P.events.length = 0;
   acc += dt;
   while (acc >= STEP) {
     for (const t of tubes) {
@@ -394,13 +430,38 @@ function update(dt) {
     }
     acc -= STEP;
   }
+  updateSandSound(dt);
   updateFx(fx, dt);
+  if (shake > 0.15 && Math.random() < dt * 30) sfx.clink();
   shake = Math.max(0, shake - dt * 1.8);
   if (screen === 'game') {
     checkEnd();
     if (phase === 'ending') updateEnding(dt);
-    if (phase === 'result') result.t += dt;
+    if (phase === 'result') {
+      result.t += dt;
+      // a chime as each star pops in, then the "new best" sparkle
+      if (result.won) {
+        while (result.chimed < result.stars && result.t >= 0.35 + result.chimed * 0.3 + 0.12) sfx.star(result.chimed++);
+        if (result.best && !result.bestRung && result.t >= 1.3) {
+          result.bestRung = true;
+          sfx.newBest();
+        }
+      }
+    }
   }
+}
+
+/** The sand's hiss and patter follow the grains: how many are in the air and how many just landed. */
+function updateSandSound(dt) {
+  const target = P.list.length ? P.list[P.list.length - 1].to : -1;
+  let fill = 0;
+  if (target >= 0) {
+    let n = 0;
+    for (const v of tubes[target].grid) if (v && v !== WALL) n++;
+    fill = n / (PER_LAYER * CAP);
+  }
+  setSand(P.stream.length, P.landed, fill, dt);
+  P.landed = 0;
 }
 
 function drawBoard() {
@@ -430,7 +491,7 @@ function draw() {
   drawBackdrop(ctx, ui.w, ui.h, lay.shelves);
   drawBoard();
   if (screen === 'title') {
-    buttons = drawTitle(ctx, ui, TXT, { total: totalStars(), max: N * 3 }, hot);
+    buttons = drawTitle(ctx, ui, TXT, { total: totalStars(), max: N * 3, muted: progress.muted }, hot);
     return;
   }
   const L = limits(game.level);
@@ -444,6 +505,7 @@ function draw() {
       stars: starsFor(game.level, game.moves),
       undoLabel: TXT.undo,
       canUndo: phase === 'play' && game.history.length > 0 && !P.list.length && !P.stream.length,
+      muted: progress.muted,
     },
     phase === 'play' && !paused ? hot : null,
   );
@@ -464,7 +526,17 @@ requestAnimationFrame(frame);
 
 // for testing from the console / scripts
 if (import.meta.env.DEV) {
+  // every sound effect is logged with its time, so tests can check what played
+  const soundLog = [];
+  for (const k of Object.keys(sfx)) {
+    const f = sfx[k];
+    sfx[k] = (...args) => {
+      soundLog.push([k, Math.round(performance.now())]);
+      return f(...args);
+    };
+  }
   window.__sp = {
+    soundLog,
     get game() {
       return game;
     },
