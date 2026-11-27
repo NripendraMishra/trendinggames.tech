@@ -5,7 +5,7 @@ let ac = null;
 let master = null;
 let noiseBuf = null;
 let muted = false;
-const VOLUME = 0.5;
+const VOLUME = 1;
 
 export function initAudio() {
   if (!ac) {
@@ -14,7 +14,14 @@ export function initAudio() {
     ac = new AC();
     master = ac.createGain();
     master.gain.value = muted ? 0 : VOLUME;
-    master.connect(ac.destination);
+    // a gentle limiter: holds down only the loudest moments (many sounds at once), so nothing clips
+    const limit = ac.createDynamicsCompressor();
+    limit.threshold.value = -8;
+    limit.knee.value = 6;
+    limit.ratio.value = 12;
+    limit.attack.value = 0.001;
+    limit.release.value = 0.15;
+    master.connect(limit).connect(ac.destination);
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -69,9 +76,9 @@ export const sfx = {
     const t = now();
     if (t === null) return;
     const p = 0.9 + Math.random() * 0.2;
-    tone(560 * p, t, 0.09, { vol: 0.14, slideTo: 500 * p });
-    tone(560 * p, t + 0.12, 0.11, { vol: 0.14, slideTo: 470 * p });
-    noise(t + 0.02, 0.45, { vol: 0.12, freq: 300, slideTo: 1400, q: 0.8 });
+    tone(560 * p, t, 0.09, { vol: 0.32, slideTo: 500 * p });
+    tone(560 * p, t + 0.12, 0.11, { vol: 0.32, slideTo: 470 * p });
+    noise(t + 0.02, 0.45, { vol: 0.28, freq: 300, slideTo: 1400, q: 0.8 });
   },
   crash() {
     const t = now();
@@ -83,27 +90,27 @@ export const sfx = {
   heartLost() {
     const t = now();
     if (t === null) return;
-    tone(440, t + 0.06, 0.12, { type: 'triangle', vol: 0.18 });
-    tone(330, t + 0.18, 0.2, { type: 'triangle', vol: 0.18 });
+    tone(440, t + 0.06, 0.12, { type: 'triangle', vol: 0.4 });
+    tone(330, t + 0.18, 0.2, { type: 'triangle', vol: 0.4 });
   },
   win() {
     const t = now();
     if (t === null) return;
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.22, { type: 'triangle', vol: 0.2 }));
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.22, { type: 'triangle', vol: 0.42 }));
   },
   lose() {
     const t = now();
     if (t === null) return;
-    [392, 330, 262].forEach((f, i) => tone(f, t + i * 0.16, 0.3, { type: 'triangle', vol: 0.18 }));
+    [392, 330, 262].forEach((f, i) => tone(f, t + i * 0.16, 0.3, { type: 'triangle', vol: 0.44 }));
   },
   star(i) {
     const t = now();
     if (t === null) return;
-    tone([880, 1109, 1319][i] ?? 880, t, 0.18, { type: 'triangle', vol: 0.18 });
+    tone([880, 1109, 1319][i] ?? 880, t, 0.18, { type: 'triangle', vol: 0.38 });
   },
   click() {
     const t = now();
     if (t === null) return;
-    tone(900, t, 0.05, { type: 'triangle', vol: 0.15 });
+    tone(900, t, 0.05, { type: 'triangle', vol: 0.32 });
   },
 };
