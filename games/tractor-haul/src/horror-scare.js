@@ -76,7 +76,7 @@ export function draw(ctx, ui, game, endReal, state) {
   const amp = Math.min(w, h) * 0.035 * (s < 0.6 ? 1 : Math.max(0.15, 1 - (s - 0.6) * 1.6));
   const cx = w / 2 + (Math.random() * 2 - 1) * amp;
   const cy = h * 0.52 + (Math.random() * 2 - 1) * amp;
-  const R = Math.min(w * 0.44, h * 0.6) * scale;
+  const R = Math.min(w * (h > w ? 0.62 : 0.44), h * 0.6) * scale; // upright phone: wider than the screen, the face still fits
 
   ctx.save();
   ctx.translate(cx, cy);

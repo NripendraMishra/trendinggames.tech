@@ -269,7 +269,7 @@ const NIGHT = {
     needA: 'Bring at least ',
     needB: ' whole pumpkins… or stay here forever.',
     spillTip: 'Hard bumps and jumps crack them. Slow down…',
-    hint: 'Hard bumps crack pumpkins… and something is watching.',
+    hint: 'Bumps crack pumpkins… it’s watching.',
   },
 };
 

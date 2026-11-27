@@ -23,8 +23,9 @@
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "item": { "@type": "VideoGame", "name": "Spice Belt", "url": "https://trendinggames.tech/spice-belt/", "genre": "Puzzle", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/spice-belt.jpg" } },
           { "@type": "ListItem", "position": 2, "item": { "@type": "VideoGame", "name": "Tractor Haul", "url": "https://trendinggames.tech/tractor-haul/", "genre": "Driving", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/tractor-haul.jpg" } },
-          { "@type": "ListItem", "position": 3, "item": { "@type": "VideoGame", "name": "Trap Temple", "url": "https://trendinggames.tech/trap-temple/", "genre": "Platformer", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/trap-temple.jpg" } },
-          { "@type": "ListItem", "position": 4, "item": { "@type": "VideoGame", "name": "Rickshaw Jam", "url": "https://trendinggames.tech/rickshaw-jam/", "genre": "Puzzle", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/rickshaw-jam.jpg" } }
+          { "@type": "ListItem", "position": 3, "item": { "@type": "VideoGame", "name": "Tractor Haul Horror", "url": "https://trendinggames.tech/tractor-haul/horror/", "genre": ["Horror", "Driving"], "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/tractor-haul-horror.jpg" } },
+          { "@type": "ListItem", "position": 4, "item": { "@type": "VideoGame", "name": "Trap Temple", "url": "https://trendinggames.tech/trap-temple/", "genre": "Platformer", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/trap-temple.jpg" } },
+          { "@type": "ListItem", "position": 5, "item": { "@type": "VideoGame", "name": "Rickshaw Jam", "url": "https://trendinggames.tech/rickshaw-jam/", "genre": "Puzzle", "gamePlatform": "Web browser", "image": "https://trendinggames.tech/img/rickshaw-jam.jpg" } }
         ]
       }
     </script>
@@ -136,6 +137,19 @@
         font-size: 12px;
         font-weight: 800;
       }
+      /* horror versions: the same game at night */
+      .card.horror {
+        background: #150c0b;
+      }
+      a.card.horror:hover,
+      a.card.horror:focus-visible {
+        border-color: rgba(255, 90, 40, 0.65);
+      }
+      .badge.horror,
+      .card.horror .play {
+        background: #d8401c;
+        color: #fff3dc;
+      }
       .body {
         display: flex;
         flex-direction: column;
@@ -239,6 +253,19 @@
             <h2>Tractor Haul</h2>
             <p>Drive your tractor over bumpy hills and shaky bridges to the barn. Too fast and the pumpkins crack: deliver them whole!</p>
             <div class="tags"><span>Driving</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+            <span class="play">Play</span>
+          </div>
+        </a>
+
+        <a class="card horror" href="/tractor-haul/horror/">
+          <div class="thumb">
+            <img src="/img/tractor-haul-horror.jpg" width="640" height="360" alt="Tractor Haul Horror: a rusty tractor with glowing jack-o'-lanterns crossing a plank bridge under a full moon" />
+            <span class="badge horror">Horror</span>
+          </div>
+          <div class="body">
+            <h2>Tractor Haul Horror</h2>
+            <p>The same haul, at night. Drive a rusty tractor through a haunted farm and keep your glowing pumpkins whole. Lose them, and something comes for you…</p>
+            <div class="tags"><span>Horror</span><span>Driving</span><span>20 levels</span><span>Phone &amp; PC</span></div>
             <span class="play">Play</span>
           </div>
         </a>

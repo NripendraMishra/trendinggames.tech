@@ -3,7 +3,7 @@
 //
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, img/   ← from site/ (+ generated sitemap)
-//   tractor-haul/                                            ← games/tractor-haul build
+//   tractor-haul/                                            ← games/tractor-haul build (+ horror/ version)
 //   trap-temple/                                             ← games/trap-temple build
 //   rickshaw-jam/                                            ← games/rickshaw-jam build
 // The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
@@ -17,6 +17,8 @@ const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
 const GAMES = ['spice-belt', 'tractor-haul', 'trap-temple', 'rickshaw-jam'];
+// horror versions: a second page inside the game's own build
+const HORROR = ['tractor-haul'];
 
 // only on the real domain — local previews of site-dist must not count as visits
 const GA_TAG = `    <script>
@@ -59,7 +61,8 @@ for (const file of htmlFiles(OUT)) {
 // sitemap
 const d = new Date();
 const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // local date
-const urls = ['/', ...GAMES.map((g) => `/${g}/`)];
+const urls = ['/', ...GAMES.map((g) => `/${g}/`), ...HORROR.map((g) => `/${g}/horror/`)];
+for (const g of HORROR) if (!fs.existsSync(path.join(OUT, g, 'horror', 'index.html'))) throw new Error(`no horror page in ${g}`);
 fs.writeFileSync(
   path.join(OUT, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>
