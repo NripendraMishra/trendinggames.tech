@@ -135,6 +135,11 @@ export const NORMAL = {
     spilled: 'Too many lost!',
     crack: 'CRACK!',
     chooseLevel: 'Choose a level',
+    crashSub: ['The tractor flipped over.', 'Ease off the gas on steep hills.'],
+    needA: 'You need at least ',
+    needB: ' whole pumpkins.',
+    spillTip: 'Hard bumps and jumps crack them: slow down!',
+    hint: 'Hard bumps crack pumpkins!',
   },
 };
 
@@ -257,8 +262,14 @@ const NIGHT = {
     title: 'Tractor Haul Horror',
     tagline: 'Haul the pumpkins through the night. Don’t lose them…',
     won: 'You made it…',
-    crashed: 'Crashed…',
-    spilled: 'Too many lost…',
+    crashed: 'LOST',
+    spilled: 'LOST',
+    chooseLevel: 'Choose your grave',
+    crashSub: ['The tractor rolled over in the dark.', 'Ease off the gas on steep hills…'],
+    needA: 'Bring at least ',
+    needB: ' whole pumpkins… or stay here forever.',
+    spillTip: 'Hard bumps and jumps crack them. Slow down…',
+    hint: 'Hard bumps crack pumpkins… and something is watching.',
   },
 };
 

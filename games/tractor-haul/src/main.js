@@ -9,6 +9,7 @@ import { createFx, spawnCrack, spawnConfetti, spawnPuff, updateFx, clearFx, shak
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint, layoutPedals, drawPedals } from './ui.js';
 import { COL, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
+import * as NightScare from './horror-scare.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -203,8 +204,8 @@ function rawScreen() {
       title: crashed ? TXT.crashed : TXT.spilled,
       titleColor: UI.red,
       sub: crashed
-        ? ['The tractor flipped over.', 'Ease off the gas on steep hills.']
-        : [`You need at least ${L.need} whole pumpkins.`, 'Hard bumps and jumps crack them: slow down!'],
+        ? TXT.crashSub
+        : [`${TXT.needA}${L.need}${TXT.needB}`, TXT.spillTip],
       buttons: [
           { label: 'Try Again', action: 'restart', primary: true },
           { label: 'Levels', action: 'levels' },
@@ -321,6 +322,7 @@ function update(dt) {
     endReal += dt;
     if (state === 'play' && endReal >= RESULT_DELAY) state = 'result';
   }
+  if (HORROR) state = NightScare.step(state, game, endReal);
 
   // camera: aimed at the tractor with a ~0.25 s lag, lead room ahead in the driving direction,
   // and a slight zoom-out at speed so more of the road ahead is visible
@@ -431,7 +433,7 @@ function draw() {
   if (state === 'play' && input.touchMode) drawPedals(ctx, input.pedals, { gas: input.gas, brake: input.brake });
   if (state === 'play' && levelIndex === 0 && !game.started) {
     const how = input.touchMode ? 'Hold GAS to drive.' : 'Hold → or D to drive.';
-    drawHint(ctx, ui, `${how} Hard bumps crack pumpkins!`, 1, input.touchMode ? ui.h * 0.42 : null);
+    drawHint(ctx, ui, `${how} ${TXT.hint}`, 1, input.touchMode ? ui.h * 0.42 : null);
   }
   if (state === 'select') {
     drawLevels(ctx, ui, levelGrid(), {
@@ -447,6 +449,7 @@ function draw() {
     if (s) drawPanel(ctx, ui, { ...s, hover });
   }
   drawIcons(ctx, icons(), { muted: progress.muted, showPause: state === 'play' });
+  if (HORROR) NightScare.draw(ctx, ui, game, endReal, state);
 }
 
 // HUD pumpkins: whole ones first, then lost ones in the order they went; a just-lost one flashes

@@ -10,6 +10,7 @@ let timer = 0;
 
 export function start(kit) {
   K = kit;
+  hushed = false;
   ambience();
   eng = makeEngine();
   nextEvent = K.ac.currentTime + 5 + Math.random() * 5;
@@ -206,6 +207,7 @@ export function setEngine(rpm, load, on) {
   eng.rattle.gain.setTargetAtTime(r, t, 0.15);
   eng.chop.g.gain.setTargetAtTime(r, t, 0.15);
   eng.filter.frequency.setTargetAtTime(190 + load * 220 + rpm * 150, t, 0.15);
+  if (hushed) on = false;
   eng.out.gain.setTargetAtTime(on ? 0.055 + load * 0.022 : 0, t, on ? 0.15 : 0.05);
 }
 
@@ -254,8 +256,113 @@ export function win() {
   });
 }
 
-/** Clashing pairs of notes (tritones) sliding down, over a low rumble. */
+// ---------- losing: a dread swell at the crash, the scream with the jump scare, the sting under "LOST" ----------
+let hushed = false;
+/** While hushed (from the crash until the next run) the engine stays silent, so the scream comes out of quiet. */
+export function hush(on) {
+  hushed = on;
+  if (on && eng) eng.out.gain.setTargetAtTime(0, K.ac.currentTime, 0.04);
+}
+
+/** At the crash / spill: the engine dies and a low swell rises, the calm before the scare. */
 export function fail() {
+  const { ac, master, tone } = K;
+  hush(true);
+  const t = ac.currentTime;
+  const src = ac.createBufferSource();
+  src.buffer = longNoise(1);
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(120, t);
+  lp.frequency.exponentialRampToValueAtTime(700, t + 0.4);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.35, t + 0.38);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(master);
+  src.start(t);
+  src.stop(t + 0.5);
+  tone('sine', 55, 48, 0.42, 0.25);
+}
+
+/** The jump scare: a hoarse, wavering scream (three rough voices through vowel formants) on a heavy hit. */
+export function scream() {
+  if (!K) return;
+  const { ac, master, tone } = K;
+  const t = ac.currentTime;
+  const dur = 1.2;
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.4, t + 0.025);
+  out.gain.setValueAtTime(0.4, t + 0.5);
+  out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const grit = ac.createWaveShaper(); // soft clipping makes the voice tear
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 511.5) - 1) * 3.5);
+  grit.curve = curve;
+  const voice = ac.createGain();
+  voice.gain.value = 0.5;
+  voice.connect(grit);
+  for (const [f, q, g] of [
+    [850, 5, 1],
+    [1300, 7, 0.65],
+    [2600, 9, 0.35],
+  ]) {
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    const bg = ac.createGain();
+    bg.gain.value = g * 2.2;
+    grit.connect(bp);
+    bp.connect(bg);
+    bg.connect(out);
+  }
+  // pitch: jumps up, wavers, sags as the breath runs out
+  const vib = ac.createOscillator();
+  vib.frequency.value = 7.5;
+  const vibAmt = ac.createGain();
+  vibAmt.gain.value = 28;
+  vib.connect(vibAmt);
+  for (const det of [1, 1.013, 0.988]) {
+    const o = ac.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(480 * det, t);
+    o.frequency.exponentialRampToValueAtTime(940 * det, t + 0.09);
+    o.frequency.linearRampToValueAtTime(860 * det, t + 0.55);
+    o.frequency.exponentialRampToValueAtTime(560 * det, t + dur);
+    vibAmt.connect(o.frequency);
+    o.connect(voice);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+  vib.start(t);
+  vib.stop(t + dur + 0.02);
+  // breath: hiss in the upper formant
+  const src = ac.createBufferSource();
+  src.buffer = longNoise(2);
+  const hp = ac.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.frequency.value = 2000;
+  hp.Q.value = 1.2;
+  const ng = ac.createGain();
+  ng.gain.value = 0.35;
+  src.connect(hp);
+  hp.connect(ng);
+  ng.connect(out);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+  out.connect(master);
+  // the hit under it
+  tone('sine', 95, 30, 0.6, 0.6);
+  squelch(0.25, 2400, 300, 1, 0.5);
+}
+
+/** Under the dripping "LOST": clashing pairs of notes (tritones) sliding down, over a low rumble. */
+export function lost() {
+  if (!K) return;
   const { tone } = K;
   [
     [311, 440],

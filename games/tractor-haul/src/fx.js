@@ -2,7 +2,8 @@
 // dust from the wheels and exhaust smoke.
 // World units (metres, y up) like the physics; pop-up text is drawn in the screen pass.
 
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as NightUI from './horror-ui.js';
 
 export function createFx() {
   return { bits: [], pops: [], puffs: [], shake: 0 };
@@ -117,6 +118,7 @@ export function drawFx(ctx, fx) {
 
 /** "CRACK!" pop-ups, in the screen pass. toScreen(x, y) → CSS px; u = UI unit. */
 export function drawPops(ctx, fx, toScreen, u) {
+  if (HORROR) return NightUI.drawPops(ctx, fx, toScreen, u);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

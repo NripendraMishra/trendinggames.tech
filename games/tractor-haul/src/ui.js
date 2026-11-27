@@ -1,6 +1,7 @@
 // Screens and HUD for Tractor Haul. All sizes are CSS pixels (the caller sets the dpr transform).
 
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as NightUI from './horror-ui.js';
 
 export const UI = {
   text: COL.uiText,
@@ -92,6 +93,7 @@ export function layoutButtons(ui, items, top) {
 }
 
 function drawButtons(ctx, buttons, hover) {
+  if (HORROR) return NightUI.drawButtons(ctx, buttons, hover);
   for (const b of buttons) {
     const hot = hover && hover.action === b.action && hover.arg === b.arg;
     ctx.fillStyle = b.primary ? (hot ? COL.uiGoldHot : UI.gold) : hot ? `rgba(${COL.creamRgb},0.28)` : `rgba(${COL.creamRgb},0.16)`;
@@ -128,6 +130,7 @@ export function drawPanel(ctx, ui, opts) {
   ctx.save();
   ctx.translate(cx, ty);
   if (opts.time) ctx.rotate(Math.sin(opts.time * 2) * 0.025);
+  if (HORROR) ctx.globalAlpha = NightUI.panelTitle(ctx, opts, ts);
   ctx.lineWidth = Math.max(3, ts * 0.12);
   ctx.strokeStyle = COL.titleStroke;
   ctx.strokeText(opts.title, 0, 0);
@@ -195,6 +198,7 @@ export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalSta
     const i = t.arg;
     const open = i < unlocked;
     const hot = (hover && hover.action === 'level' && hover.arg === i) || sel === i;
+    if (HORROR && NightUI.tombstone(ctx, t, { open, hot, picked: sel === i, stars: stars[i] }, drawStar, starFill)) continue;
     ctx.fillStyle = !open ? `rgba(${COL.creamRgb},0.07)` : hot ? COL.tileHot : `rgba(${COL.creamRgb},0.15)`;
     rr(ctx, t.x, t.y, t.w, t.h, t.w * 0.16);
     ctx.fill();
@@ -225,6 +229,7 @@ export function drawLevels(ctx, ui, { tiles, back }, { stars, unlocked, totalSta
     for (let k = 0; k < 3; k++) drawStar(ctx, cx + (k - 1) * r * 2.3, t.y + t.h * 0.76, r, starFill(stars[i], k));
   }
 
+  if (HORROR) return NightUI.drawButtons(ctx, [back], hover);
   const hotBack = hover && hover.action === 'title';
   ctx.fillStyle = hotBack ? `rgba(${COL.creamRgb},0.28)` : `rgba(${COL.creamRgb},0.16)`;
   rr(ctx, back.x, back.y, back.w, back.h, back.h * 0.3);
@@ -289,6 +294,7 @@ export function drawIcons(ctx, icons, { muted, showPause }) {
 
 function pumpkinIcon(ctx, x, y, r, state, flash = 0) {
   // state: 'ok' | 'cracked' | 'lost' (fell out); flash 1 → 0 right after it was lost
+  if (HORROR) return NightUI.pumpkinIcon(ctx, x, y, r, state, flash);
   if (flash > 0) {
     ctx.fillStyle = `rgba(${COL.lostFlashRgb},${0.75 * flash})`;
     ctx.beginPath();

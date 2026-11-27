@@ -19,6 +19,7 @@ const mod = (a, n) => ((a % n) + n) % n;
 
 let T = 0;
 export const setTime = (t) => (T = t);
+export const time = () => T;
 
 /** Candle flicker 0..1: mostly bright, wavering, with the odd quick dip. */
 const flicker = (seed) => {
