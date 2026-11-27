@@ -1,17 +1,19 @@
-// On-screen controls, drawn in the canvas (CSS px): round buttons, stars, the result card and the little bursts
-// of sand when a level is sorted. Buttons are plain rects { id, x, y, w, h }; main.js hit-tests them.
-import { COL } from './theme.js';
+// On-screen controls and screens, drawn in the canvas (CSS px): buttons, stars, the top bar, cards (result and
+// pause), the title and the level select, and the little bursts of sand when a level is sorted.
+// Buttons are plain rects { id, x, y, w, h }; every draw function returns the buttons it drew and main.js
+// hit-tests them.
+import { COL, SAND } from './theme.js';
 
 const FONT = 'system-ui, "Segoe UI", sans-serif';
 export const unit = (ui) => Math.max(14, Math.min(26, Math.min(ui.w, ui.h) * 0.035));
 
 export const hitButton = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
-/** kind 'main' (orange) or 'soft' (cream). icon: 'undo' | 'retry' | 'next' | null. */
+/** kind 'main' (orange) or 'soft' (cream). icon: 'undo' | 'retry' | 'next' | 'pause' | 'play' | 'grid' | 'home' | null. */
 export function drawButton(ctx, b, label, { kind = 'main', icon = null, off = false, hot = false } = {}) {
   const main = kind === 'main';
   ctx.save();
-  ctx.globalAlpha = off ? 0.4 : 1;
+  ctx.globalAlpha *= off ? 0.4 : 1;
   const r = Math.min(b.h / 2, b.w / 2);
   const press = hot && !off ? 1 : 0;
   // a darker edge under the button gives it some depth
@@ -27,11 +29,17 @@ export function drawButton(ctx, b, label, { kind = 'main', icon = null, off = fa
   ctx.lineWidth = Math.max(1.5, b.h * 0.05);
   ctx.stroke();
   const ink = main ? COL.buttonText : COL.buttonSoftText;
-  const fs = Math.round(b.h * 0.42);
+  let fs = Math.round(b.h * 0.42);
   ctx.font = `800 ${fs}px ${FONT}`;
-  const tw = label ? ctx.measureText(label).width : 0;
   const is = icon ? b.h * 0.42 : 0;
   const gap = icon && label ? b.h * 0.18 : 0;
+  let tw = label ? ctx.measureText(label).width : 0;
+  const room = b.w - b.h * 0.6 - is - gap;
+  if (label && tw > room) {
+    fs = Math.max(9, Math.floor((fs * room) / tw));
+    ctx.font = `800 ${fs}px ${FONT}`;
+    tw = ctx.measureText(label).width;
+  }
   let x = b.x + b.w / 2 - (tw + is + gap) / 2;
   const cy = b.y + b.h / 2 + press * b.h * 0.04;
   if (icon) {
@@ -47,7 +55,17 @@ export function drawButton(ctx, b, label, { kind = 'main', icon = null, off = fa
   ctx.restore();
 }
 
-function drawIcon(ctx, icon, x, y, s, ink) {
+function arrowHead(ctx, ex, ey, t, h) {
+  const [tx, ty, nx, ny] = [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)];
+  ctx.beginPath();
+  ctx.moveTo(ex + tx * h * 0.6, ey + ty * h * 0.6);
+  ctx.lineTo(ex - tx * h * 0.25 + nx * h * 0.6, ey - ty * h * 0.25 + ny * h * 0.6);
+  ctx.lineTo(ex - tx * h * 0.25 - nx * h * 0.6, ey - ty * h * 0.25 - ny * h * 0.6);
+  ctx.closePath();
+  ctx.fill();
+}
+
+export function drawIcon(ctx, icon, x, y, s, ink) {
   ctx.save();
   ctx.strokeStyle = ink;
   ctx.fillStyle = ink;
@@ -62,17 +80,7 @@ function drawIcon(ctx, icon, x, y, s, ink) {
     ctx.beginPath();
     ctx.arc(x, y, r, a0, a1);
     ctx.stroke();
-    const ex = x + Math.cos(a1) * r;
-    const ey = y + Math.sin(a1) * r;
-    const t = a1 + Math.PI / 2; // direction of travel at the end
-    const h = s * 0.36;
-    const [tx, ty, nx, ny] = [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)];
-    ctx.beginPath();
-    ctx.moveTo(ex + tx * h * 0.6, ey + ty * h * 0.6);
-    ctx.lineTo(ex - tx * h * 0.25 + nx * h * 0.6, ey - ty * h * 0.25 + ny * h * 0.6);
-    ctx.lineTo(ex - tx * h * 0.25 - nx * h * 0.6, ey - ty * h * 0.25 - ny * h * 0.6);
-    ctx.closePath();
-    ctx.fill();
+    arrowHead(ctx, x + Math.cos(a1) * r, y + Math.sin(a1) * r, a1 + Math.PI / 2, s * 0.36);
   } else if (icon === 'undo') {
     // a curved arrow turning back to the left
     const a0 = -Math.PI * 0.95;
@@ -80,16 +88,7 @@ function drawIcon(ctx, icon, x, y, s, ink) {
     ctx.beginPath();
     ctx.arc(x, y, r, a0, a1);
     ctx.stroke();
-    const ax = x + Math.cos(a0) * r;
-    const ay = y + Math.sin(a0) * r;
-    const t = a0 - Math.PI / 2; // tangent at the start, pointing backwards along the arc
-    const h = s * 0.3;
-    ctx.beginPath();
-    ctx.moveTo(ax + Math.cos(t) * h * 0.2, ay + Math.sin(t) * h * 0.2);
-    ctx.lineTo(ax + Math.cos(t + 2.4) * h, ay + Math.sin(t + 2.4) * h);
-    ctx.lineTo(ax + Math.cos(t - 2.4) * h, ay + Math.sin(t - 2.4) * h);
-    ctx.closePath();
-    ctx.fill();
+    arrowHead(ctx, x + Math.cos(a0) * r, y + Math.sin(a0) * r, a0 - Math.PI / 2, s * 0.36);
   } else if (icon === 'next') {
     ctx.beginPath();
     ctx.moveTo(x - r * 0.9, y);
@@ -98,6 +97,44 @@ function drawIcon(ctx, icon, x, y, s, ink) {
     ctx.lineTo(x + r * 0.9, y);
     ctx.lineTo(x + r * 0.2, y + r * 0.7);
     ctx.stroke();
+  } else if (icon === 'pause') {
+    ctx.fillRect(x - r * 0.75, y - r * 0.9, r * 0.5, r * 1.8);
+    ctx.fillRect(x + r * 0.25, y - r * 0.9, r * 0.5, r * 1.8);
+  } else if (icon === 'play') {
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.6, y - r * 0.95);
+    ctx.lineTo(x + r * 0.95, y);
+    ctx.lineTo(x - r * 0.6, y + r * 0.95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (icon === 'grid') {
+    const c = r * 0.78;
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+      ctx.beginPath();
+      ctx.roundRect(x + dx * c * 0.62 - c * 0.48, y + dy * c * 0.62 - c * 0.48, c * 0.96, c * 0.96, c * 0.2);
+      ctx.fill();
+    }
+  } else if (icon === 'home') {
+    ctx.beginPath();
+    ctx.moveTo(x - r, y - r * 0.05);
+    ctx.lineTo(x, y - r);
+    ctx.lineTo(x + r, y - r * 0.05);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(x - r * 0.68, y - r * 0.2, r * 1.36, r * 1.15, r * 0.12);
+    ctx.fill();
+  } else if (icon === 'lock') {
+    ctx.lineWidth = Math.max(1.5, s * 0.13);
+    ctx.beginPath();
+    ctx.arc(x, y - r * 0.15, r * 0.55, Math.PI, 0);
+    ctx.lineTo(x + r * 0.55, y + r * 0.1);
+    ctx.moveTo(x - r * 0.55, y + r * 0.1);
+    ctx.lineTo(x - r * 0.55, y - r * 0.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(x - r * 0.85, y + r * 0.05, r * 1.7, r * 1.2, r * 0.25);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -134,9 +171,12 @@ export function drawStars(ctx, x, y, size, lit) {
   for (let i = 0; i < 3; i++) drawStar(ctx, x + (i - 1) * size * 2.3, y, size, Math.max(0, Math.min(1, lit - i)));
 }
 
+/** A rounded corner button size for the current screen. */
+const buttonH = (u) => Math.round(Math.max(36, Math.min(52, u * 2)));
+
 /**
- * The top bar: level name, moves left and a little star meter showing how many stars the moves so far still
- * allow. Returns its buttons.
+ * The top bar while playing: level name, moves left and a little star meter showing how many stars the moves
+ * so far still allow; undo at the top left, restart and pause at the top right. Returns its buttons.
  */
 export function drawTopBar(ctx, ui, info, hot) {
   const u = unit(ui);
@@ -155,29 +195,33 @@ export function drawTopBar(ctx, ui, info, hot) {
   ctx.textAlign = 'left';
   ctx.fillText(line, sx, top + u * 1.6);
   for (let i = 0; i < 3; i++) drawStar(ctx, sx + lw + ss * 1.7 + i * ss * 2.3, top + u * 1.6 + u * 0.47, ss, i < info.stars ? 1 : 0);
-  // undo at the top left, restart at the top right
-  const bh = Math.round(Math.max(36, Math.min(52, u * 2)));
+  const bh = buttonH(u);
   const pad = Math.round(Math.max(10, u * 0.6));
   const undo = { id: 'undo', x: pad, y: top, w: Math.round(bh * 2.6), h: bh };
-  const retry = { id: 'retry', x: ui.w - pad - bh, y: top, w: bh, h: bh };
+  const pause = { id: 'pause', x: ui.w - pad - bh, y: top, w: bh, h: bh };
+  const retry = { id: 'retry', x: pause.x - bh - pad * 0.6, y: top, w: bh, h: bh };
   drawButton(ctx, undo, info.undoLabel, { kind: 'soft', icon: 'undo', off: !info.canUndo, hot: hot === 'undo' });
   drawButton(ctx, retry, '', { kind: 'soft', icon: 'retry', hot: hot === 'retry' });
-  return [undo, retry];
+  drawButton(ctx, pause, '', { kind: 'soft', icon: 'pause', hot: hot === 'pause' });
+  return [undo, retry, pause];
 }
 
 /**
- * The card shown when a level ends. r = { won, title, info, stars, t } (t = seconds since it opened).
- * Returns its buttons.
+ * A card in the middle of a dimmed screen (result, pause). c = { title, bad, sub, stars, info, badge,
+ * buttons: [{ id, label, icon, kind }], t } — t = seconds since it opened; stars = null for no stars.
+ * Buttons with no label are small squares; the others share the rest of the row. Returns its buttons.
  */
-export function drawResult(ctx, ui, r, labels, hot) {
+export function drawCard(ctx, ui, c, hot) {
   const u = unit(ui);
-  const a = Math.min(1, r.t / 0.25);
+  const a = Math.min(1, c.t / 0.22);
   ctx.save();
   ctx.globalAlpha = a;
   ctx.fillStyle = COL.dim;
   ctx.fillRect(0, 0, ui.w, ui.h);
-  const cw = Math.min(ui.w * 0.86, u * 19);
-  const ch = u * (r.won ? 13.2 : 10.6);
+  const bh = Math.round(Math.max(40, Math.min(58, u * 2.3)));
+  const cw = Math.min(ui.w * 0.9, u * 20);
+  const hasStars = c.stars !== null && c.stars !== undefined;
+  const ch = u * 4.2 + (c.sub ? u * 1.4 : 0) + (hasStars ? u * 3.2 : 0) + (c.info ? u * 1.6 : 0) + (c.badge ? u * 1.5 : 0) + bh + u * 2.6;
   const cx = ui.w / 2 - cw / 2;
   const cy = ui.h / 2 - ch / 2 + (1 - a) * u * 2;
   ctx.fillStyle = COL.panel;
@@ -189,33 +233,202 @@ export function drawResult(ctx, ui, r, labels, hot) {
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = r.won ? COL.text : COL.textBad;
+  ctx.fillStyle = c.bad ? COL.textBad : COL.text;
   ctx.font = `900 ${Math.round(u * 1.9)}px ${FONT}`;
-  ctx.fillText(r.title, ui.w / 2, cy + u * 2.2);
-  let y = cy + u * 4.3;
-  if (r.won) {
-    // stars pop in one after the other
-    drawStars(ctx, ui.w / 2, y + u * 0.6, u * 1.35, Math.min(r.stars, Math.max(0, (r.t - 0.35) / 0.3)));
-    y += u * 3;
+  let y = cy + u * 2.3;
+  ctx.fillText(c.title, ui.w / 2, y);
+  y += u * 1.9;
+  if (c.sub) {
+    ctx.fillStyle = COL.textSoft;
+    ctx.font = `700 ${Math.round(u * 0.85)}px ${FONT}`;
+    ctx.fillText(c.sub, ui.w / 2, y - u * 0.3);
+    y += u * 1.4;
   }
-  ctx.fillStyle = COL.textSoft;
-  ctx.font = `700 ${Math.round(u * 0.9)}px ${FONT}`;
-  ctx.fillText(r.info, ui.w / 2, y);
-  const bh = Math.round(Math.max(40, Math.min(58, u * 2.3)));
-  const by = cy + ch - bh - u * 1.4;
-  const buttons = [];
-  if (r.won) {
-    const bw = (cw - u * 3.4) / 2;
-    buttons.push({ id: 'retry', x: cx + u * 1.2, y: by, w: bw, h: bh }, { id: 'next', x: cx + cw - u * 1.2 - bw, y: by, w: bw, h: bh });
-    drawButton(ctx, buttons[0], labels.retry, { kind: 'soft', icon: 'retry', hot: hot === 'retry' });
-    drawButton(ctx, buttons[1], labels.next, { icon: 'next', hot: hot === 'next' });
-  } else {
-    const bw = Math.min(cw - u * 2.4, u * 9);
-    buttons.push({ id: 'retry', x: ui.w / 2 - bw / 2, y: by, w: bw, h: bh });
-    drawButton(ctx, buttons[0], labels.retry, { icon: 'retry', hot: hot === 'retry' });
+  if (hasStars) {
+    // stars pop in one after the other
+    drawStars(ctx, ui.w / 2, y + u * 1.1, u * 1.35, Math.min(c.stars, Math.max(0, (c.t - 0.35) / 0.3)));
+    y += u * 3.2;
+  }
+  if (c.info) {
+    ctx.fillStyle = COL.textSoft;
+    ctx.font = `700 ${Math.round(u * 0.9)}px ${FONT}`;
+    ctx.fillText(c.info, ui.w / 2, y + u * 0.3);
+    y += u * 1.6;
+  }
+  if (c.badge) {
+    // "New best!" pops in after the stars
+    const k = Math.max(0, Math.min(1, (c.t - 1.3) / 0.25));
+    ctx.save();
+    ctx.globalAlpha *= k;
+    ctx.translate(ui.w / 2, y + u * 0.35);
+    ctx.scale(0.6 + k * 0.4, 0.6 + k * 0.4);
+    ctx.fillStyle = COL.button;
+    ctx.font = `900 ${Math.round(u * 0.95)}px ${FONT}`;
+    ctx.fillText(c.badge, 0, 0);
+    ctx.restore();
+    y += u * 1.5;
+  }
+  // buttons: squares for icon-only ones, the rest share the width
+  const pad = u * 1.2;
+  const gap = u * 0.7;
+  const list = c.buttons;
+  const squares = list.filter((b) => !b.label).length;
+  const wide = list.length - squares;
+  const rowW = cw - pad * 2;
+  const ww = wide ? (rowW - squares * bh - (list.length - 1) * gap) / wide : 0;
+  const by = cy + ch - bh - u * 1.5;
+  let x = cx + pad + (wide ? 0 : (rowW - squares * bh - (list.length - 1) * gap) / 2);
+  const out = [];
+  for (const b of list) {
+    const r = { id: b.id, x, y: by, w: b.label ? ww : bh, h: bh };
+    drawButton(ctx, r, b.label, { kind: b.kind || 'soft', icon: b.icon, hot: hot === b.id });
+    out.push(r);
+    x += r.w + gap;
   }
   ctx.restore();
-  return a >= 1 ? buttons : [];
+  return a >= 0.6 ? out : [];
+}
+
+/** The game's name in sand: stripes of sand colours inside the letters. */
+function drawSandTitle(ctx, text, x, y, size) {
+  ctx.save();
+  ctx.font = `900 ${Math.round(size)}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = COL.titleShadow;
+  ctx.fillText(text, x, y + size * 0.07);
+  const g = ctx.createLinearGradient(0, y - size * 0.42, 0, y + size * 0.42);
+  const bands = COL.titleBands.map((k) => SAND[k]);
+  bands.forEach((c, i) => {
+    g.addColorStop(i / bands.length, c);
+    g.addColorStop((i + 1) / bands.length - 0.001, c);
+  });
+  ctx.strokeStyle = COL.titleLine;
+  ctx.lineWidth = size * 0.1;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = g;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+/** Title screen (the demo bottles are drawn behind it by main.js). Returns its buttons. */
+export function drawTitle(ctx, ui, t, info, hot) {
+  const u = unit(ui);
+  const size = Math.min(ui.w * 0.13, ui.h * 0.13, 110);
+  const ty = Math.max(size * 0.75, ui.h * 0.13);
+  drawSandTitle(ctx, t.title, ui.w / 2, ty, size);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = COL.textSoft;
+  ctx.font = `700 ${Math.round(u * 0.95)}px ${FONT}`;
+  ctx.fillText(t.tagline, ui.w / 2, ty + size * 0.62);
+  const bh = Math.round(Math.max(44, Math.min(62, u * 2.5)));
+  const bw = Math.min(ui.w * 0.38, u * 9);
+  const by = ty + size * 0.62 + u * 1.6;
+  const gap = u * 0.8;
+  const play = { id: 'play', x: ui.w / 2 - bw - gap / 2, y: by, w: bw, h: bh };
+  const levels = { id: 'levels', x: ui.w / 2 + gap / 2, y: by, w: bw, h: bh };
+  drawButton(ctx, play, t.play, { icon: 'play', hot: hot === 'play' });
+  drawButton(ctx, levels, t.levels, { kind: 'soft', icon: 'grid', hot: hot === 'levels' });
+  if (info.total > 0) {
+    const ss = u * 0.5;
+    ctx.font = `800 ${Math.round(u * 0.85)}px ${FONT}`;
+    const line = `${info.total} / ${info.max}`;
+    const lw = ctx.measureText(line).width;
+    const lx = ui.w / 2 - (lw + ss * 2.6) / 2;
+    const ly = by + bh + u * 1.3;
+    drawStar(ctx, lx + ss, ly, ss, 1);
+    ctx.fillStyle = COL.textSoft;
+    ctx.textAlign = 'left';
+    ctx.fillText(line, lx + ss * 2.6, ly + u * 0.05);
+  }
+  return [play, levels];
+}
+
+/** Where the title's demo bottles go: below the buttons. */
+export function titleDemoArea(ui) {
+  const u = unit(ui);
+  const size = Math.min(ui.w * 0.13, ui.h * 0.13, 110);
+  const ty = Math.max(size * 0.75, ui.h * 0.13);
+  const top = ty + size * 0.62 + u * 1.6 + Math.max(44, Math.min(62, u * 2.5)) + u * 2.2;
+  return { x: ui.w * 0.08, y: top, w: ui.w * 0.84, h: Math.max(60, ui.h - top - ui.h * 0.03) };
+}
+
+/**
+ * Level select: a grid of tiles with the level number and its stars; locked ones show a lock.
+ * s = { stars[], unlocked, total, max, current, t }. Returns its buttons (tiles are 'level:<i>').
+ */
+export function drawSelect(ctx, ui, t, s, hot) {
+  const u = unit(ui);
+  const top = Math.max(10, Math.min(ui.h * 0.03, 22));
+  const bh = buttonH(u);
+  const pad = Math.round(Math.max(10, u * 0.6));
+  const back = { id: 'back', x: pad, y: top, w: bh, h: bh };
+  drawButton(ctx, back, '', { kind: 'soft', icon: 'home', hot: hot === 'back' });
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = COL.text;
+  ctx.font = `900 ${Math.round(u * 1.5)}px ${FONT}`;
+  ctx.fillText(t.chooseLevel, ui.w / 2, top + bh / 2);
+  // total stars at the top right
+  const ss = u * 0.55;
+  ctx.font = `800 ${Math.round(u * 0.9)}px ${FONT}`;
+  const line = `${s.total} / ${s.max}`;
+  const lw = ctx.measureText(line).width;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = COL.textSoft;
+  ctx.fillText(line, ui.w - pad, top + bh / 2);
+  drawStar(ctx, ui.w - pad - lw - ss * 1.4, top + bh / 2, ss, 1);
+
+  const n = s.stars.length;
+  const cols = ui.w >= ui.h ? 5 : 4;
+  const rows = Math.ceil(n / cols);
+  const areaY = top + bh + u * 1.2;
+  const areaH = ui.h - areaY - u * 1.2;
+  const areaW = Math.min(ui.w - pad * 2, u * 40);
+  const gap = u * 0.7;
+  const tile = Math.min((areaW - gap * (cols - 1)) / cols, (areaH - gap * (rows - 1)) / rows, u * 6.5);
+  const gx = ui.w / 2 - (cols * tile + (cols - 1) * gap) / 2;
+  const gy = areaY + (areaH - (rows * tile + (rows - 1) * gap)) / 2;
+  const out = [back];
+  for (let i = 0; i < n; i++) {
+    const r = { id: `level:${i}`, x: gx + (i % cols) * (tile + gap), y: gy + Math.floor(i / cols) * (tile + gap), w: tile, h: tile };
+    const open = i < s.unlocked;
+    // tiles pop in row by row
+    const k = Math.max(0, Math.min(1, (s.t - Math.floor(i / cols) * 0.05) / 0.2));
+    ctx.save();
+    ctx.globalAlpha *= k;
+    const cxm = r.x + tile / 2;
+    const cym = r.y + tile / 2;
+    ctx.translate(cxm, cym);
+    const sc = 0.85 + 0.15 * k - (hot === r.id && open ? 0.04 : 0);
+    ctx.scale(sc, sc);
+    ctx.translate(-cxm, -cym);
+    ctx.fillStyle = open ? COL.tileShadow : COL.tileLockedShadow;
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y + tile * 0.05, tile, tile, tile * 0.2);
+    ctx.fill();
+    ctx.fillStyle = open ? COL.tile : COL.tileLocked;
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y, tile, tile, tile * 0.2);
+    ctx.fill();
+    ctx.strokeStyle = i === s.current && open ? COL.button : open ? COL.tileLine : COL.tileLockedLine;
+    ctx.lineWidth = i === s.current && open ? Math.max(3, tile * 0.05) : Math.max(1.5, tile * 0.025);
+    ctx.stroke();
+    if (open) {
+      ctx.fillStyle = COL.text;
+      ctx.font = `900 ${Math.round(tile * 0.36)}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i + 1), cxm, r.y + tile * 0.42);
+      for (let k2 = 0; k2 < 3; k2++) drawStar(ctx, cxm + (k2 - 1) * tile * 0.22, r.y + tile * 0.76, tile * 0.09, k2 < s.stars[i] ? 1 : 0);
+    } else {
+      drawIcon(ctx, 'lock', cxm, cym - tile * 0.04, tile * 0.34, COL.tileLockedLine);
+    }
+    ctx.restore();
+    out.push(r);
+  }
+  return out;
 }
 
 // ---------- bursts of sand grains ----------

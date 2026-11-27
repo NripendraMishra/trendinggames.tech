@@ -25,3 +25,9 @@ export const LEVELS = [
   { name: 'Mirage', par: 22, bottles: ['GPBR', 'OTPR', 'YRGT', 'OOBT', 'GYOB', 'BTPY', 'PGRY', '', ''] },
   { name: 'Grand Bazaar', par: 24, bottles: ['GOTT', 'PRYR', 'GYBP', 'BOPP', 'GKKR', 'KBOY', 'BKTG', 'RYOT', '', ''] },
 ];
+
+/** The title screen's demo: a level and its solution (from scripts/solve.js), played by itself in a loop. */
+export const DEMO = {
+  level: { name: 'Demo', par: 14, bottles: ['RGBY', 'YBRG', 'BYGR', 'GRYB', '', ''] },
+  path: [[0, 4], [0, 5], [1, 0], [3, 5], [3, 4], [3, 1], [0, 3], [1, 0], [1, 5], [1, 4], [2, 0], [2, 3], [2, 4], [2, 5]],
+};

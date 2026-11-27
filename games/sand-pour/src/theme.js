@@ -48,6 +48,17 @@ export const NORMAL = {
     dim: 'rgba(70,40,15,0.38)',
     panel: '#fff7ea',
     panelLine: '#d2a36b',
+    // title: the name in stripes of sand
+    titleBands: ['R', 'O', 'Y', 'G', 'T', 'B', 'P'],
+    titleLine: '#5b3a1d',
+    titleShadow: 'rgba(91,58,29,0.35)',
+    // level select tiles
+    tile: '#fff7ea',
+    tileLine: '#d2a36b',
+    tileShadow: '#c99a63',
+    tileLocked: 'rgba(255,247,234,0.45)',
+    tileLockedLine: 'rgba(150,105,60,0.55)',
+    tileLockedShadow: 'rgba(150,105,60,0.25)',
     // little bursts of sand when a level is sorted
     confetti: ['#e5523f', '#f29a2e', '#f3cb3a', '#5fb655', '#29b2a5', '#3f7ed8', '#9057ce', '#ee7fae'],
   },
@@ -64,6 +75,16 @@ export const NORMAL = {
     N: '#94663f', // brown
   },
   txt: {
+    saveKey: 'sandPour.progress.v1',
+    title: 'Sand Pour',
+    tagline: 'Sort the coloured sand, one pour at a time',
+    play: 'Play',
+    levels: 'Levels',
+    chooseLevel: 'Choose a level',
+    paused: 'Paused',
+    resume: 'Resume',
+    restart: 'Restart',
+    newBest: 'New best!',
     level: 'Level',
     moves: 'Moves',
     movesLeft: 'Moves left',
@@ -83,7 +104,7 @@ export const NORMAL = {
 const NIGHT = {
   col: { ...NORMAL.col },
   sand: { ...NORMAL.sand },
-  txt: { ...NORMAL.txt },
+  txt: { ...NORMAL.txt, saveKey: 'sandPour.horror.progress.v1' }, // its own progress, like Tractor Haul's night
 };
 
 export const THEMES = { normal: NORMAL, horror: NIGHT };

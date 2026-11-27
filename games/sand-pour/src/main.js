@@ -1,23 +1,60 @@
 import './style.css';
 import { COL, SAND, TXT } from './theme.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, DEMO } from './levels.js';
 import { COLORS, createGame, pour, undo, canPour, corked, status, limits, starsFor } from './sim.js';
 import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube } from './sand.js';
 import { createPours, clearPours, startPour, updatePours, busy, poseTarget, drawStream, STREAM_G } from './pour.js';
 import { layout, hitSpot, drawBackdrop, drawBottleShadow, drawBottle } from './render.js';
-import { drawTopBar, drawResult, hitButton, createFx, burst, updateFx, drawFx } from './ui.js';
+import { drawTopBar, drawCard, drawTitle, titleDemoArea, drawSelect, hitButton, createFx, burst, updateFx, drawFx } from './ui.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 setPalette([...COLORS].map((k) => SAND[k]));
 const colorIndex = (letter) => COLORS.indexOf(letter) + 1;
+const N = LEVELS.length;
+const SAVE_KEY = TXT.saveKey;
+
+// ---------- saved progress: best stars per level and the last level played ----------
+function loadProgress() {
+  const fresh = { stars: Array(N).fill(0), last: 0 };
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!s || typeof s !== 'object') return fresh;
+    return {
+      stars: fresh.stars.map((_, i) => (Array.isArray(s.stars) && Number.isInteger(s.stars[i]) && s.stars[i] >= 0 && s.stars[i] <= 3 ? s.stars[i] : 0)),
+      last: Number.isInteger(s.last) && s.last >= 0 && s.last < N ? s.last : 0,
+    };
+  } catch {
+    return fresh;
+  }
+}
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+  } catch {
+    // private mode / storage full: the game still works, it just won't remember
+  }
+}
+const progress = loadProgress();
+/** Levels open to play: the first one, plus every level after one with at least 1 star. */
+function unlockedCount() {
+  let n = 1;
+  while (n < N && progress.stars[n - 1] > 0) n++;
+  return n;
+}
+const totalStars = () => progress.stars.reduce((a, b) => a + b, 0);
+/** "Play" goes to the last level played, or the furthest open one if that is further along. */
+const continueLevel = () => Math.max(Math.min(progress.last, unlockedCount() - 1), unlockedCount() - 1);
 
 // ---------- state ----------
 const ui = { w: 0, h: 0, dpr: 1 };
 const P = createPours();
 const fx = createFx();
-let levelIndex = 0;
+let screen = 'title'; // title | select | game
+let paused = false;
+let screenT = 0; // seconds on this screen (for the pop-in animations)
+let levelIndex = continueLevel();
 let game;
 let tubes = [];
 let poses = [];
@@ -25,19 +62,22 @@ let corks = []; // 0..1 per bottle: how far its cork has popped in
 let picked = -1; // bottle the player has picked up
 let hover = -1;
 let lay = { spots: [], shelves: [], cs: 4 };
-// 'play' → 'ending' (sand settles, corks pop / bottles shake) → 'result' (the card)
+// a level: 'play' → 'ending' (sand settles, corks pop / bottles shake) → 'result' (the card)
 let phase = 'play';
 let endKind = null; // 'won' | 'out' | 'stuck'
 let endT = 0;
 let result = null;
+let pauseT = 0;
 let shake = 0;
-let buttons = []; // what can be clicked right now (top bar or result card)
+let buttons = []; // what can be clicked right now
 let hotButton = null;
 let time = 0;
+// the title's demo: the bot picks a bottle, then pours
+const bot = { step: 0, wait: 0.8, picked: false };
 
-function loadLevel(i) {
-  levelIndex = (i + LEVELS.length) % LEVELS.length;
-  game = createGame(LEVELS[levelIndex]);
+/** Sets up the bottles for a level object (a real level or the demo). */
+function setBoard(level) {
+  game = createGame(level);
   clearPours(P);
   fx.length = 0;
   tubes = game.bottles.map((b) => {
@@ -53,13 +93,36 @@ function loadLevel(i) {
   result = null;
   shake = 0;
 }
-loadLevel(0);
+
+function startLevel(i) {
+  if (i < 0 || i >= unlockedCount()) return;
+  levelIndex = i;
+  progress.last = i;
+  saveProgress();
+  setBoard(LEVELS[i]);
+  go('game');
+}
+
+function go(s) {
+  screen = s;
+  screenT = 0;
+  paused = false;
+  hotButton = null;
+  if (s === 'title') {
+    setBoard(DEMO.level);
+    Object.assign(bot, { step: 0, wait: 0.8, picked: false });
+  }
+}
 
 const calm = () => !P.list.length && !P.stream.length && tubes.every((t) => !t.free.length);
 
 /** The player tapped / clicked bottle i (or pressed its number). */
 function tapBottle(i) {
-  if (phase !== 'play' || i < 0 || i >= tubes.length || busy(P, tubes, i)) return;
+  if (screen !== 'game' || paused || phase !== 'play') return;
+  tap(i);
+}
+function tap(i) {
+  if (i < 0 || i >= tubes.length || busy(P, tubes, i)) return;
   const pickable = (k) => game.bottles[k].length > 0 && !corked(game.bottles[k]);
   if (picked < 0) {
     if (pickable(i)) picked = i;
@@ -81,16 +144,40 @@ function tapBottle(i) {
 
 /** Takes the last pour back (the sand pours back); the move stays spent. Only while nothing is pouring. */
 function undoMove() {
-  if (phase !== 'play' || P.list.length || P.stream.length || !game.history.length) return;
+  if (screen !== 'game' || paused || phase !== 'play' || P.list.length || P.stream.length || !game.history.length) return;
   const m = undo(game);
   startPour(P, m.to, m.from, colorIndex(m.color), m.n);
   picked = -1;
 }
 
+function setPaused(on) {
+  if (screen !== 'game' || phase === 'result') return;
+  paused = on;
+  pauseT = 0;
+  hotButton = null;
+}
+
 function press(id) {
-  if (id === 'undo') undoMove();
-  else if (id === 'retry') loadLevel(levelIndex);
-  else if (id === 'next') loadLevel(levelIndex + 1);
+  if (id.startsWith('level:')) return startLevel(Number(id.slice(6)));
+  switch (id) {
+    case 'play':
+      return startLevel(continueLevel());
+    case 'levels':
+      return go('select');
+    case 'back':
+    case 'home':
+      return go('title');
+    case 'undo':
+      return undoMove();
+    case 'retry':
+      return startLevel(levelIndex);
+    case 'next':
+      return levelIndex + 1 < N ? startLevel(levelIndex + 1) : go('select');
+    case 'pause':
+      return setPaused(true);
+    case 'resume':
+      return setPaused(false);
+  }
 }
 
 // ---------- input ----------
@@ -99,7 +186,7 @@ const buttonAt = (x, y) => buttons.find((b) => hitButton(b, x, y));
 canvas.addEventListener('pointerdown', (e) => {
   const b = buttonAt(e.clientX, e.clientY);
   if (b) return press(b.id);
-  if (phase !== 'play') return;
+  if (screen !== 'game' || paused || phase !== 'play') return;
   const i = spotAt(e.clientX, e.clientY);
   if (i >= 0) tapBottle(i);
   else picked = -1;
@@ -107,23 +194,46 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const b = buttonAt(e.clientX, e.clientY);
   hotButton = b ? b.id : null;
-  hover = phase === 'play' && !b ? spotAt(e.clientX, e.clientY) : -1;
-  canvas.style.cursor = b || (hover >= 0 && !busy(P, tubes, hover)) ? 'pointer' : 'default';
+  const playing = screen === 'game' && !paused && phase === 'play';
+  hover = playing && !b ? spotAt(e.clientX, e.clientY) : -1;
+  const lockedTile = b && b.id.startsWith('level:') && Number(b.id.slice(6)) >= unlockedCount();
+  canvas.style.cursor = (b && !lockedTile) || (hover >= 0 && !busy(P, tubes, hover)) ? 'pointer' : 'default';
 });
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (screen === 'title') {
+    if (k === 'enter' || k === ' ') press('play');
+    else if (k === 'l') press('levels');
+    return;
+  }
+  if (screen === 'select') {
+    if (k === 'escape') press('back');
+    else if (k === 'enter' || k === ' ') press('play');
+    return;
+  }
   if (phase === 'result') {
     if (k === 'enter' || k === ' ') press(result.won ? 'next' : 'retry');
+    else if (k === 'r') press('retry');
+    else if (k === 'escape') press('levels');
+    return;
+  }
+  if (paused) {
+    if (k === 'escape' || k === 'p' || k === 'enter' || k === ' ') setPaused(false);
     else if (k === 'r') press('retry');
     return;
   }
   if (/^[0-9]$/.test(k)) tapBottle((Number(k) + 9) % 10); // 1 = first bottle … 0 = tenth
-  else if (k === 'escape') picked = -1;
+  else if (k === 'escape') {
+    if (picked >= 0) picked = -1;
+    else setPaused(true);
+  } else if (k === 'p') setPaused(true);
   else if (k === 'z' || k === 'u' || k === 'backspace') undoMove();
-  else if (k === 'r') loadLevel(levelIndex);
-  else if (k === 'n') loadLevel(levelIndex + 1); // test levels only (until the level select in step 4)
-  else if (k === 'p') loadLevel(levelIndex - 1);
+  else if (k === 'r') press('retry');
+});
+// leaving the tab pauses a level
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && screen === 'game' && phase === 'play') setPaused(true);
 });
 
 function resize() {
@@ -156,12 +266,91 @@ function updateEnding(dt) {
   if (won && endT - dt < 0.45 && endT >= 0.45) {
     for (const s of lay.spots) burst(fx, s.x + s.w / 2, s.y - s.cs * 3, 14, s.cs * 0.9);
   }
-  if (endT >= (won ? 1.25 : 0.9)) {
-    phase = 'result';
-    const L = limits(game.level);
-    result = won
-      ? { won, title: TXT.sorted, stars: starsFor(game.level, game.moves), info: `${TXT.moves}: ${game.moves}  (${TXT.best} ${L.par})`, t: 0 }
-      : { won, title: endKind === 'out' ? TXT.outOfMoves : TXT.stuck, stars: 0, info: endKind === 'out' ? TXT.outInfo : TXT.stuckInfo, t: 0 };
+  if (endT < (won ? 1.25 : 0.9)) return;
+  phase = 'result';
+  const L = limits(game.level);
+  if (won) {
+    const stars = starsFor(game.level, game.moves);
+    const before = progress.stars[levelIndex];
+    if (stars > before) {
+      progress.stars[levelIndex] = stars;
+      saveProgress();
+    }
+    result = { won, stars, best: before > 0 && stars > before, moves: game.moves, par: L.par, t: 0 };
+  } else result = { won, kind: endKind, t: 0 };
+}
+
+/** The result card's contents. */
+function resultCard() {
+  const r = result;
+  const name = `${TXT.level} ${levelIndex + 1}: ${game.level.name}`;
+  if (r.won) {
+    return {
+      title: TXT.sorted,
+      sub: name,
+      stars: r.stars,
+      info: `${TXT.moves}: ${r.moves}  (${TXT.best} ${r.par})`,
+      badge: r.best ? TXT.newBest : null,
+      buttons: [
+        { id: 'levels', icon: 'grid' },
+        { id: 'retry', label: TXT.retry, icon: 'retry' },
+        levelIndex + 1 < N ? { id: 'next', label: TXT.next, icon: 'next', kind: 'main' } : { id: 'levels', label: TXT.levels, icon: 'grid', kind: 'main' },
+      ],
+      t: r.t,
+    };
+  }
+  return {
+    title: r.kind === 'out' ? TXT.outOfMoves : TXT.stuck,
+    bad: true,
+    sub: name,
+    info: r.kind === 'out' ? TXT.outInfo : TXT.stuckInfo,
+    buttons: [
+      { id: 'levels', icon: 'grid' },
+      { id: 'retry', label: TXT.retry, icon: 'retry', kind: 'main' },
+    ],
+    t: r.t,
+  };
+}
+
+const pauseCard = () => ({
+  title: TXT.paused,
+  sub: `${TXT.level} ${levelIndex + 1}: ${game.level.name}`,
+  buttons: [
+    { id: 'home', icon: 'home' },
+    { id: 'levels', icon: 'grid' },
+    { id: 'retry', icon: 'retry' },
+    { id: 'resume', label: TXT.resume, icon: 'play', kind: 'main' },
+  ],
+  t: pauseT,
+});
+
+// ---------- the title's demo ----------
+function updateBot(dt) {
+  if (!calm()) return;
+  bot.wait -= dt;
+  if (bot.wait > 0) return;
+  if (bot.step >= DEMO.path.length) {
+    // sorted: a little burst, then start over
+    if (bot.step === DEMO.path.length) {
+      for (const s of lay.spots) burst(fx, s.x + s.w / 2, s.y - s.cs * 3, 8, s.cs * 0.9);
+      bot.step++;
+      bot.wait = 2.2;
+      return;
+    }
+    setBoard(DEMO.level);
+    Object.assign(bot, { step: 0, wait: 0.8, picked: false });
+    return;
+  }
+  const [a, b] = DEMO.path[bot.step];
+  if (!bot.picked) {
+    tap(a);
+    bot.picked = true;
+    bot.wait = 0.45;
+  } else {
+    tap(b);
+    bot.picked = false;
+    bot.step++;
+    bot.wait = 0.35;
   }
 }
 
@@ -170,10 +359,21 @@ const STEP = 1 / 60;
 let acc = 0;
 let last = performance.now();
 
-function update(dt) {
-  time += dt;
+function bottleArea() {
+  if (screen === 'title') return titleDemoArea(ui);
   const top = Math.min(ui.h * 0.16, 110);
-  lay = layout({ x: ui.w * 0.04, y: top, w: ui.w * 0.92, h: ui.h - top - ui.h * 0.04 }, tubes.length);
+  return { x: ui.w * 0.04, y: top, w: ui.w * 0.92, h: ui.h - top - ui.h * 0.04 };
+}
+
+function update(dt) {
+  screenT += dt;
+  if (paused) {
+    pauseT += dt;
+    return; // everything stands still
+  }
+  time += dt;
+  lay = layout(bottleArea(), tubes.length);
+  if (screen === 'title') updateBot(dt);
   // bottles ease towards where they should be (picked up, pouring, back down)
   const k = 1 - Math.exp(-dt * 16);
   for (let i = 0; i < tubes.length; i++) {
@@ -196,14 +396,14 @@ function update(dt) {
   }
   updateFx(fx, dt);
   shake = Math.max(0, shake - dt * 1.8);
-  checkEnd();
-  if (phase === 'ending') updateEnding(dt);
-  if (phase === 'result') result.t += dt;
+  if (screen === 'game') {
+    checkEnd();
+    if (phase === 'ending') updateEnding(dt);
+    if (phase === 'result') result.t += dt;
+  }
 }
 
-function draw() {
-  ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
-  drawBackdrop(ctx, ui.w, ui.h, lay.shelves);
+function drawBoard() {
   // the pouring bottle is drawn last, over its neighbours
   const pouring = (i) => Number(P.list.some((p) => p.from === i));
   const order = tubes.map((_, i) => i).sort((a, b) => pouring(a) - pouring(b) || (a === picked) - (b === picked));
@@ -217,6 +417,22 @@ function draw() {
   }
   drawStream(ctx, P, lay.cs);
   drawFx(ctx, fx);
+}
+
+function draw() {
+  ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
+  const hot = hotButton;
+  if (screen === 'select') {
+    drawBackdrop(ctx, ui.w, ui.h, []);
+    buttons = drawSelect(ctx, ui, TXT, { stars: progress.stars, unlocked: unlockedCount(), total: totalStars(), max: N * 3, current: continueLevel(), t: screenT }, hot);
+    return;
+  }
+  drawBackdrop(ctx, ui.w, ui.h, lay.shelves);
+  drawBoard();
+  if (screen === 'title') {
+    buttons = drawTitle(ctx, ui, TXT, { total: totalStars(), max: N * 3 }, hot);
+    return;
+  }
   const L = limits(game.level);
   const bar = drawTopBar(
     ctx,
@@ -229,10 +445,11 @@ function draw() {
       undoLabel: TXT.undo,
       canUndo: phase === 'play' && game.history.length > 0 && !P.list.length && !P.stream.length,
     },
-    phase === 'play' ? hotButton : null,
+    phase === 'play' && !paused ? hot : null,
   );
-  buttons = phase === 'play' ? bar : [];
-  if (phase === 'result') buttons = drawResult(ctx, ui, result, TXT, hotButton);
+  buttons = phase === 'play' && !paused ? bar : [];
+  if (paused) buttons = drawCard(ctx, ui, pauseCard(), hot);
+  else if (phase === 'result') buttons = drawCard(ctx, ui, resultCard(), hot);
 }
 
 function frame(now) {
@@ -242,6 +459,7 @@ function frame(now) {
   draw();
   requestAnimationFrame(frame);
 }
+go('title');
 requestAnimationFrame(frame);
 
 // for testing from the console / scripts
@@ -262,6 +480,12 @@ if (import.meta.env.DEV) {
     get pours() {
       return P;
     },
+    get screen() {
+      return screen;
+    },
+    get paused() {
+      return paused;
+    },
     get phase() {
       return phase;
     },
@@ -274,14 +498,17 @@ if (import.meta.env.DEV) {
     get corks() {
       return corks;
     },
+    get progress() {
+      return progress;
+    },
+    get levelIndex() {
+      return levelIndex;
+    },
     tapBottle,
     undoMove,
     press,
-    loadLevel,
-    loadCustom(level) {
-      LEVELS.push(level);
-      loadLevel(LEVELS.length - 1);
-    },
+    startLevel,
+    unlockedCount,
     calm,
     COL,
   };
