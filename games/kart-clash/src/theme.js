@@ -148,6 +148,7 @@ export const NORMAL = {
     decalDark: 'rgba(27,28,31,0.85)',
     // screens: buttons, cards, tiles, the title
     button: '#ffcf33',
+    unlockText: '#ffcf33', // the 'New arena!' line on the results card
     buttonLine: '#b9860b',
     buttonText: '#1b1c1f',
     buttonSoft: '#2b3140',
@@ -321,10 +322,11 @@ const NIGHT = {
     metalShine: 'rgba(220,215,200,0.4)',
     decalLight: 'rgba(225,218,200,0.7)',
     decalDark: 'rgba(8,8,10,0.8)',
-    // the horror screens get their own look in step 7; for now darker versions
-    button: '#8a6a1c',
-    buttonLine: '#4a380a',
-    buttonText: '#f0e6cc',
+    // the horror screens (horror-ui.js adds webs, blood and ghost glows): blood-red buttons, bone-white letters
+    button: '#7a1410',
+    unlockText: '#e8d27a',
+    buttonLine: '#2a0404',
+    buttonText: '#f0e0d0',
     buttonSoft: '#1e1e22',
     buttonSoftLine: '#0a0a0c',
     buttonSoftText: '#e8dfca',
@@ -343,9 +345,9 @@ const NIGHT = {
     medal: ['#a8862a', '#8a8c90', '#7a5030'],
     pip: '#8e2a22',
     pipOff: 'rgba(200,190,170,0.14)',
-    titleFill: '#b0902c',
-    titleLight: '#e0cc80',
-    titleDark: '#6a2a14',
+    titleFill: '#c8bb98',
+    titleLight: '#f2ead2',
+    titleDark: '#6e5c3c',
     titleLine: '#050506',
     checkA: '#0a0a0c',
     checkB: '#6a6862',
@@ -356,6 +358,10 @@ const NIGHT = {
     ...NORMAL.txt,
     title: 'Kart Clash .io Horror',
     saveKey: 'kartClash.horror.progress.v1', // its own progress
+    tagline: 'Drift, boost and bump. Finish in the top 3... or stay here forever.',
+    chooseArena: 'Choose your graveyard',
+    win: 'YOU SURVIVED',
+    pausedSub: 'The dead are waiting · Esc or P to carry on',
   },
 };
 

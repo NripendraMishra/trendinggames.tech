@@ -1,7 +1,8 @@
 // The screens, drawn in the canvas (CSS px): buttons and icons, the title, the arena select, the garage, the results
 // card, the pause card and the pause button in the HUD. Buttons are plain rects { id, x, y, w, h }; every draw
 // function returns the buttons it drew and main.js hit-tests them.
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as NightUI from './horror-ui.js';
 import { ARENAS } from './arena.js';
 import { createWorld } from './sim.js';
 import { WIN_PLACES } from './match.js';
@@ -364,6 +365,7 @@ export function drawTitle(ctx, ui, info, time, hot) {
   g.addColorStop(1, COL.dimDeep);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, ui.w, ui.h);
+  if (HORROR) NightUI.webs(ctx, ui);
   const a = ease(info.t / 0.5);
   const size = Math.min(ui.w * 0.11, ui.h * 0.13, 110);
   const bh = Math.round(Math.max(48, Math.min(66, u * 2.6)));
@@ -371,7 +373,8 @@ export function drawTitle(ctx, ui, info, time, hot) {
   const y0 = Math.max(u, (ui.h - stackH) * 0.42);
   const ty = y0 + size * 0.5 - (1 - a) * u * 2;
   ctx.globalAlpha = a;
-  drawTitleName(ctx, TXT.title, ui.w / 2, ty, size, ui.w * 0.9);
+  if (HORROR) NightUI.title(ctx, TXT.title, ui.w / 2, ty, size, ui.w * 0.9);
+  else drawTitleName(ctx, TXT.title, ui.w / 2, ty, size, ui.w * 0.9);
   label(ctx, TXT.tagline, ui.w / 2, ty + size * 0.5 + u * 1.5, u * 0.95, COL.text, 'center', 800);
   // Play is big; Arenas and Garage share the row under it
   const bw = Math.min(ui.w * 0.8, u * 15);
@@ -449,6 +452,7 @@ export function drawArenas(ctx, ui, s, hot) {
   const u = unit(ui);
   ctx.fillStyle = COL.dimDeep;
   ctx.fillRect(0, 0, ui.w, ui.h);
+  if (HORROR) NightUI.webs(ctx, ui);
   const bar = topBar(ctx, ui, u, TXT.chooseArena, s.coins, hot);
   const out = [bar.back];
   const n = ARENAS.length;
@@ -520,6 +524,7 @@ export function drawArenas(ctx, ui, s, hot) {
     ctx.beginPath();
     ctx.roundRect(r.x, r.y, tw, th, u * 0.6);
     ctx.stroke();
+    if (HORROR) NightUI.tile(ctx, r, i, open, u);
     ctx.restore();
     out.push(r);
   }
@@ -537,6 +542,7 @@ export function drawGarage(ctx, ui, g, time, hot) {
   const p = g.prog;
   ctx.fillStyle = COL.dimDeep;
   ctx.fillRect(0, 0, ui.w, ui.h);
+  if (HORROR) NightUI.webs(ctx, ui);
   const bar = topBar(ctx, ui, u, TXT.garage, p.coins, hot);
   const out = [bar.back];
   const pad = sidePad(u) * 2;
@@ -708,7 +714,8 @@ export function drawResults(ctx, ui, r, hot) {
   const ch = u * 4.6 + rh * r.st.length + u * 3.6 + (badge ? u * 1.5 : 0) + bh + u * 1.6;
   const { cx, cy } = dimAndCard(ctx, ui, u, cw, ch, a);
   const mid = ui.w / 2;
-  label(ctx, r.won ? TXT.win : TXT.lost, mid, cy + u * 1.9, u * 2.0 * (1 + 0.25 * Math.max(0, 1 - r.t / 0.25)), r.won ? COL.win : COL.lose, 'center', 900);
+  if (HORROR) NightUI.cardTitle(ctx, r.won ? 'won' : 'lost', r.won ? TXT.win : TXT.lost, mid, cy + u * 1.9, u * 2.0 * (1 + 0.25 * Math.max(0, 1 - r.t / 0.25)));
+  else label(ctx, r.won ? TXT.win : TXT.lost, mid, cy + u * 1.9, u * 2.0 * (1 + 0.25 * Math.max(0, 1 - r.t / 0.25)), r.won ? COL.win : COL.lose, 'center', 900);
   label(ctx, `${TXT.place[r.place - 1]} · ${r.me.ko} ${TXT.kos} · ${TXT.winRule}`, mid, cy + u * 3.6, u * 0.72, COL.textDim, 'center', 700);
   // the standings, with a line under the top 3
   let y = cy + u * 4.6;
@@ -756,7 +763,7 @@ export function drawResults(ctx, ui, r, hot) {
     ctx.globalAlpha *= bk;
     ctx.translate(mid, y + u * 0.4);
     ctx.scale(0.6 + 0.4 * bk, 0.6 + 0.4 * bk);
-    label(ctx, r.allWon ? TXT.allWon : fill(TXT.unlocked, { name: ARENAS[r.unlocked].name }), 0, 0, u * 0.95, COL.button, 'center', 900);
+    label(ctx, r.allWon ? TXT.allWon : fill(TXT.unlocked, { name: ARENAS[r.unlocked].name }), 0, 0, u * 0.95, COL.unlockText, 'center', 900);
     ctx.restore();
     y += u * 1.5;
   }
@@ -781,7 +788,8 @@ export function drawPause(ctx, ui, t, hot) {
   const bh = Math.round(Math.max(40, Math.min(56, u * 2.2)));
   const ch = u * 5.6 + bh + u * 1.2;
   const { cx, cy } = dimAndCard(ctx, ui, u, cw, ch, a);
-  label(ctx, TXT.paused, ui.w / 2, cy + u * 2.0, u * 1.9, COL.text, 'center', 900);
+  if (HORROR) NightUI.cardTitle(ctx, 'pause', TXT.paused, ui.w / 2, cy + u * 2.0, u * 1.9);
+  else label(ctx, TXT.paused, ui.w / 2, cy + u * 2.0, u * 1.9, COL.text, 'center', 900);
   label(ctx, TXT.pausedSub, ui.w / 2, cy + u * 3.8, u * 0.8, COL.textDim, 'center', 700);
   const out = buttonRow(
     ctx,

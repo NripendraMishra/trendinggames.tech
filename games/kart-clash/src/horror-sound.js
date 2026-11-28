@@ -6,8 +6,9 @@
 //   chains rattling, a whisper or a creaking floodlight pole. Thunder when lightning strikes (horror.js).
 // - The crowd in the stands is dead: a murmur of whispers, and at a knockout a ghostly choir that wails.
 // - Cues (same names as sound.js sfx): church bell tolls for 3-2-1, a deep bell and a wail for GO, a heartbeat for the
-//   last 10 seconds, a funeral bell for the end, a minor music box for a win, a dissonant sting for a loss, dull old
+//   last 10 seconds, a funeral bell for the end, a minor music box for a win, a low toll for the LOST card, dull old
 //   coins, wooden knocks for the menus, rattling chains for a buy, a low chuckle for the player's knockouts.
+// - The jump scare (horror-scare.js): swell() before it, scream() on the hit.
 // A function here returns 'both' when the normal sound should play too (with this one on top).
 
 let ac = null;
@@ -306,6 +307,62 @@ export function thunder() {
   tone('sine', 55, 30, 2.5, 0.2, amb, d + 0.1, 0.2);
 }
 
+// ---------- the jump scare (horror-scare.js) ----------
+/** The half second before it: a rising hiss and a low tone climbing, the ambience pulled down. */
+export function swell() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  amb.gain.cancelScheduledValues(t);
+  amb.gain.setValueAtTime(amb.gain.value, t);
+  amb.gain.linearRampToValueAtTime(0.05, t + 0.4);
+  amb.gain.setTargetAtTime(1, t + 2.6, 1.2); // back after the card is up
+  noise(0.55, 'bandpass', 400, 3, 0.12, uiBus, 0, 3000, 0.5);
+  tone('sawtooth', 60, 120, 0.55, 0.06, uiBus, 0, 0.5);
+}
+
+/** The hit: a shriek, glass shattering and a deep boom, loud (the compressor keeps it under 0 dB). */
+export function scream() {
+  if (!ac) return;
+  // boom
+  tone('sine', 110, 32, 0.9, 0.7, uiBus, 0, 0.004);
+  noise(0.6, 'lowpass', 900, 0.8, 0.5, uiBus, 0, 80, 0.005);
+  // glass: a crack and tinkling shards
+  noise(0.18, 'highpass', 3500, 0.7, 0.45, uiBus, 0, null, 0.002);
+  for (let i = 0; i < 9; i++) tone('triangle', rand(2600, 5200), rand(2400, 5000), 0.08, 0.05, uiBus, 0.04 + Math.random() * 0.45, 0.002);
+  // the shriek: three voices sliding up and then down, a fast tremble, through a throat-like band
+  for (const [f, d] of [[880, 0], [1046, 0.02], [1245, 0.04]]) {
+    const t = ac.currentTime + d;
+    const o = ac.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 0.7, t);
+    o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.12);
+    o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 1.1);
+    const vib = ac.createOscillator();
+    vib.frequency.value = 13;
+    const vg = ac.createGain();
+    vg.gain.value = f * 0.05;
+    vib.connect(vg);
+    vg.connect(o.frequency);
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2400;
+    bp.Q.value = 1.4;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
+    g.gain.setTargetAtTime(0.18, t + 0.15, 0.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    o.connect(bp);
+    bp.connect(g);
+    g.connect(uiBus);
+    o.start(t);
+    vib.start(t);
+    o.stop(t + 1.25);
+    vib.stop(t + 1.25);
+  }
+  noise(1.0, 'bandpass', 3000, 1.5, 0.2, uiBus, 0, 1200, 0.01);
+}
+
 // ---------- one-shots (same names as sound.js sfx) ----------
 export const sfx = {
   /** The player's knockout: a low chuckle on top of the reward. */
@@ -361,11 +418,11 @@ export const sfx = {
     [0, 3, 7, 12, 15, 14, 12].forEach((n, i) => tone('sine', semi(523.25, n), semi(523.25, n), 0.5, 0.07, uiBus, 0.05 + i * (0.13 + i * 0.015), 0.003));
     bell(261.6, 0.06, uiBus, 1.1, 2.2);
   },
-  /** A loss: a dissonant sting (the jump scare comes in step 7). */
+  /** The LOST card, after the jump scare: a low toll and a dissonant chord fading, softer than the scare. */
   lose() {
-    [0, 1, 6].forEach((n) => tone('sawtooth', semi(110, n), semi(110, n) * 0.97, 1.4, 0.05, uiBus, 0, 0.01));
-    tone('sine', 55, 40, 1.6, 0.2, uiBus, 0, 0.01);
-    noise(1.2, 'bandpass', 1800, 6, 0.06, uiBus, 0.05, 600);
+    bell(65.4, 0.16, uiBus, 0, 3.2);
+    [0, 1, 6].forEach((n) => tone('sawtooth', semi(110, n), semi(110, n) * 0.97, 1.8, 0.025, uiBus, 0.05, 0.25));
+    wail(330, 1.8, 0.025, uiBus, 0.3, 0.7);
   },
   coinTick() {
     tone('triangle', rand(1300, 1500), 1200, 0.05, 0.035, uiBus, 0, 0.002);

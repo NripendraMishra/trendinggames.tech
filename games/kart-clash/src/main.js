@@ -1,6 +1,7 @@
 import './style.css';
 import { COL, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
+import * as Scare from './horror-scare.js';
 import { ARENAS } from './arena.js';
 import { DT, P, speed, damage } from './sim.js';
 import { MATCH_TIME, WIN_PLACES, createMatch, stepMatch, standings, placeOf } from './match.js';
@@ -29,6 +30,7 @@ const CAM_LEAD = 0.34; // seconds of travel kept ahead of the kart
 const HOLD_KO = 0.07;
 const HOLD_WRECK = 0.13;
 let hold = 0;
+let scared = false; // horror: the jump scare for this match has started
 
 // ---------- saved progress ----------
 const SAVE_KEY = TXT.saveKey;
@@ -66,6 +68,8 @@ function newMatch(opts = {}) {
   hold = 0;
   result = null;
   paused = false;
+  scared = false;
+  if (HORROR) Scare.reset();
 }
 
 /** The menus run a bots-only match on the arena "Play" would start, with the player's own kart in it. */
@@ -348,7 +352,14 @@ function update(dt) {
       fx.shake = 0; // the demo is scenery: no shaking, no red flash
       fx.hurt = 0;
       if (match.phase === 'end' && world.t - match.endAt > 2) startDemo();
-    } else if (match.phase === 'end' && !result && world.t - match.endAt >= RESULTS_AT) bookMatch();
+    } else if (match.phase === 'end' && !result) {
+      if (HORROR && !scared && placeOf(match, player) > WIN_PLACES) {
+        scared = true;
+        Scare.begin(ui);
+      }
+      const wait = HORROR && Scare.hold(dt); // the LOST card waits for the scare
+      if (!wait && world.t - match.endAt >= RESULTS_AT) bookMatch();
+    }
     updateCamera(dt);
   }
   updateSound(dt);
@@ -493,6 +504,7 @@ function draw() {
     if (!paused && player.out <= 0 && player.boost > 0) drawSpeedLines(ctx, ui.w, ui.h, Math.min(1, player.boost / 0.35), time);
     drawHud(ctx, ui, match, fx, time);
     drawHelp();
+    if (HORROR && !demo) Scare.draw(ctx, ui);
     buttons = [];
     if (result) buttons = drawResults(ctx, ui, { ...result, t: world.t - result.t0 }, hot);
     else if (paused) buttons = drawPause(ctx, ui, pauseT, hot);
@@ -549,6 +561,7 @@ if (import.meta.env.DEV) {
     get hold() {
       return hold;
     },
+    scare: HORROR ? Scare.state : null,
     press,
     go,
     play,
