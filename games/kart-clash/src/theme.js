@@ -216,6 +216,7 @@ export const NORMAL = {
     decalNames: { none: 'Plain', stripes: 'Racing stripes', checker: 'Checker nose', flames: 'Flames', bolt: 'Lightning', stars: 'Stars' },
     arena: 'Arena',
     helpKeys: 'Arrows / WASD drive · hold Space in a turn to drift, let go to boost · E use power-up · Esc pause',
+    helpTouch: 'Left thumb: drag the way to go · hold DRIFT in a turn, let go to boost · tap the power-up',
     go: 'GO!',
     ko: 'KNOCKOUT!',
     wrecked: 'WRECKED!',

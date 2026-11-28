@@ -13,12 +13,16 @@ import { createFx, stepFx, updateFx, drawSkids, drawSmoke, drawSparks, drawSpeed
 import { PAINTS, DECALS, botColors, loadProgress, saveProgress, recordMatch, buyOrUse, openCount } from './garage.js';
 import { hitButton, drawTitle, drawArenas, drawGarage, drawResults, drawPause, drawGameButtons, lookOf } from './ui.js';
 import * as sound from './sound.js';
+import * as Touch from './touch.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const N = ARENAS.length;
 
-const ui = { w: 0, h: 0, dpr: 1 };
+const ui = { w: 0, h: 0, dpr: 1, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
+/** The screen inside the safe-area insets (notch, rounded corners, home bar): where the HUD and controls go. */
+const area = () => ({ x: ui.safe.left, y: ui.safe.top, w: ui.w - ui.safe.left - ui.safe.right, h: ui.h - ui.safe.top - ui.safe.bottom });
+const touch = Touch.createTouch();
 let match, world, player, fx;
 let time = 0;
 let acc = 0; // sim time not yet stepped
@@ -69,6 +73,7 @@ function newMatch(opts = {}) {
   result = null;
   paused = false;
   scared = false;
+  Touch.release(touch);
   if (HORROR) Scare.reset();
 }
 
@@ -87,6 +92,7 @@ function go(to) {
   screenT = 0;
   hot = null;
   keys.clear();
+  Touch.release(touch);
 }
 
 function play(arena) {
@@ -104,6 +110,7 @@ function setPaused(p) {
   paused = p;
   pauseT = 0;
   keys.clear();
+  Touch.release(touch);
   if (p) sound.sfx.pause();
   else sound.sfx.resume();
 }
@@ -279,11 +286,20 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const buttonAt = (x, y) => buttons.find((b) => hitButton(b, x, y));
+/** Touches drive the kart only in a running match (not on cards or menus). */
+const driving = () => screen === 'game' && !demo && !paused && !result && match.phase !== 'end';
 canvas.addEventListener('pointerdown', (e) => {
   const b = buttonAt(e.clientX, e.clientY);
   if (b) press(b.id);
+  else if (e.pointerType === 'touch' && driving() && Touch.down(touch, e.pointerId, e.clientX, e.clientY, area())) e.preventDefault();
+  if (e.pointerType === 'touch') touch.on = true;
 });
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, (e) => Touch.up(touch, e.pointerId));
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') {
+    Touch.move(touch, e.pointerId, e.clientX, e.clientY, area());
+    return;
+  }
   const b = buttonAt(e.clientX, e.clientY);
   hot = b ? b.id : null;
   const locked = b && b.id.startsWith('arena:') && +b.id.slice(6) >= openCount(progress);
@@ -295,7 +311,8 @@ let scripted = null; // DEV: tests drive the kart with an input object instead o
 let zoomOverride = null; // DEV: a fixed camera zoom for overview shots
 let frozen = false; // DEV: freeze the sim for screenshots
 const playerInput = () =>
-  scripted || { up: keys.has('up'), down: keys.has('down'), left: keys.has('left'), right: keys.has('right'), drift: keys.has('drift') };
+  scripted ||
+  Touch.input(touch, player, area()) || { up: keys.has('up'), down: keys.has('down'), left: keys.has('left'), right: keys.has('right'), drift: keys.has('drift') };
 
 // ---------- layout ----------
 const baseZoom = () => Math.min(ui.w, ui.h) / 680;
@@ -306,6 +323,22 @@ function resize() {
   ui.h = window.innerHeight;
   canvas.width = Math.round(ui.w * ui.dpr);
   canvas.height = Math.round(ui.h * ui.dpr);
+  ui.safe = safeInsets();
+  Touch.layout(touch, area());
+}
+
+/** Safe-area insets in CSS px, read through a hidden probe element. */
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
 }
 addEventListener('resize', resize);
 resize();
@@ -370,6 +403,10 @@ function runSim(dt) {
   let n = 0;
   while (acc >= DT && n < 5) {
     const inp = demo ? {} : playerInput();
+    if (touch.use) {
+      touch.use = false;
+      if (!demo && match.phase !== 'end') useQueued = true;
+    }
     stepMatch(match, useQueued && !demo ? { ...inp, use: true } : inp);
     useQueued = false;
     stepFx(fx, world, DT);
@@ -479,15 +516,30 @@ function drawHelp() {
   const hu = Math.max(0.7, Math.min(1.4, Math.min(w, h) / 720)); // the HUD's scale: sit above its bottom panel
   const by = h - 100 * hu - fs * 1.1;
   ctx.font = `600 ${fs}px system-ui, sans-serif`;
-  const tw = ctx.measureText(TXT.helpKeys).width;
+  const help = touch.on ? TXT.helpTouch : TXT.helpKeys;
+  let lines = [help];
+  if (ctx.measureText(help).width > w - fs * 3) {
+    // too wide (a phone): split at the middle-most " · "
+    const parts = help.split(' · ');
+    let best = 1, bd = Infinity;
+    for (let i = 1; i < parts.length; i++) {
+      const d = Math.abs(ctx.measureText(parts.slice(0, i).join(' · ')).width - ctx.measureText(parts.slice(i).join(' · ')).width);
+      if (d < bd) [best, bd] = [i, d];
+    }
+    lines = [parts.slice(0, best).join(' · '), parts.slice(best).join(' · ')];
+  }
+  const tw = Math.min(w - fs, Math.max(...lines.map((l) => ctx.measureText(l).width)));
+  const lh = fs * 1.3;
+  // on a touch screen it sits above the DRIFT button and the HP panel, clear of the thumbs
+  const top = (touch.on ? h - ui.safe.bottom - 150 * hu - fs : by) - (lines.length - 1) * lh;
   ctx.fillStyle = COL.tip;
   ctx.beginPath();
-  ctx.roundRect(w / 2 - tw / 2 - fs, by - fs * 1.1, tw + fs * 2, fs * 2.2, fs * 1.1);
+  ctx.roundRect(w / 2 - tw / 2 - fs, top - fs * 1.1, tw + fs * 2, fs * 2.2 + (lines.length - 1) * lh, fs * 1.1);
   ctx.fill();
   ctx.fillStyle = COL.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(TXT.helpKeys, w / 2, by);
+  lines.forEach((l, i) => ctx.fillText(l, w / 2, top + i * lh, w - fs * 2));
   ctx.globalAlpha = 1;
 }
 
@@ -502,13 +554,18 @@ function draw() {
   } else {
     // streaks at the edges while the player boosts
     if (!paused && player.out <= 0 && player.boost > 0) drawSpeedLines(ctx, ui.w, ui.h, Math.min(1, player.boost / 0.35), time);
-    drawHud(ctx, ui, match, fx, time);
+    const A = area();
+    ctx.save();
+    ctx.translate(A.x, A.y);
+    drawHud(ctx, A, match, fx, time, touch.on);
+    ctx.restore();
+    if (driving()) Touch.draw(ctx, touch, A, player, world.t, time);
     drawHelp();
     if (HORROR && !demo) Scare.draw(ctx, ui);
     buttons = [];
     if (result) buttons = drawResults(ctx, ui, { ...result, t: world.t - result.t0 }, hot);
     else if (paused) buttons = drawPause(ctx, ui, pauseT, hot);
-    else if (match.phase !== 'end') buttons = drawGameButtons(ctx, ui, !!progress.muted, hot);
+    else if (match.phase !== 'end') buttons = drawGameButtons(ctx, ui, !!progress.muted, hot, area());
   }
 }
 
@@ -562,6 +619,7 @@ if (import.meta.env.DEV) {
       return hold;
     },
     scare: HORROR ? Scare.state : null,
+    touch,
     press,
     go,
     play,

@@ -16,7 +16,7 @@ const FONT = 'system-ui, "Segoe UI", sans-serif';
 export const unit = (ui) => Math.max(14, Math.min(26, Math.min(ui.w, ui.h) * 0.035));
 export const hitButton = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 export const fill = (s, vals) => s.replace(/\{(\w+)\}/g, (_, k) => vals[k]);
-const topY = (ui) => Math.max(10, Math.min(ui.h * 0.03, 22));
+const topY = (ui) => Math.max(10, Math.min(ui.h * 0.03, 22)) + (ui.safe ? ui.safe.top : 0);
 const sidePad = (u) => Math.round(Math.max(10, u * 0.6));
 const buttonH = (u) => Math.round(Math.max(36, Math.min(52, u * 2)));
 const ease = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
@@ -292,10 +292,11 @@ function cardBox(ctx, x, y, w, h, u) {
 /** The top bar of the menus: a home button at the left, a heading in the middle, the coins at the right. */
 function topBar(ctx, ui, u, heading, coins, hot) {
   const top = topY(ui), bh = buttonH(u), pad = sidePad(u);
-  const back = { id: 'back', x: pad, y: top, w: bh, h: bh };
+  const S = ui.safe || { left: 0, right: 0 };
+  const back = { id: 'back', x: pad + S.left, y: top, w: bh, h: bh };
   drawButton(ctx, back, '', { kind: 'soft', icon: 'home', hot: hot === 'back' });
   label(ctx, heading, ui.w / 2, top + bh / 2, u * 1.45, COL.text, 'center', 900);
-  drawCoins(ctx, ui.w - pad, top + bh / 2, u * 1.1, coins, 'right');
+  drawCoins(ctx, ui.w - pad - S.right, top + bh / 2, u * 1.1, coins, 'right');
   return { back, bottom: top + bh };
 }
 
@@ -405,7 +406,7 @@ export function drawTitle(ctx, ui, info, time, hot) {
   drawCoins(ctx, x0 + ww + u * 2, ly, u, info.coins);
   // sound on / off in the top right corner
   const mb = buttonH(u);
-  const mute = { id: 'mute', x: ui.w - sidePad(u) - mb, y: topY(ui), w: mb, h: mb };
+  const mute = { id: 'mute', x: ui.w - sidePad(u) - mb - (ui.safe ? ui.safe.right : 0), y: topY(ui), w: mb, h: mb };
   drawButton(ctx, mute, '', { kind: 'soft', icon: info.muted ? 'mute' : 'sound', hot: hot === 'mute' });
   ctx.globalAlpha = 1;
   return a > 0.5 ? [play, arenas, garage, mute] : [];
@@ -459,8 +460,8 @@ export function drawArenas(ctx, ui, s, hot) {
   const cols = ui.w >= ui.h ? 4 : 2;
   const rows = Math.ceil(n / cols);
   const pad = sidePad(u);
-  const areaY = bar.bottom + u * 1.0, areaH = ui.h - areaY - u * 1.0;
-  const areaW = Math.min(ui.w - pad * 2, u * 46);
+  const areaY = bar.bottom + u * 1.0, areaH = ui.h - areaY - u * 1.0 - (ui.safe ? ui.safe.bottom : 0);
+  const areaW = Math.min(ui.w - pad * 2 - (ui.safe ? ui.safe.left + ui.safe.right : 0), u * 46);
   const gap = u * 0.7;
   const tw = Math.min((areaW - gap * (cols - 1)) / cols, ((areaH - gap * (rows - 1)) / rows) * 1.25);
   const th = tw * 0.8;
@@ -545,16 +546,17 @@ export function drawGarage(ctx, ui, g, time, hot) {
   if (HORROR) NightUI.webs(ctx, ui);
   const bar = topBar(ctx, ui, u, TXT.garage, p.coins, hot);
   const out = [bar.back];
+  const S = ui.safe || { left: 0, right: 0, bottom: 0 };
   const pad = sidePad(u) * 2;
   const wide = ui.w >= ui.h * 1.1;
-  const top = bar.bottom + u * 1.0, bottom = ui.h - u * 1.0;
+  const top = bar.bottom + u * 1.0, bottom = ui.h - u * 1.0 - S.bottom;
   // where the kart and the lists go
   const kartBox = wide
-    ? { x: pad, y: top, w: (ui.w - pad * 3) * 0.44, h: bottom - top }
-    : { x: pad, y: top, w: ui.w - pad * 2, h: (bottom - top) * 0.36 };
+    ? { x: pad + S.left, y: top, w: (ui.w - S.left - S.right - pad * 3) * 0.44, h: bottom - top }
+    : { x: pad + S.left, y: top, w: ui.w - S.left - S.right - pad * 2, h: (bottom - top) * 0.36 };
   const listBox = wide
-    ? { x: kartBox.x + kartBox.w + pad, y: top, w: ui.w - kartBox.w - pad * 3, h: bottom - top }
-    : { x: pad, y: kartBox.y + kartBox.h + u * 0.6, w: ui.w - pad * 2, h: bottom - kartBox.y - kartBox.h - u * 0.6 };
+    ? { x: kartBox.x + kartBox.w + pad, y: top, w: ui.w - S.left - S.right - kartBox.w - pad * 3, h: bottom - top }
+    : { x: pad + S.left, y: kartBox.y + kartBox.h + u * 0.6, w: ui.w - S.left - S.right - pad * 2, h: bottom - kartBox.y - kartBox.h - u * 0.6 };
 
   // the kart on a turntable, turning slowly
   const kx = kartBox.x + kartBox.w / 2, ky = kartBox.y + kartBox.h * 0.46;
@@ -804,12 +806,18 @@ export function drawPause(ctx, ui, t, hot) {
   return a > 0.5 ? out : [];
 }
 
-/** The pause and sound buttons beside the HUD clock (the HUD's own scale). Returns both. */
-export function drawGameButtons(ctx, ui, muted, hot) {
-  const hu = Math.max(0.7, Math.min(1.4, Math.min(ui.w, ui.h) / 720));
+/**
+ * The pause and sound buttons beside the HUD clock (the HUD's own scale), or under it when the screen is too narrow
+ * for them between the clock and the leaderboard (an upright phone). area = the safe part of the screen. Returns both.
+ */
+export function drawGameButtons(ctx, ui, muted, hot, area = { x: 0, y: 0, w: ui.w, h: ui.h }) {
+  const hu = Math.max(0.7, Math.min(1.4, Math.min(area.w, area.h) / 720));
+  const under = area.w / 2 + 172 * hu > area.w - 208 * hu; // would touch the leaderboard
   const out = [];
   for (const [i, id, icon] of [[0, 'pause', 'pause'], [1, 'mute', muted ? 'mute' : 'sound']]) {
-    const b = { id, x: ui.w / 2 + 70 * hu + i * 52 * hu, y: 12 * hu, w: 44 * hu, h: 44 * hu };
+    const b = under
+      ? { id, x: area.x + area.w / 2 - 48 * hu + i * 52 * hu, y: area.y + 64 * hu, w: 44 * hu, h: 44 * hu }
+      : { id, x: area.x + area.w / 2 + 70 * hu + i * 52 * hu, y: area.y + 12 * hu, w: 44 * hu, h: 44 * hu };
     ctx.fillStyle = hot === id ? COL.panelHi : COL.panel;
     ctx.beginPath();
     ctx.roundRect(b.x, b.y, b.w, b.h, 12 * hu);

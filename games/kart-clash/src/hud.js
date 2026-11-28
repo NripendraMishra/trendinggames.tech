@@ -80,8 +80,11 @@ const fmtTime = (s) => {
   return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`;
 };
 
-/** Everything on screen. ui = { w, h }, m = the match, fx for the hurt flash, time = clock for pulses. */
-export function drawHud(ctx, ui, m, fx, time) {
+/**
+ * Everything on screen. ui = { w, h }, m = the match, fx for the hurt flash, time = clock for pulses, touch = the
+ * touch controls are showing (the power-up has its own button then, so no "E" key badge).
+ */
+export function drawHud(ctx, ui, m, fx, time, touch = false) {
   const { w, h } = ui;
   const u = Math.max(0.7, Math.min(1.4, Math.min(w, h) / 720));
   const world = m.world, me = m.player;
@@ -186,7 +189,7 @@ export function drawHud(ctx, ui, m, fx, time) {
     const it = rolling ? ITEMS[Math.floor(time * 14) % ITEMS.length] : me.item;
     const pop = rolling ? 0.85 : 1 + 0.06 * Math.sin(time * 6);
     drawItemIcon(ctx, it, sx + ss / 2, sy + ss / 2, ss * 0.72 * pop);
-    if (!rolling) {
+    if (!rolling && !touch) {
       pill(ctx, sx + ss - 16 * u, sy + ss - 16 * u, 22 * u, 22 * u, COL.you);
       text(ctx, 'E', sx + ss - 5 * u, sy + ss - 5 * u, 13 * u, '#1b1c1f', 'center', 900);
     }
