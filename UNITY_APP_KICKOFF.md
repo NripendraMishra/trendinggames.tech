@@ -21,6 +21,14 @@ Written 28 Nov 2026, right after the website went live.
 3. The money comes from **AdMob ads** plus a paid **"remove ads" pass**. No Adsterra for now.
 4. **Sand Pour and Sand Pour Horror are NOT in the Unity app.** They stay on the website only.
 5. The website stays the games' official site. `app-ads.txt` goes on it once the AdMob publisher ID exists.
+6. **The app is called Tapolis** (chosen 28 Nov 2026, for a global audience):
+   - It means "tap" + "-polis" (city): a city of tap games.
+   - The theme idea: each new game is a new district of the city. A possible horror name is "Tapolis at Night" (an idea, not decided).
+   - When it was checked, there was no app called Tapolis on the Play Store and no brand on the web. tapolis.com is registered by someone else; tapolis.app and tapolis.games looked free from a DNS lookup only.
+   - **Still to do before launch:**
+     - A trademark search (WIPO / USPTO / India).
+     - A native-speaker check of how the name sounds.
+     - Confirm the domain at a registrar.
 
 ## Games in the app
 
@@ -62,7 +70,8 @@ Written 28 Nov 2026, right after the website went live.
 1. **Project setup:**
    - Where should the Unity project live: a new folder, or inside this repo?
    - Should it get its own git repo?
-   - What are the app name and the package id?
+   - The name is Tapolis (decided). What is the full store title? It can be 30 characters at most, with no "Free" / "Best" / "#1"; for example "Tapolis: Mini Games".
+   - What is the package id?
 2. **App structure:**
    - How should the home screen / game picker look?
    - Is the horror version a toggle inside each game, or its own entry?
