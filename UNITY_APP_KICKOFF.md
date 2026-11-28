@@ -25,6 +25,12 @@ Written 28 Nov 2026, right after the website went live.
    - It means "tap" + "-polis" (city): a city of tap games.
    - The theme idea: each new game is a new district of the city. A possible horror name is "Tapolis at Night" (an idea, not decided).
    - When it was checked, there was no app called Tapolis on the Play Store and no brand on the web. tapolis.com is registered by someone else; tapolis.app and tapolis.games looked free from a DNS lookup only.
+   - **Store title: "Tapolis: Offline Mini Games"** (27 of the 30 characters allowed).
+     - "Offline games" and "mini games" are common search words.
+     - It is true: all the games run on the phone with bots, with no server. Only the ads need the internet.
+     - The title can be changed later, for example if an online game is added.
+   - **Package id: `tech.trendinggames.tapolis`**, the reverse of the domain we own.
+     - It can NEVER change once the app is published. It must stay the same in Unity Player Settings, AdMob and Play Console.
    - **Still to do before launch:**
      - A trademark search (WIPO / USPTO / India).
      - A native-speaker check of how the name sounds.
@@ -70,8 +76,7 @@ Written 28 Nov 2026, right after the website went live.
 1. **Project setup:**
    - Where should the Unity project live: a new folder, or inside this repo?
    - Should it get its own git repo?
-   - The name is Tapolis (decided). What is the full store title? It can be 30 characters at most, with no "Free" / "Best" / "#1"; for example "Tapolis: Mini Games".
-   - What is the package id?
+   - (The name, store title and package id are decided: see point 6 above.)
 2. **App structure:**
    - How should the home screen / game picker look?
    - Is the horror version a toggle inside each game, or its own entry?
