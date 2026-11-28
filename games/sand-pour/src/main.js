@@ -2,6 +2,7 @@ import './style.css';
 import { COL, SAND, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
 import * as Scare from './horror-scare.js';
+import * as Track from './track.js';
 import { LEVELS, DEMO } from './levels.js';
 import { CAP, COLORS, createGame, pour, undo, canPour, corked, status, limits, starsFor } from './sim.js';
 import { setPalette, createTube, fillTube, stepTube, updateFree, paintTube, PER_LAYER, WALL } from './sand.js';
@@ -105,6 +106,7 @@ function startLevel(i) {
   progress.last = i;
   saveProgress();
   setBoard(LEVELS[i]);
+  Track.levelStart(i + 1);
   go('game');
 }
 
@@ -292,6 +294,7 @@ function checkEnd() {
   if (s === 'play') return;
   phase = 'ending';
   endKind = s;
+  Track.levelEnd(levelIndex + 1, s === 'won', s === 'won' ? { stars: starsFor(game.level, game.moves), moves: game.moves } : { reason: s, moves: game.moves });
   endT = 0;
   picked = -1;
   if (s !== 'won') {

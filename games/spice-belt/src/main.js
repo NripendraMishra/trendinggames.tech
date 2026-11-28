@@ -4,6 +4,7 @@ import { LEVELS } from './levels.js';
 import { boardView, toBoard, screenUp, drawFloor, drawBelts, drawSwitches, drawSources, drawBoxes, drawJars } from './render.js';
 import { createFx, clearFx, spawnBreak, spawnGood, spawnConfetti, shakeOffset, updateFx, drawFx } from './fx.js';
 import { setMuted, setHum, sfx } from './sound.js';
+import * as Track from './track.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHint, drawHud, hudLayout } from './ui.js';
 
 const canvas = document.getElementById('game');
@@ -80,6 +81,7 @@ loadLevel(levelIndex, true);
 
 function startLevel(i) {
   loadLevel(i);
+  Track.levelStart(levelIndex + 1);
   progress.last = levelIndex;
   saveProgress();
   state = 'play';
@@ -89,6 +91,7 @@ function startLevel(i) {
 function recordResult() {
   const win = game.over === 'win';
   const stars = win ? starsFor(game.bad) : 0;
+  Track.levelEnd(levelIndex + 1, win, win ? { stars } : { reason: game.over });
   const moreStars = stars > progress.stars[levelIndex];
   if (moreStars) progress.stars[levelIndex] = stars;
   saveProgress();

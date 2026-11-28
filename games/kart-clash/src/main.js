@@ -14,6 +14,7 @@ import { PAINTS, DECALS, botColors, loadProgress, saveProgress, recordMatch, buy
 import { hitButton, drawTitle, drawArenas, drawGarage, drawResults, drawPause, drawGameButtons, lookOf } from './ui.js';
 import * as sound from './sound.js';
 import * as Touch from './touch.js';
+import * as Track from './track.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -101,6 +102,7 @@ function play(arena) {
   progress.last = arena;
   save();
   newMatch({ arena });
+  Track.levelStart(arena + 1);
   go('game');
 }
 
@@ -120,6 +122,7 @@ function bookMatch() {
   const st = match.result || standings(match);
   const place = placeOf(match, player);
   const r = recordMatch(progress, arenaNo, place, player.ko, WIN_PLACES);
+  Track.levelEnd(arenaNo + 1, r.won, { place, kos: player.ko });
   save();
   result = {
     st, me: player, place, won: r.won, coins: r.coins, unlocked: r.unlocked,

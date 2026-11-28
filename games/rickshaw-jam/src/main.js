@@ -3,6 +3,7 @@ import { initAudio, isMuted, setMuted, sfx } from './audio.js';
 import { clearParticles, confetti, drawParticles, puff, sparks, updateParticles } from './effects.js';
 import { DIRS, cellsOf, isHorizontal, pathResult } from './level.js';
 import { LEVELS } from './levels.js';
+import * as Track from './track.js';
 import {
   BODY_COLORS,
   STAR_TIMES,
@@ -120,6 +121,7 @@ function bumperPoint(v, side) {
 
 function loadLevel(index) {
   game.levelIndex = index;
+  Track.levelStart(index + 1);
   const def = LEVELS[index];
   game.size = def.size;
   game.vehicles = def.vehicles.map((v, id) => ({
@@ -231,6 +233,7 @@ function onWin() {
   game.state = 'won';
   game.endTimer = 0.35;
   game.stars = game.hearts; // 3 hearts left = 3 stars
+  Track.levelEnd(game.levelIndex + 1, true, { stars: game.stars });
   // save right away so closing the tab on the win panel still resumes at the next level
   const i = game.levelIndex;
   progress.level = (i + 1) % LEVELS.length;
@@ -243,6 +246,7 @@ function onWin() {
 
 function onLose() {
   game.state = 'lost';
+  Track.levelEnd(game.levelIndex + 1, false);
   game.endTimer = 0.35;
   sfx.lose();
 }

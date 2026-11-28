@@ -10,6 +10,7 @@ import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevel
 import { COL, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
 import * as NightScare from './horror-scare.js';
+import * as Track from './track.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -80,6 +81,7 @@ loadLevel(levelIndex);
 
 function startLevel(i) {
   loadLevel(i);
+  Track.levelStart(levelIndex + 1);
   progress.last = levelIndex;
   saveProgress();
   state = 'play';
@@ -89,6 +91,7 @@ function startLevel(i) {
 function recordResult() {
   const i = levelIndex;
   const stars = game.status === 'won' ? game.stars : 0;
+  Track.levelEnd(i + 1, game.status === 'won', game.status === 'won' ? { stars } : { reason: game.status });
   let newBest = false;
   if (game.status === 'won' && delivered(game) === game.cargo.length) {
     newBest = progress.best[i] == null || game.endAt < progress.best[i];

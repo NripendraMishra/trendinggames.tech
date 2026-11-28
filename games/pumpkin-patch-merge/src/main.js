@@ -2,6 +2,7 @@ import './style.css';
 import { COL, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
 import * as Scare from './horror-scare.js';
+import * as Track from './track.js';
 import { LEVELS } from './levels.js';
 import { createGame, drop, canMerge, movable, tapBag, tick, rainEvery, shownOrders, canDeliver, deliver, status, stars, emptyCells, WEED } from './sim.js';
 import { layout, cellCenter, cellAt, drawBackdrop, drawCellMark, drawText } from './render.js';
@@ -124,6 +125,7 @@ function go(to) {
 function startLevel(i) {
   if (i < 0 || i >= unlockedCount()) return;
   loadLevel(i);
+  Track.levelStart(levelIndex + 1);
   progress.last = levelIndex;
   saveProgress();
   go('game');
@@ -242,6 +244,7 @@ function checkEnd() {
   if (drag) endDrag(-9999, -9999);
   const st = s === 'won' ? stars(game.level, game.time) : 0;
   ending = { kind: s, t: 0, chimed: 0, stars: st, coins: game.coins, best: st > progress.stars[levelIndex] && progress.stars[levelIndex] > 0 };
+  Track.levelEnd(levelIndex + 1, s === 'won', s === 'won' ? { stars: st, coins: game.coins } : { reason: s, coins: game.coins });
   // the coins from what was sold go to the wallet, won or lost; a win keeps the best stars
   progress.coins += game.coins;
   if (st > progress.stars[levelIndex]) progress.stars[levelIndex] = st;

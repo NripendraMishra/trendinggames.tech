@@ -5,6 +5,7 @@ import { COLS, ROWS, doorBox, fellOut, overlap, parseLevel, touchesSpike } from 
 import { LEVELS } from './levels.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { createTraps, doorCell, doorReady, drawTraps, makeSolid, onBump, updateTraps } from './traps.js';
+import * as Track from './track.js';
 import {
   COLORS,
   drawBackdrop,
@@ -118,6 +119,8 @@ function loadLevel(index, state = 'play') {
   spawn();
   game.state = state;
   game.fadeIn = 1;
+  game.levelDeaths = game.deaths; // deaths when this level started
+  if (state === 'play') Track.levelStart(index + 1);
   game.quip = null;
   progress.level = index;
   progress.deaths = game.deaths;
@@ -193,6 +196,7 @@ function die(cause) {
 
 function reachDoor() {
   game.state = 'exit';
+  Track.levelEnd(game.index + 1, true, { deaths: game.deaths - game.levelDeaths });
   game.timer = EXIT_FADE;
   sfx.door();
 }
@@ -205,6 +209,7 @@ function finishRun() {
   progress.deaths = 0;
   saveProgress();
   sfx.victory();
+  Track.send('game_complete', { deaths: game.deaths });
 }
 
 // ---------------- screens ----------------
