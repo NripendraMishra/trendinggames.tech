@@ -10,6 +10,11 @@
 //   trap-temple/                                             ← games/trap-temple build
 //   rickshaw-jam/                                            ← games/rickshaw-jam build
 // The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
+// Game pages also get VideoGame JSON-LD here; sitemap.xml lists every page except 404.html.
+//
+// nginx: serve the styled 404 page for missing URLs (inside the server { } block of the site):
+//   error_page 404 /404.html;
+//   location = /404.html { internal; }
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,16 +66,76 @@ for (const file of htmlFiles(OUT)) {
   fs.writeFileSync(file, html.replace('</head>', `${GA_TAG}  </head>`));
 }
 
-// sitemap
+// VideoGame structured data (JSON-LD) on every game page, built from the page's own title / description / image
+const INFO = {
+  'kart-clash': { name: 'Kart Clash .io', genre: ['Racing', 'Action'] },
+  'pumpkin-patch-merge': { name: 'Pumpkin Patch Merge', genre: ['Puzzle'] },
+  'sand-pour': { name: 'Sand Pour', genre: ['Puzzle'] },
+  'spice-belt': { name: 'Spice Belt', genre: ['Puzzle'] },
+  'tractor-haul': { name: 'Tractor Haul', genre: ['Driving'] },
+  'trap-temple': { name: 'Trap Temple', genre: ['Platformer'] },
+  'rickshaw-jam': { name: 'Rickshaw Jam', genre: ['Puzzle'] },
+};
+const attr = (html, re, file) => {
+  const m = html.match(re);
+  if (!m) throw new Error(`${re} not found in ${file}`);
+  return m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+};
+const gamePages = [...GAMES.map((g) => [g, false]), ...HORROR.map((g) => [g, true])];
+for (const [g, horror] of gamePages) {
+  const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
+  if (!fs.existsSync(file)) throw new Error(`no page ${file}`);
+  const html = fs.readFileSync(file, 'utf8');
+  const url = `${SITE}/${g}/${horror ? 'horror/' : ''}`;
+  if (attr(html, /rel="canonical" href="([^"]+)"/, file) !== url) throw new Error(`canonical of ${file} is not ${url}`);
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'VideoGame',
+    name: INFO[g].name + (horror ? ' Horror' : ''),
+    url,
+    description: attr(html, /name="description" content="([^"]+)"/, file),
+    image: attr(html, /property="og:image" content="([^"]+)"/, file),
+    genre: horror ? ['Horror', ...INFO[g].genre] : INFO[g].genre,
+    gamePlatform: ['Web browser', 'Mobile', 'PC'],
+    applicationCategory: 'Game',
+    operatingSystem: 'Any (web browser)',
+    playMode: 'SinglePlayer',
+    inLanguage: 'en',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    publisher: { '@type': 'Organization', name: 'TrendingGames.tech', url: `${SITE}/` },
+  };
+  if (horror) data.isBasedOn = { '@type': 'VideoGame', name: INFO[g].name, url: `${SITE}/${g}/` };
+  else if (HORROR.includes(g)) data.workExample = { '@type': 'VideoGame', name: `${INFO[g].name} Horror`, url: `${url}horror/` };
+  const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
+  fs.writeFileSync(file, html.replace('</head>', `  <script type="application/ld+json">\n    ${json}\n    </script>\n  </head>`));
+}
+
+// sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)
 const d = new Date();
 const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // local date
-const urls = ['/', ...GAMES.map((g) => `/${g}/`), ...HORROR.map((g) => `/${g}/horror/`)];
-for (const g of HORROR) if (!fs.existsSync(path.join(OUT, g, 'horror', 'index.html'))) throw new Error(`no horror page in ${g}`);
+const lastmod = (...src) => {
+  try {
+    const dates = src.map((s) => execSync(`git log -1 --format=%cs -- "${s}"`, { cwd: ROOT, encoding: 'utf8' }).trim()).filter(Boolean);
+    return dates.sort().pop() || today;
+  } catch {
+    return today;
+  }
+};
+const urls = [
+  ['/', ['site/index.html']],
+  ...GAMES.map((g) => [`/${g}/`, [`games/${g}`]]),
+  ...HORROR.map((g) => [`/${g}/horror/`, [`games/${g}`]]),
+  ['/about/', ['site/about', 'site/pages.css']],
+  ['/privacy/', ['site/privacy', 'site/pages.css']],
+  ['/contact/', ['site/contact', 'site/pages.css']],
+];
+for (const [u] of urls) if (!fs.existsSync(path.join(OUT, u, 'index.html'))) throw new Error(`sitemap: no page for ${u}`);
 fs.writeFileSync(
   path.join(OUT, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
+${urls.map(([u, src]) => `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod(...src)}</lastmod></url>`).join('\n')}
 </urlset>
 `,
 );
