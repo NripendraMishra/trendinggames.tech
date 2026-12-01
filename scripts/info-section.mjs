@@ -40,6 +40,15 @@ const CSS = `
       .tg-more span { display: block; padding: 8px 10px; }
       .tg-foot { margin-top: 34px; font-size: 14px; }
       .tg-foot a { color: rgba(255, 243, 220, 0.66); margin-right: 16px; }
+      /* phones: a swipe on the game never scrolls the page (touch-action: none), so a small button leads to the text.
+         Bottom-left, raised 40px: bottom-centre holds some games' own hint line. */
+      .tg-hint { display: none; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left, 0px));
+        bottom: calc(40px + env(safe-area-inset-bottom, 0px)); padding: 7px 14px; border-radius: 999px;
+        border: 1px solid rgba(255, 211, 110, 0.55); background: rgba(28, 20, 16, 0.82); color: #ffd36e;
+        font: 700 14px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-decoration: none; transition: opacity 0.25s; }
+      @media (pointer: coarse) { .tg-hint { display: block; } }
+      .tg-hint.tg-off { opacity: 0; pointer-events: none; }
+      html[data-theme='horror'] .tg-hint { border-color: rgba(255, 122, 77, 0.55); background: rgba(11, 7, 8, 0.85); color: #ff7a4d; }
       html[data-theme='horror'] .tg-info { background: #0b0708; }
       html[data-theme='horror'] .tg-info a, html[data-theme='horror'] .tg-more a span { color: #ff7a4d; }
       html[data-theme='horror'] .tg-play { background: #d8401c; color: #fff3dc !important; }
@@ -112,5 +121,21 @@ export function body(page, others, other, horror) {
         <p class="tg-foot"><a href="/">All games</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a></p>
       </div>
     </section>
+    <a class="tg-hint" href="#tg-title">↓ How to play</a>${HINT_SCRIPT}
 `;
 }
+
+// The phone button: gone once the player touches the game (it would sit over play) and while the page is scrolled.
+const HINT_SCRIPT = `
+    <script>
+      (function () {
+        var hint = document.querySelector('.tg-hint'), playing = false;
+        function update() { hint.classList.toggle('tg-off', playing || scrollY > 40); }
+        document.getElementById('game').addEventListener('pointerdown', function () { playing = true; update(); });
+        addEventListener('scroll', update, { passive: true });
+        hint.addEventListener('click', function (e) {
+          e.preventDefault();
+          document.querySelector('.tg-info').scrollIntoView({ behavior: 'smooth' });
+        });
+      })();
+    </script>`;
