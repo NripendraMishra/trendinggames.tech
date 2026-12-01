@@ -11,6 +11,7 @@
 //   rickshaw-jam/                                            ← games/rickshaw-jam build
 // The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
 // Game pages also get VideoGame JSON-LD here; sitemap.xml lists every page except 404.html.
+// Game pages with text in scripts/game-info.mjs also get it as a section under the game (+ FAQPage JSON-LD).
 //
 // nginx: serve the styled 404 page for missing URLs (inside the server { } block of the site):
 //   error_page 404 /404.html;
@@ -19,6 +20,8 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GAME_INFO } from './game-info.mjs';
+import * as InfoSection from './info-section.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
@@ -109,6 +112,24 @@ for (const [g, horror] of gamePages) {
   else if (HORROR.includes(g)) data.workExample = { '@type': 'VideoGame', name: `${INFO[g].name} Horror`, url: `${url}horror/` };
   const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
   fs.writeFileSync(file, html.replace('</head>', `  <script type="application/ld+json">\n    ${json}\n    </script>\n  </head>`));
+}
+
+// the text section under each game (how to play, FAQ, links to the other games)
+const pageLink = ([g, horror]) => ({
+  name: INFO[g].name + (horror ? ' Horror' : ''),
+  url: `/${g}/${horror ? 'horror/' : ''}`,
+  img: `/img/${g}${horror ? '-horror' : ''}.jpg`,
+});
+for (const [g, horror] of gamePages) {
+  const info = GAME_INFO[g];
+  if (!info) continue;
+  const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
+  const page = { ...info, ...info[horror ? 'horror' : 'normal'] };
+  const others = gamePages.filter(([o, h]) => o !== g || h !== horror).map(pageLink);
+  for (const o of others) if (!fs.existsSync(path.join(OUT, o.img))) throw new Error(`no thumbnail ${o.img}`);
+  const html = fs.readFileSync(file, 'utf8');
+  if (!html.includes('</body>')) throw new Error(`no </body> in ${file}`);
+  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others)}  </body>`));
 }
 
 // sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)
