@@ -1,20 +1,29 @@
 # TrendingGames.tech
 
-> Free browser games that play instantly on phone and PC. No download, no sign-up.
-> Original puzzle, driving, platformer and .io games, several with a horror version.
+> Free online games that play instantly in the browser on phone and PC. No download, no sign-up.
+> Original puzzle, driving, kart and platformer games. Four of them also come in a horror version.
 
 ## Games
-- [Kart Clash .io](https://trendinggames.tech/kart-clash/): kart battle arena, 8 arenas, beat 7 rival karts and finish top 3
-- [Kart Clash .io Horror](https://trendinggames.tech/kart-clash/horror/): same kart battles in a haunted midnight arena
-- [Pumpkin Patch Merge](https://trendinggames.tech/pumpkin-patch-merge/): farm merge puzzle, 20 levels
-- [Pumpkin Patch Merge Horror](https://trendinggames.tech/pumpkin-patch-merge/horror/): merge puzzle in a graveyard
-- [Sand Pour](https://trendinggames.tech/sand-pour/): coloured sand sort puzzle, 20 levels
-- [Sand Pour Horror](https://trendinggames.tech/sand-pour/horror/): sort cursed sand in a candlelit crypt
-- [Spice Belt](https://trendinggames.tech/spice-belt/): conveyor belt sorting puzzle with Indian spices, 20 levels
-- [Tractor Haul](https://trendinggames.tech/tractor-haul/): physics driving game, deliver pumpkins without cracking them, 20 levels
-- [Tractor Haul Horror](https://trendinggames.tech/tractor-haul/horror/): the same haul through a haunted farm at night
-- [Trap Temple](https://trendinggames.tech/trap-temple/): troll platformer with fake doors and hidden traps, 15 rooms
-- [Rickshaw Jam](https://trendinggames.tech/rickshaw-jam/): auto-rickshaw traffic jam puzzle, 30 levels
+- [Kart Clash .io](https://trendinggames.tech/kart-clash/): kart battle arena game. 3-minute matches against 7 computer-controlled karts: ram, drift, boost and use power-ups (boost, shield, oil slick, shockwave); finish in the top 3 to win. 8 arenas, garage with paint jobs.
+- [Pumpkin Patch Merge](https://trendinggames.tech/pumpkin-patch-merge/): farm merge puzzle. Merge seeds up to prize pumpkins and fill orders before seed rain fills the patch; coins buy farm decorations that earn idle coins. 20 levels.
+- [Sand Pour](https://trendinggames.tech/sand-pour/): sand sort (colour sort) puzzle. Pour coloured sand between bottles until each holds one colour, within a move budget. 20 levels.
+- [Spice Belt](https://trendinggames.tech/spice-belt/): conveyor belt sorting puzzle. Flip switches to send Indian spice jars (haldi, mirchi, dhaniya, jeera, namak) to the right box as the belt speeds up. 20 levels.
+- [Tractor Haul](https://trendinggames.tech/tractor-haul/): 2D physics tractor driving game. Haul a trailer of loose pumpkins over hills, bumps and plank bridges to the barn without cracking them. 20 levels.
+- [Trap Temple](https://trendinggames.tech/trap-temple/): troll platformer. Fake doors, falling floors, hidden spikes, crushers and boulders; clear 15 rooms with as few deaths as possible.
+- [Rickshaw Jam](https://trendinggames.tech/rickshaw-jam/): traffic jam (car escape) puzzle. Tap auto-rickshaws to drive them out of the grid in the right order; a crash costs one of 3 hearts. 30 levels.
+
+## Classic and horror versions
+The horror version of a game has the same rules and levels as the classic one; only the look and the sound change: a dark, haunted setting, creepy sound and a jump scare when the player loses. The horror versions may be too scary for young children; the classic versions have no scares.
+- [Kart Clash .io Horror](https://trendinggames.tech/kart-clash/horror/): an abandoned arena at midnight with a skeleton crowd; jump scare when finishing outside the top 3.
+- [Pumpkin Patch Merge Horror](https://trendinggames.tech/pumpkin-patch-merge/horror/): a moonlit graveyard with carved, glowing pumpkins; jump scare when the patch overflows.
+- [Sand Pour Horror](https://trendinggames.tech/sand-pour/horror/): a candlelit crypt with cursed sand; jump scare when out of moves.
+- [Tractor Haul Horror](https://trendinggames.tech/tractor-haul/horror/): a haunted farm at night with glowing jack-o'-lanterns; jump scare when the load is lost.
+
+## Facts
+- Every game is free, single-player and needs no account.
+- Every game plays on phones, tablets and computers (touch, or mouse and keyboard).
+- Progress (levels, stars, coins) is saved in the player's browser on that device.
+- Every game page has a How to play section, the controls and an FAQ under the game.
 
 ## About
 - [About](https://trendinggames.tech/about/)
