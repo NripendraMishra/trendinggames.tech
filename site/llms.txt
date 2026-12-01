@@ -1,0 +1,22 @@
+# TrendingGames.tech
+
+> Free browser games that play instantly on phone and PC. No download, no sign-up.
+> Original puzzle, driving, platformer and .io games, several with a horror version.
+
+## Games
+- [Kart Clash .io](https://trendinggames.tech/kart-clash/): kart battle arena, 8 arenas, beat 7 rival karts and finish top 3
+- [Kart Clash .io Horror](https://trendinggames.tech/kart-clash/horror/): same kart battles in a haunted midnight arena
+- [Pumpkin Patch Merge](https://trendinggames.tech/pumpkin-patch-merge/): farm merge puzzle, 20 levels
+- [Pumpkin Patch Merge Horror](https://trendinggames.tech/pumpkin-patch-merge/horror/): merge puzzle in a graveyard
+- [Sand Pour](https://trendinggames.tech/sand-pour/): coloured sand sort puzzle, 20 levels
+- [Sand Pour Horror](https://trendinggames.tech/sand-pour/horror/): sort cursed sand in a candlelit crypt
+- [Spice Belt](https://trendinggames.tech/spice-belt/): conveyor belt sorting puzzle with Indian spices, 20 levels
+- [Tractor Haul](https://trendinggames.tech/tractor-haul/): physics driving game, deliver pumpkins without cracking them, 20 levels
+- [Tractor Haul Horror](https://trendinggames.tech/tractor-haul/horror/): the same haul through a haunted farm at night
+- [Trap Temple](https://trendinggames.tech/trap-temple/): troll platformer with fake doors and hidden traps, 15 rooms
+- [Rickshaw Jam](https://trendinggames.tech/rickshaw-jam/): auto-rickshaw traffic jam puzzle, 30 levels
+
+## About
+- [About](https://trendinggames.tech/about/)
+- [Privacy](https://trendinggames.tech/privacy/)
+- [Contact](https://trendinggames.tech/contact/)
