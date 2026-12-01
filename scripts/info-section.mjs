@@ -24,7 +24,7 @@ const CSS = `
       .tg-info h3 { margin: 18px 0 4px; font-size: 17px; }
       .tg-info p, .tg-info li { color: rgba(255, 243, 220, 0.78); }
       .tg-info p { margin: 0 0 10px; }
-      .tg-info ol { margin: 0; padding-left: 22px; }
+      .tg-info ol, .tg-info ul:not(.tg-more) { margin: 0; padding-left: 22px; }
       .tg-info li { margin: 4px 0; }
       .tg-info a { color: #ffd36e; }
       .tg-play { display: inline-block; margin-top: 8px; padding: 10px 24px; border-radius: 10px; background: #ffd36e;
@@ -71,12 +71,26 @@ export function head(page) {
 `;
 }
 
+const list = (items) => items.map((s) => `<li>${esc(s)}</li>`).join('');
+
+/** Horror page: what makes it scary. Classic page of a game with a horror version: the two versions. */
+function versionsHtml(page, other, horror) {
+  if (!other) return '';
+  const effects = horror ? `\n        <h2>What makes it scary</h2>\n        <ul>${list(page.effects)}</ul>` : '';
+  const heading = horror ? 'Classic or horror?' : 'Classic or horror? Two ways to play';
+  return `${effects}
+        <h2>${heading}</h2>
+        <p>${esc(page.versions)}</p>
+        <p><a href="${other.url}">Play ${esc(other.name)} →</a></p>`;
+}
+
 /**
  * The visible section under the game.
- * page: { h1, intro, faq, howTo, controls }; others: [{ name, url, img }] — the other game pages to link to.
+ * page: { h1, intro: [paragraphs], faq, howTo, controls, versions?, effects? (horror) }
+ * others: [{ name, url, img }] — the other game pages to link to
+ * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this the horror page
  */
-export function body(page, others) {
-  const steps = page.howTo.map((s) => `<li>${esc(s)}</li>`).join('');
+export function body(page, others, other, horror) {
   const keys = page.controls.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
   const faq = page.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('');
   const more = others
@@ -85,12 +99,12 @@ export function body(page, others) {
   return `    <section class="tg-info" aria-labelledby="tg-title">
       <div class="tg-wrap">
         <h1 id="tg-title">${esc(page.h1)}</h1>
-        <p>${esc(page.intro)}</p>
+        ${page.intro.map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
         <a class="tg-play" href="#">▶ Play now</a>
         <h2>How to play</h2>
-        <ol>${steps}</ol>
+        <ol>${list(page.howTo)}</ol>
         <h2>Controls</h2>
-        <table class="tg-keys"><tbody>${keys}</tbody></table>
+        <table class="tg-keys"><tbody>${keys}</tbody></table>${versionsHtml(page, other, horror)}
         <h2>FAQ</h2>
         ${faq}
         <h2>More free games</h2>

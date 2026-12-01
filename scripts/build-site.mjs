@@ -11,7 +11,7 @@
 //   rickshaw-jam/                                            ← games/rickshaw-jam build
 // The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
 // Game pages also get VideoGame JSON-LD here; sitemap.xml lists every page except 404.html.
-// Game pages with text in scripts/game-info.mjs also get it as a section under the game (+ FAQPage JSON-LD).
+// Every game page also gets its text from scripts/game-info.mjs as a section under the game (+ FAQPage JSON-LD).
 //
 // nginx: serve the styled 404 page for missing URLs (inside the server { } block of the site):
 //   error_page 404 /404.html;
@@ -122,14 +122,17 @@ const pageLink = ([g, horror]) => ({
 });
 for (const [g, horror] of gamePages) {
   const info = GAME_INFO[g];
-  if (!info) continue;
+  if (!info) throw new Error(`no text for ${g} in scripts/game-info.mjs`);
   const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
   const page = { ...info, ...info[horror ? 'horror' : 'normal'] };
+  const other = HORROR.includes(g) ? pageLink([g, !horror]) : null;
+  if (other && !page.versions) throw new Error(`${g}${horror ? ' horror' : ''}: no "versions" text in game-info.mjs`);
+  if (horror && !page.effects) throw new Error(`${g} horror: no "effects" list in game-info.mjs`);
   const others = gamePages.filter(([o, h]) => o !== g || h !== horror).map(pageLink);
   for (const o of others) if (!fs.existsSync(path.join(OUT, o.img))) throw new Error(`no thumbnail ${o.img}`);
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</body>')) throw new Error(`no </body> in ${file}`);
-  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others)}  </body>`));
+  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others, other, horror)}  </body>`));
 }
 
 // sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)
