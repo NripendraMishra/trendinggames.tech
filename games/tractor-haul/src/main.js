@@ -11,6 +11,7 @@ import { COL, TXT, HORROR } from './theme.js';
 import * as Night from './horror.js';
 import * as NightScare from './horror-scare.js';
 import * as Track from './track.js';
+import { moreGamesButton, openMoreGames } from './more-games.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -120,6 +121,7 @@ const ACTIONS = {
     saveProgress();
   },
   pause: () => state === 'play' && (state = 'paused'),
+  more: openMoreGames,
 };
 const run = (b) => {
   if (!b) return;
@@ -156,6 +158,7 @@ function rawScreen() {
       buttons: [
           { label: n > 0 ? `Play · Level ${n + 1}` : 'Play', action: 'play', primary: true },
           { label: 'Levels', action: 'levels' },
+          ...moreGamesButton,
         ],
       footer: input.touchMode
         ? `★ ${totalStars()} / ${N * 3}${portrait() ? '   ·   Turn your phone sideways for a wider view' : ''}`
@@ -199,6 +202,7 @@ function rawScreen() {
             { label: last ? 'All Levels' : 'Next Level', action: 'next', primary: true },
             { label: 'Retry', action: 'restart' },
             { label: 'Levels', action: 'levels' },
+            ...moreGamesButton,
           ],
       };
     }
@@ -212,6 +216,7 @@ function rawScreen() {
       buttons: [
           { label: 'Try Again', action: 'restart', primary: true },
           { label: 'Levels', action: 'levels' },
+          ...moreGamesButton,
         ],
     };
   }
