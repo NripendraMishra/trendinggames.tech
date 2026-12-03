@@ -52,6 +52,12 @@ Drive a rusty tractor and a trailer full of loose, glowing jack-o'-lanterns over
 
 Contains a jump scare with a loud scream, a red flash and screen shake when you lose a run. Not recommended for young children or for players sensitive to flashing images.
 
+**Support the developer**
+
+The game is free. If you enjoyed it, you can buy me a coffee.
+
+(link "buy me a coffee" to: https://buymeacoffee.com/nripendra)
+
 **More games**
 
 Prefer daylight? Play the classic Tractor Haul, and more free games, at trendinggames.tech

@@ -39,7 +39,7 @@ const CSS = `
       .tg-more img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
       .tg-more span { display: block; padding: 8px 10px; }
       .tg-foot { margin-top: 34px; font-size: 14px; }
-      .tg-foot a { color: rgba(255, 243, 220, 0.66); margin-right: 16px; }
+      .tg-foot a { display: inline-block; color: rgba(255, 243, 220, 0.66); margin-right: 16px; }
       /* phones: a swipe on the game never scrolls the page (touch-action: none), so a small button leads to the text.
          Bottom-left, raised 40px: bottom-centre holds some games' own hint line. */
       .tg-hint { display: none; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left, 0px));
@@ -118,7 +118,7 @@ export function body(page, others, other, horror) {
         ${faq}
         <h2>More free games</h2>
         <ul class="tg-more">${more}</ul>
-        <p class="tg-foot"><a href="/">All games</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a></p>
+        <p class="tg-foot"><a href="/">All games</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a><a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
       </div>
     </section>
     <a class="tg-hint" href="#tg-title">↓ How to play</a>${HINT_SCRIPT}
