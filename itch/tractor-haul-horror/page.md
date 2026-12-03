@@ -18,11 +18,10 @@ Upload: `itch-dist/tractor-haul-horror.zip` (build it with `node scripts/build-i
 | Frame options | Mobile friendly: on (orientation: default). Fullscreen button: on. Scrollbars: off |
 | Genre | Racing |
 | Tags | horror, driving, physics, halloween, 2d, casual, short, singleplayer |
-| External links: Homepage | https://trendinggames.tech/?utm_source=itch&utm_medium=page&utm_campaign=tractor-haul-horror |
-| AI generation disclosure | Yes, if AI tools helped make it (code, and the art and sound made by that code) |
+| AI generation disclosure | Yes: Graphics, Sounds, Code ticked |
 | Cover image | cover.png (630 x 500) |
 | Screenshots | shot-07_3.jpg, shot-11_3.jpg, shot-14_4.jpg, shot-title.jpg, shot-levels.jpg |
-| Visibility | Draft first. Test it on PC and phone, then Public |
+| Visibility | Draft saved 2026-12-03 (https://kraftsmen-impact.itch.io/tractor-haul-horror, edit: https://itch.io/game/edit/5507716). Test on PC and phone, then Public |
 
 ## Description
 
