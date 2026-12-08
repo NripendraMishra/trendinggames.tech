@@ -58,8 +58,8 @@ export function drawSky(ctx, view, t) {
   }
 }
 
-/** Everything beyond the boundary, far to near. */
-export function drawSurroundings(ctx, view, t) {
+/** Everything beyond the boundary, far to near. fire = how much the pyres burn (0 = out, scares.js). */
+export function drawSurroundings(ctx, view, t, fire = 1) {
   drawTreeline(ctx, view);
   drawTemple(ctx, view, t);
   for (const tree of trees) drawTree(ctx, view, tree, t);
@@ -67,12 +67,12 @@ export function drawSurroundings(ctx, view, t) {
   drawWall(ctx, view);
   const pyres = PYRES.map((pyre) => ({ pyre, base: ringPoint(view, pyre.angle, pyre.radius, 0) })).filter((p) => p.base);
   pyres.sort((a, b) => b.base.depth - a.base.depth);
-  for (const { pyre, base } of pyres) drawPyre(ctx, base, pyre, t);
+  for (const { pyre, base } of pyres) drawPyre(ctx, base, pyre, t, fire);
   drawFog(ctx, view, t);
 }
 
 /** The post and its lantern, nearer the camera than the batsman: drawn after him. */
-export function drawForeground(ctx, view, t) {
+export function drawForeground(ctx, view, t, fire = 1) {
   const foot = project(view, POST.x, 0, POST.z);
   const top = project(view, POST.x, POST.height, POST.z);
   if (!foot || !top) return;
@@ -91,7 +91,7 @@ export function drawForeground(ctx, view, t) {
   ctx.moveTo(hookX, armY);
   ctx.lineTo(lamp.x, lamp.y);
   ctx.stroke();
-  const flicker = 0.8 + flutter(t * 7) * 0.2;
+  const flicker = (0.8 + flutter(t * 7) * 0.2) * Math.min(1, fire);
   const glow = ctx.createRadialGradient(lamp.x, lamp.y + 0.12 * s, 0, lamp.x, lamp.y + 0.12 * s, 1.2 * s);
   glow.addColorStop(0, `${COL.fireGlow}${0.35 * flicker})`);
   glow.addColorStop(1, `${COL.fireGlow}0)`);
@@ -261,10 +261,10 @@ function drawWall(ctx, view) {
 
 // ---------- the pyres ----------
 
-function drawPyre(ctx, base, pyre, t) {
+function drawPyre(ctx, base, pyre, t, fire) {
   const s = base.scale;
   const tt = t + pyre.seed * 10;
-  const strength = 0.85 + flutter(tt * 2.1) * 0.15;
+  const strength = (0.85 + flutter(tt * 2.1) * 0.15) * fire;
   // its light on the ground around it, and up into the smoke
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -293,22 +293,24 @@ function drawPyre(ctx, base, pyre, t) {
     ctx.fillStyle = layer === 2 ? COL.logsLit : COL.logs;
     ctx.fillRect(-1.25 + layer * 0.08, y, 2.5 - layer * 0.16, 0.26);
   }
-  drawFlames(ctx, tt);
-  drawEmbers(ctx, tt, s * PYRE_SIZE);
+  if (fire > 0) {
+    drawFlames(ctx, tt, fire);
+    drawEmbers(ctx, tt, s * PYRE_SIZE);
+  }
   ctx.restore();
 }
 
-function drawFlames(ctx, t) {
+function drawFlames(ctx, t, fire) {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 6; i++) {
     const x = -1 + (i / 5) * 2;
-    const height = 1.3 + (1 - Math.abs(x)) * 1.2 + flutter(t * 6 + i * 1.7) * 0.7;
+    const height = (1.3 + (1 - Math.abs(x)) * 1.2 + flutter(t * 6 + i * 1.7) * 0.7) * fire;
     const lean = flutter(t * 4 + i * 2.3) * 0.25 + 0.12; // a little wind to the off side
-    const fire = ctx.createLinearGradient(0, -0.8, 0, -0.8 - height);
-    fire.addColorStop(0, `${COL.flameInner}0.85)`);
-    fire.addColorStop(0.45, `${COL.flameOuter}0.7)`);
-    fire.addColorStop(1, `${COL.flameOuter}0)`);
-    ctx.fillStyle = fire;
+    const flame = ctx.createLinearGradient(0, -0.8, 0, -0.8 - height);
+    flame.addColorStop(0, `${COL.flameInner}0.85)`);
+    flame.addColorStop(0.45, `${COL.flameOuter}0.7)`);
+    flame.addColorStop(1, `${COL.flameOuter}0)`);
+    ctx.fillStyle = flame;
     ctx.beginPath();
     ctx.moveTo(x - 0.38, -0.8);
     ctx.quadraticCurveTo(x - 0.3 + lean * 0.5, -0.8 - height * 0.6, x + lean, -0.8 - height);

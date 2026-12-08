@@ -16,14 +16,15 @@ const ashPatches = scatterAsh(seededRandom(77));
 const POTS = [{ x: 3.4, z: 5.5, tilt: 0.4 }, { x: 5.2, z: 12, tilt: -0.6 }, { x: -4.2, z: 10, tilt: 0.2 }];
 const petals = scatterPetals(seededRandom(91));
 
-/** Everything behind the batsman, far to near. t = seconds (fire, fog, lamps move). */
-export function drawField(ctx, view, t) {
+/** Everything behind the batsman, far to near. t = seconds (fire, fog, lamps move); fire = 0..1, how much the
+ *  pyres and lamps burn (a scare can put them out). */
+export function drawField(ctx, view, t, fire = 1) {
   drawSky(ctx, view, t);
   drawGround(ctx, view);
-  drawSurroundings(ctx, view, t);
+  drawSurroundings(ctx, view, t, fire);
   drawAsh(ctx, view);
   drawDebris(ctx, view);
-  drawBoundary(ctx, view, t);
+  drawBoundary(ctx, view, t, Math.min(1, fire));
   drawPitch(ctx, view);
   drawStumps(ctx, view, PITCH_LENGTH);
 }
@@ -120,7 +121,7 @@ function drawDebris(ctx, view) {
 }
 
 /** A line of ash round the ground, and small clay lamps burning along its far side. */
-function drawBoundary(ctx, view, t) {
+function drawBoundary(ctx, view, t, fire) {
   ctx.strokeStyle = COL.ashLine;
   const steps = 160;
   for (let i = 0; i < steps; i++) {
@@ -137,7 +138,7 @@ function drawBoundary(ctx, view, t) {
     const p = ringPoint(view, angle, BOUNDARY_RADIUS + 0.4, 0);
     if (!p) continue;
     const s = Math.max(p.scale, 6);
-    const flicker = 0.7 + Math.sin(t * 9 + angle * 50) * 0.15 + Math.sin(t * 13.7 + angle * 31) * 0.15;
+    const flicker = (0.7 + Math.sin(t * 9 + angle * 50) * 0.15 + Math.sin(t * 13.7 + angle * 31) * 0.15) * fire;
     ctx.fillStyle = `${COL.fireGlow}${0.16 * flicker})`;
     ctx.beginPath();
     ctx.arc(p.x, p.y - 0.1 * s, 0.7 * s, 0, Math.PI * 2);

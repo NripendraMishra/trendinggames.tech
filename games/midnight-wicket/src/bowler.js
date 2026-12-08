@@ -1,6 +1,6 @@
 // The ghost bowler: waits at the top of his run, runs in at the camera, wheels his arm over at the release and
 // follows through, then drifts back. Drawing only (where he is comes from the innings' phase and clock).
-// Each ghost has his own robe colour, eye colour and height (bowlers.js).
+// Each ghost has his own robe colour, eye colour and height (bowlers.js). drawGhost draws any ghost anywhere.
 import { COL } from './theme.js';
 import { project } from './view.js';
 import { RUNUP_TIME, AFTER_TIME, RUNUP_START_Z, RELEASE } from './sim.js';
@@ -33,9 +33,13 @@ function placeOf(innings) {
 
 /** The bowler, drawn where the innings says he is. t = seconds (the hover sway). */
 export function drawBowler(ctx, view, innings, t) {
-  const place = placeOf(innings);
-  const look = innings.bowling.bowler.look;
-  const hover = place.isFloating ? 0.12 + Math.sin(t * 2.2) * 0.05 : 0.04;
+  drawGhost(ctx, view, placeOf(innings), innings.bowling.bowler.look, t);
+}
+
+/** A ghost at place = { x, z, stride, arm, isFloating, rise? (metres up) } with look = { robe, eyes, height }.
+ *  Also used for the five ghosts of the finale (scare-draw.js). */
+export function drawGhost(ctx, view, place, look, t) {
+  const hover = (place.rise ?? 0) + (place.isFloating ? 0.12 + Math.sin(t * 2.2 + place.x) * 0.05 : 0.04);
   const feet = project(view, place.x, hover, place.z);
   if (!feet) return;
   ctx.save();
@@ -63,7 +67,7 @@ function drawTail(ctx, t, stride, look) {
     const wave = Math.sin(t * 3 + i * 2 + stride * 0.5) * 0.08;
     const fade = ctx.createLinearGradient(0, -0.6, 0, 0);
     fade.addColorStop(0, look.robe);
-    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, `${COL.vignette}0)`);
     ctx.strokeStyle = fade;
     ctx.lineWidth = 0.12 - i * 0.015;
     ctx.beginPath();
@@ -139,7 +143,7 @@ function drawHead(ctx, t, look) {
   ctx.globalAlpha = 1;
   const eyes = ctx.createRadialGradient(0, -1.775, 0, 0, -1.775, 0.16);
   eyes.addColorStop(0, look.eyes);
-  eyes.addColorStop(1, 'rgba(0,0,0,0)');
+  eyes.addColorStop(1, `${COL.vignette}0)`);
   ctx.globalAlpha = 0.35 * flicker;
   ctx.fillStyle = eyes;
   ctx.fillRect(-0.16, -1.94, 0.32, 0.32);

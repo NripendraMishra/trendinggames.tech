@@ -11,6 +11,9 @@ import { drawTitle, drawPause, drawResult } from './screens.js';
 import { loadProgress, saveProgress, recordMatch } from './save.js';
 import { initAudio, setMuted, sfx } from './sound.js';
 import { startAmbience, updateAmbience, ghostVoice } from './ambience.js';
+import { createScares, onResult, startFinale, updateScares, isFinaleDone, isHolding, fireOf, fateOf, hidesBowler } from './scares.js';
+import { drawScareBehind, drawScareFront, drawScareScreen } from './scare-draw.js';
+import { playScareCue } from './scare-sound.js';
 import { createFeel, feelResult, updateFeel, simRate, kickOffset, drawFeel } from './feel.js';
 import { DT, swing } from './sim.js';
 import { createMatch, stepMatch, FORMATS, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
@@ -23,7 +26,7 @@ let last = performance.now();
 let acc = 0; // sim time not yet stepped
 let frozenAt = null; // DEV: a fixed time for repeatable screenshots
 let isHeld = false; // DEV: stop the sim (screenshots of one moment)
-let state = 'title'; // title | play | paused | end
+let state = 'title'; // title | play | paused | finale (the losing scare) | end
 let progress = loadProgress();
 let result = null; // { isNewBest } of the match just finished
 let menu = []; // the buttons on screen now, with their places
@@ -32,6 +35,7 @@ let calls = [];
 let bowledAt = null; // the time the stumps were hit, for the falling bails
 let hasSwung = false; // the hint stays until the first swing
 let feel = createFeel();
+let scares = createScares();
 setMuted(progress.muted);
 
 function resize() {
@@ -52,6 +56,7 @@ function newMatch(seed = Date.now() % 100000) {
   calls = [];
   bowledAt = null;
   feel = createFeel();
+  scares = createScares();
 }
 
 const ACTIONS = {
@@ -165,6 +170,7 @@ function readEvents() {
     else if (event.type === 'result') {
       sfx.result(event.kind);
       feelResult(feel, event);
+      onResult(scares, event, match);
       calls = [callFor(event)]; // one call at a time: a new ball replaces the last call
       if (event.kind === 'bowled') bowledAt = time;
     }
@@ -177,14 +183,24 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   time += dt;
-  if (state === 'play' && !isHeld) {
+  // after a wicket or an angry ghost, the next ball waits until the scare is over
+  const isWaitingForScare = isHolding(scares) && match.innings.phase === 'wait';
+  if (state === 'play' && !isHeld && !isWaitingForScare) {
     acc += dt * simRate(feel);
     while (acc >= DT) {
       stepMatch(match);
       acc -= DT;
     }
   }
-  if (state === 'play' && match.status !== 'play') finishMatch();
+  if (state === 'play' && match.status === 'won') finishMatch();
+  if (state === 'play' && match.status === 'lost') {
+    state = 'finale';
+    startFinale(scares);
+  }
+  if (state === 'play' || state === 'finale') {
+    for (const cue of updateScares(scares, dt)) playScareCue(cue);
+  }
+  if (state === 'finale' && isFinaleDone(scares)) finishMatch();
   readEvents();
   if (state !== 'paused') {
     calls = updateCalls(calls, dt);
@@ -202,20 +218,24 @@ function draw(t) {
   const kick = kickOffset(feel);
   const view = createView(width, height, { x: drift.x + kick.x, y: drift.y + kick.y });
   ctx.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0);
-  drawField(ctx, view, t);
+  const fire = fireOf(scares);
+  drawField(ctx, view, t, fire);
   const { innings } = match;
-  drawBowler(ctx, view, innings, t);
+  if (!hidesBowler(scares)) drawBowler(ctx, view, innings, t);
   drawPitchHand(ctx, view, innings);
   // the ball is drawn before the batsman while it is in front of him, after him once it is past
   const ballIsBehindBatsman = innings.ball && innings.ball.z < 1.0;
   if (!ballIsBehindBatsman) drawBall(ctx, view, innings);
-  drawBatsman(ctx, view, t, innings.swingClock);
+  drawScareBehind(ctx, view, scares, match, t);
+  drawBatsman(ctx, view, t, innings.swingClock, fateOf(scares));
   drawNearStumps(ctx, view, bowledAt === null ? null : time - bowledAt);
+  drawScareFront(ctx, view, scares, match, t);
   if (ballIsBehindBatsman) drawBall(ctx, view, innings);
-  drawForeground(ctx, view, t);
+  drawForeground(ctx, view, t, fire);
   drawGrade(ctx, view);
   drawFeel(ctx, width, height, feel);
-  if (state !== 'title') drawHud(ctx, width, height, match, calls, { hint: state === 'play' && !hasSwung, pauseIcon: state === 'play' });
+  if (state !== 'title' && state !== 'finale') drawHud(ctx, width, height, match, calls, { hint: state === 'play' && !hasSwung, pauseIcon: state === 'play' });
+  drawScareScreen(ctx, view, scares, match, t); // over the score too: a scare fills the screen
   const items = menuItems();
   if (state === 'title') menu = drawTitle(ctx, width, height, progress, items);
   else if (state === 'paused') menu = drawPause(ctx, width, height, items);
@@ -255,6 +275,18 @@ if (import.meta.env.DEV) {
     },
     get feel() {
       return feel;
+    },
+    get scares() {
+      return scares;
+    },
+    /** Starts any scare at once (screenshots): hands | swoop | dark | lift | angry | finale. */
+    scare: (kind) => {
+      if (kind === 'finale') {
+        state = 'finale';
+        startFinale(scares);
+      } else {
+        scares.active = { kind, age: 0, cue: 0 };
+      }
     },
     /** A new match, straight into play. */
     reset: (seed = 1) => {

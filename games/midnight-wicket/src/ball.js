@@ -27,13 +27,36 @@ function pathOf(innings) {
 }
 
 export function drawBall(ctx, view, innings) {
-  const path = pathOf(innings);
+  let path = pathOf(innings);
   if (!path) return;
   const inFlight = innings.phase === 'flight';
   ctx.globalAlpha = inFlight ? visibilityAt(innings.delivery, innings.t) : 1;
+  const isStalled = inFlight && isHeldStill(innings);
+  if (isStalled) path = path.map((p) => ({ ...p, x: p.x + Math.sin(innings.t * 90) * 0.012 })); // it shivers
   drawOneBall(ctx, view, path, COL.ball, COL.ballTrail);
+  if (isStalled) drawStallGlow(ctx, view, path[0], innings.t);
   ctx.globalAlpha = 1;
   if (inFlight) drawFakeBall(ctx, view, innings);
+}
+
+/** Thehra's trick: the ball hangs still in the air (it has hardly moved in the last 50 ms). */
+function isHeldStill(innings) {
+  if (innings.t < 0.1) return false;
+  const now = ballAt(innings.delivery, innings.t);
+  const before = ballAt(innings.delivery, innings.t - 0.05);
+  return Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z) < 0.08;
+}
+
+/** A pulsing red glow round the held ball, so it can be seen against the dark ground. */
+function drawStallGlow(ctx, view, at, t) {
+  const p = project(view, at.x, at.y, at.z);
+  if (!p) return;
+  const r = Math.max(8, p.scale * 0.35) * (1 + Math.sin(t * 12) * 0.2);
+  const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+  glow.addColorStop(0, `${COL.stallGlow}0.55)`);
+  glow.addColorStop(1, `${COL.stallGlow}0)`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
 }
 
 /** Judwa's false twin: paler and colder than the real ball, melting away before it reaches the bat. */

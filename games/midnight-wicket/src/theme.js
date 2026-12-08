@@ -61,6 +61,7 @@ export const COL = {
   skin: '#b87a4f',
   helmet: '#1e2026',
   helmetDark: '#121317',
+  helmetShine: 'rgba(255,255,255,0.12)',
   grill: '#c3c8d0',
   bat: '#e8cf98',
   batDark: '#c4a66a',
@@ -77,6 +78,15 @@ export const COL = {
   ghostDark: '#8d938a',
   ghostHollow: '#050505',
   ghostHair: '#060606',
+  // the scares
+  mouth: '#050203',
+  teeth: '#d9d0b6',
+  gore: '#7e0905',
+  goreBright: '#b3120c',
+  ashBody: '#5c5853', // the batsman turned to ash
+  ashDust: 'rgba(140,135,125,',
+  flashRed: 'rgba(200,16,10,',
+  stallGlow: 'rgba(255,60,40,', // Thehra's ball, held still in the air
   ghostGlow: 'rgba(190,220,200,',
   // words on screen
   text: '#e8dfca',
@@ -122,5 +132,6 @@ export const TXT = {
   best: 'Best score {n}',
   newBest: 'New best score!',
   record: 'Survived {wins} of {played}',
+  mock: "DON'T MOCK THE DEAD",
   shot: { six: 'SIX!', four: 'FOUR!', two: '2 runs', one: '1 run', edge: 'Edged...', dot: 'Dot ball', bowled: 'BOWLED!', caught: 'CAUGHT!' },
 };
