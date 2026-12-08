@@ -65,6 +65,11 @@ export const COL = {
   blood: '#c0221a',
   boundary: '#e8d27a',
   win: '#9fe08a',
+  // menus: title, pause, result
+  veil: 'rgba(0,0,0,0.6)',
+  button: 'rgba(14,13,12,0.85)',
+  buttonPrimary: '#5c1510',
+  buttonEdge: 'rgba(232,223,202,0.35)',
 };
 
 export const TXT = {
@@ -79,6 +84,19 @@ export const TXT = {
   lost: 'LOST',
   allOut: 'All out',
   oversDone: 'Out of overs',
-  again: 'Tap to play again',
+  tagline: 'The ghosts set the target. Chase it before they take you.',
+  keys: 'Space swing  ·  Esc pause',
+  play: 'Play',
+  resume: 'Resume',
+  newMatch: 'New match',
+  playAgain: 'Play again',
+  toTitle: 'Main menu',
+  paused: 'Paused',
+  chased: 'Chased {target} with {balls} balls to spare',
+  short: 'Needed {runs} more',
+  scored: 'You scored {runs}/{wickets} off {balls} balls',
+  best: 'Best score {n}',
+  newBest: 'New best score!',
+  record: 'Survived {wins} of {played}',
   shot: { six: 'SIX!', four: 'FOUR!', two: '2 runs', one: '1 run', edge: 'Edged...', dot: 'Dot ball', bowled: 'BOWLED!', caught: 'CAUGHT!' },
 };

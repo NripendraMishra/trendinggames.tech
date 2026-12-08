@@ -1,5 +1,5 @@
-// Words on the screen during play: the score, the ball count, the swing hint and a call for each ball
-// ("SIX!", "BOWLED!"), the bowler of each over and the end of the match. Drawing only.
+// Words on the screen during play: the score, the ball count, the swing hint, a call for each ball
+// ("SIX!", "BOWLED!"), the bowler of each over and the pause icon. Drawing only.
 import { COL, TXT } from './theme.js';
 import { overOf, runsNeeded, ballsLeft, BALLS_PER_OVER } from './match.js';
 
@@ -18,7 +18,8 @@ export function updateCalls(calls, dt) {
   return calls.filter((call) => call.age < CALL_TIME);
 }
 
-export function drawHud(ctx, width, height, match, calls, showHint) {
+/** show = { hint, pauseIcon }: the swing hint (until the first swing) and the pause icon (during play). */
+export function drawHud(ctx, width, height, match, calls, show) {
   const { innings } = match;
   const unit = Math.min(width, height) / 100;
   ctx.textBaseline = 'top';
@@ -26,17 +27,42 @@ export function drawHud(ctx, width, height, match, calls, showHint) {
   ctx.textAlign = 'left';
   text(ctx, `${innings.runs}/${innings.wickets}`, unit * 3, unit * 3, unit * 7, COL.text);
   text(ctx, `${TXT.overs} ${Math.floor(innings.balls / BALLS_PER_OVER)}.${innings.balls % BALLS_PER_OVER} / ${match.format.overs}`, unit * 3, unit * 11, unit * 3.2, COL.textDim);
+  // target and need sit left of the pause icon
+  const icon = pauseIconRect(width, height);
+  const right = icon.x - unit * 2;
   ctx.textAlign = 'right';
-  text(ctx, fill(TXT.target, { n: match.target }), width - unit * 3, unit * 3, unit * 4.2, COL.text);
+  text(ctx, fill(TXT.target, { n: match.target }), right, unit * 3, unit * 4.2, COL.text);
   if (match.status === 'play') {
-    text(ctx, fill(TXT.need, { runs: runsNeeded(match), balls: ballsLeft(match) }), width - unit * 3, unit * 8.5, unit * 3.2, COL.textDim);
+    text(ctx, fill(TXT.need, { runs: runsNeeded(match), balls: ballsLeft(match) }), right, unit * 8.5, unit * 3.2, COL.textDim);
   }
   if (match.status === 'play' && isNewOver(innings)) drawOverCard(ctx, width, unit, innings);
-  if (showHint) {
+  if (show.pauseIcon) drawPauseIcon(ctx, icon);
+  if (show.hint) {
     ctx.textAlign = 'center';
     text(ctx, TXT.tapHint, width / 2, height - unit * 7, unit * 3.2, COL.textDim);
   }
   for (const call of calls) drawCall(ctx, width, height, unit, call);
+}
+
+/** Where the pause icon sits: the top-right corner. */
+export function pauseIconRect(width, height) {
+  const unit = Math.min(width, height) / 100;
+  const size = unit * 6;
+  return { x: width - unit * 3 - size, y: unit * 3, w: size, h: size };
+}
+
+function drawPauseIcon(ctx, icon) {
+  ctx.fillStyle = COL.button;
+  ctx.strokeStyle = COL.buttonEdge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(icon.x, icon.y, icon.w, icon.h, icon.w * 0.2);
+  ctx.fill();
+  ctx.stroke();
+  const bar = icon.w * 0.14;
+  ctx.fillStyle = COL.text;
+  ctx.fillRect(icon.x + icon.w * 0.3, icon.y + icon.h * 0.28, bar, icon.h * 0.44);
+  ctx.fillRect(icon.x + icon.w * 0.7 - bar, icon.y + icon.h * 0.28, bar, icon.h * 0.44);
 }
 
 /** The first ball of an over: who is bowling it. */
@@ -51,21 +77,7 @@ function drawOverCard(ctx, width, unit, innings) {
   text(ctx, `${bowler.name}, ${bowler.title}`, width / 2, unit * 7.5, unit * 5, bowler.look.eyes);
 }
 
-/** The end of the match: won or lost, why, and how to start again. */
-export function drawEnd(ctx, width, height, match) {
-  const unit = Math.min(width, height) / 100;
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(0, 0, width, height);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const hasWon = match.status === 'won';
-  text(ctx, hasWon ? TXT.won : TXT.lost, width / 2, height * 0.4, unit * 13, hasWon ? COL.win : COL.blood);
-  if (!hasWon) text(ctx, TXT[match.reason], width / 2, height * 0.4 + unit * 11, unit * 4, COL.text);
-  text(ctx, TXT.again, width / 2, height * 0.4 + unit * 20, unit * 3.4, COL.textDim);
-  ctx.textBaseline = 'top';
-}
-
-function fill(template, values) {
+export function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 }
 
@@ -81,7 +93,7 @@ function drawCall(ctx, width, height, unit, call) {
   ctx.textBaseline = 'top';
 }
 
-function text(ctx, words, x, y, size, color) {
+export function text(ctx, words, x, y, size, color) {
   ctx.font = `800 ${Math.round(size)}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
   ctx.fillStyle = COL.textShadow;
   ctx.fillText(words, x + size * 0.05, y + size * 0.06);
