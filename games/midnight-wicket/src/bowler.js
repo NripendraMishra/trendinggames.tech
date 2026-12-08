@@ -1,6 +1,6 @@
 // The ghost bowler: waits at the top of his run, runs in at the camera, wheels his arm over at the release and
 // follows through, then drifts back. Drawing only (where he is comes from the innings' phase and clock).
-// A first, plain ghost; every bowler gets his own look and trick in step 3.
+// Each ghost has his own robe colour, eye colour and height (bowlers.js).
 import { COL } from './theme.js';
 import { project } from './view.js';
 import { RUNUP_TIME, AFTER_TIME, RUNUP_START_Z, RELEASE } from './sim.js';
@@ -34,21 +34,22 @@ function placeOf(innings) {
 /** The bowler, drawn where the innings says he is. t = seconds (the hover sway). */
 export function drawBowler(ctx, view, innings, t) {
   const place = placeOf(innings);
+  const look = innings.bowling.bowler.look;
   const hover = place.isFloating ? 0.12 + Math.sin(t * 2.2) * 0.05 : 0;
   const feet = project(view, place.x, hover, place.z);
   if (!feet) return;
   ctx.save();
   ctx.translate(feet.x, feet.y);
-  ctx.scale(feet.scale, feet.scale); // 1 unit = 1 metre from here on
+  ctx.scale(feet.scale * look.height, feet.scale * look.height); // 1 unit = 1 metre (of a normal ghost) from here on
   const glow = ctx.createRadialGradient(0, -1.1, 0, 0, -1.1, 1.5);
   glow.addColorStop(0, `${COL.ghostGlow}0.22)`);
   glow.addColorStop(1, `${COL.ghostGlow}0)`);
   ctx.fillStyle = glow;
   ctx.fillRect(-1.5, -2.6, 3, 3);
   drawLegs(ctx, place.stride);
-  drawBody(ctx, t);
-  drawArms(ctx, place.arm, place.stride);
-  drawHead(ctx, t);
+  drawBody(ctx, t, look);
+  drawArms(ctx, place.arm, place.stride, look);
+  drawHead(ctx, t, look);
   ctx.restore();
 }
 
@@ -66,9 +67,9 @@ function drawLegs(ctx, stride) {
   }
 }
 
-function drawBody(ctx, t) {
+function drawBody(ctx, t, look) {
   // a torn shirt hanging off him, the rags at the hem stirring
-  ctx.fillStyle = COL.ghost;
+  ctx.fillStyle = look.robe;
   ctx.beginPath();
   ctx.moveTo(-0.24, -1.55);
   ctx.lineTo(0.24, -1.55);
@@ -84,11 +85,11 @@ function drawBody(ctx, t) {
   ctx.fillRect(-0.05, -1.5, 0.1, 0.5);
 }
 
-function drawArms(ctx, arm, stride) {
+function drawArms(ctx, arm, stride, look) {
   // the bowling arm (his right, screen left) wheels over the top at the release; the other arm leads
   const bowling = arm > 0 ? -Math.PI / 2 - arm * Math.PI : Math.PI / 2 + Math.sin(stride) * 0.4;
   const leading = arm > 0 ? -Math.PI / 2 + 0.3 - arm * 1.2 : Math.PI / 2 - Math.sin(stride) * 0.4;
-  ctx.strokeStyle = COL.ghost;
+  ctx.strokeStyle = look.robe;
   ctx.lineCap = 'round';
   ctx.lineWidth = 0.1;
   for (const [x, angle] of [[-0.24, bowling], [0.24, leading]]) {
@@ -99,7 +100,7 @@ function drawArms(ctx, arm, stride) {
   }
 }
 
-function drawHead(ctx, t) {
+function drawHead(ctx, t, look) {
   ctx.fillStyle = COL.ghost;
   ctx.beginPath();
   ctx.ellipse(0, -1.74, 0.13, 0.16, 0, 0, Math.PI * 2);
@@ -113,7 +114,7 @@ function drawHead(ctx, t) {
     ctx.fill();
   }
   ctx.globalAlpha = flicker;
-  ctx.fillStyle = COL.ghostEyes;
+  ctx.fillStyle = look.eyes;
   for (const x of [-0.05, 0.05]) {
     ctx.beginPath();
     ctx.arc(x, -1.755, 0.017, 0, Math.PI * 2);

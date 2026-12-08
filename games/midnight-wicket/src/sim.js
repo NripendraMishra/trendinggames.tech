@@ -2,6 +2,8 @@
 // Plain logic, no DOM: the game, the title demo and the headless bot tests all run this same code.
 // Units: metres and seconds, world axes as in view.js (z = 0 at the batsman's stumps).
 import { PITCH_LENGTH, BOUNDARY_RADIUS } from './view.js';
+import { TRICKS } from './tricks.js';
+import { bowlingFor } from './bowlers.js';
 
 export const DT = 1 / 120;
 const GRAVITY = 9.81;
@@ -24,10 +26,11 @@ export const WINDOW = 0.15;
 const STUMPS_HALF_WIDTH = 0.114 + 0.018; // outer stump's centre + its half width
 const STUMP_HEIGHT = 0.711;
 
-/** A fresh innings. seed makes the bowling repeatable (tests, demo). */
-export function createInnings(seed = 1) {
+/** A fresh innings. seed makes the bowling repeatable (tests, demo). bowling = who bowls (match.js sets it per over). */
+export function createInnings(seed = 1, bowling = bowlingFor(0)) {
   return {
     rng: seededRandom(seed),
+    bowling,
     phase: 'wait', // wait | runup | flight | after
     t: 0, // seconds in this phase
     delivery: null,
@@ -61,12 +64,39 @@ export function step(innings) {
   else if (innings.phase === 'after') stepAfter(innings);
 }
 
-/** Where the delivered ball is, t seconds after release (before anyone hits it). */
+/** Where the delivered ball is, t seconds after release (before anyone hits it), with the bowler's trick. */
 export function ballAt(delivery, t) {
-  const { speed, bounceZ, lineX } = delivery;
-  const bounceT = (RELEASE.z - bounceZ) / speed;
+  const trick = TRICKS[delivery.trick];
+  const along = trick.warp(delivery.params, t, delivery.bounceT);
+  const at = plainFlightAt(delivery, along);
+  at.x += trick.sideways(delivery.params, along, delivery.stumpsT);
+  return at;
+}
+
+/** Seconds after release that the ball reaches the bat's contact point, and the stumps (tricks included). */
+export function timesOf(delivery) {
+  return { contact: realTime(delivery, delivery.contactT), stumps: realTime(delivery, delivery.stumpsT), bounce: realTime(delivery, delivery.bounceT) };
+}
+
+/** How much of the ball can be seen at t (0 = gone): the vanishing trick. */
+export function visibilityAt(delivery, t) {
+  return TRICKS[delivery.trick].visibility(delivery.params, t, timesOf(delivery).contact);
+}
+
+/** The false ball of the twin trick at t, or null (no twin, or it has already melted away before the bat). */
+export function fakeBallAt(delivery, t) {
+  const clock = TRICKS[delivery.trick].fakeClock(delivery.params, t);
+  if (clock === null) return null;
+  const at = plainFlightAt(delivery, clock);
+  if (at.z < CONTACT_Z + 1.2) return null;
+  at.x += delivery.params.fakeSide;
+  return at;
+}
+
+/** The flight with no trick: t seconds along a straight-forward delivery. */
+function plainFlightAt(delivery, t) {
+  const { speed, bounceZ, lineX, bounceT, stumpsT } = delivery;
   const after = speed * PITCH_GRIP;
-  const stumpsT = bounceT + bounceZ / after;
   const x = RELEASE.x + (lineX - RELEASE.x) * Math.min(1, t / stumpsT);
   if (t <= bounceT) {
     return { x, y: RELEASE.y + delivery.fallSpeed * t - (GRAVITY * t * t) / 2, z: RELEASE.z - speed * t };
@@ -76,17 +106,24 @@ export function ballAt(delivery, t) {
   return { x, y: Math.max(BALL_RADIUS, upSpeed * u - (GRAVITY * u * u) / 2), z: bounceZ - after * u };
 }
 
-/** Seconds after release that the ball reaches the bat's contact point, and the stumps. */
-export function timesOf(delivery) {
-  const bounceT = (RELEASE.z - delivery.bounceZ) / delivery.speed;
-  const after = delivery.speed * PITCH_GRIP;
-  return { contact: bounceT + (delivery.bounceZ - CONTACT_Z) / after, stumps: bounceT + delivery.bounceZ / after };
+/** The real second at which the trick's bent clock reaches the plain flight's second `along` (the clocks only
+ *  ever run forward, so a halving search finds it). */
+function realTime(delivery, along) {
+  const warp = (t) => TRICKS[delivery.trick].warp(delivery.params, t, delivery.bounceT);
+  let low = 0;
+  let high = along + 3;
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2;
+    if (warp(mid) < along) low = mid;
+    else high = mid;
+  }
+  return high;
 }
 
 // ---------- one ball ----------
 
 function startRunup(innings) {
-  innings.delivery = makeDelivery(innings.rng);
+  innings.delivery = makeDelivery(innings.rng, innings.bowling);
   innings.swingAt = null;
   innings.swingClock = null;
   innings.result = null;
@@ -94,8 +131,11 @@ function startRunup(innings) {
   enter(innings, 'runup');
 }
 
-function makeDelivery(random) {
-  const speed = 20 + random() * 5;
+function makeDelivery(random, bowling) {
+  const trick = bowling.bowler.trick;
+  const params = TRICKS[trick].prepare(random, bowling.power);
+  const jitter = params.paceJitter ?? 0;
+  const speed = (bowling.pace + random() * 3.5) * (1 + (random() - 0.5) * 2 * jitter);
   const bounceZ = 3.5 + random() * 4.5;
   const roll = random();
   // most balls are on the stumps (a miss there is bowled); the rest go down the leg side or wide of off
@@ -103,7 +143,12 @@ function makeDelivery(random) {
   // fall speed at release so that the ball lands at bounceZ
   const bounceT = (RELEASE.z - bounceZ) / speed;
   const fallSpeed = (GRAVITY * bounceT * bounceT / 2 - RELEASE.y) / bounceT;
-  return { speed, bounceZ, lineX, fallSpeed };
+  const after = speed * PITCH_GRIP;
+  return {
+    speed, bounceZ, lineX, fallSpeed, trick, params, bounceT,
+    contactT: bounceT + (bounceZ - CONTACT_Z) / after,
+    stumpsT: bounceT + bounceZ / after,
+  };
 }
 
 function stepFlight(innings) {
@@ -128,9 +173,9 @@ function hit(innings, offset) {
 }
 
 function shotKind(quality, random) {
-  if (quality >= 0.8) return 'six';
-  if (quality >= 0.6) return 'four';
-  if (quality >= 0.42) return 'two';
+  if (quality >= 0.86) return 'six';
+  if (quality >= 0.66) return 'four';
+  if (quality >= 0.45) return 'two';
   if (quality >= 0.25) return 'one';
   return random() < 0.4 ? 'caught' : 'edge';
 }

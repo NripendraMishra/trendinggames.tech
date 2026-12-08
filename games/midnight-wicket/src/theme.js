@@ -50,11 +50,13 @@ export const COL = {
   ball: '#7a1d18',
   ballSeam: '#d8c8a8',
   ballTrail: 'rgba(200,60,50,',
+  fakeBall: '#b9c6d6', // Judwa's false twin
+  fakeTrail: 'rgba(160,190,230,',
+  clayHand: '#6e5038', // Mitti's hand out of the pitch
   // the ghost bowler
   ghost: '#c9cdc4',
   ghostDark: '#8d938a',
   ghostRag: '#a8ada3',
-  ghostEyes: '#ff3b2a',
   ghostGlow: 'rgba(190,220,200,',
   // words on screen
   text: '#e8dfca',
@@ -62,6 +64,7 @@ export const COL = {
   textShadow: 'rgba(0,0,0,0.7)',
   blood: '#c0221a',
   boundary: '#e8d27a',
+  win: '#9fe08a',
 };
 
 export const TXT = {
@@ -69,5 +72,13 @@ export const TXT = {
   saveKey: 'midnightWicket.progress.v1',
   tapHint: 'Tap, click or press Space to swing',
   overs: 'Overs',
+  need: 'Need {runs} off {balls}',
+  target: 'Target {n}',
+  over: 'Over {n}',
+  won: 'YOU SURVIVED',
+  lost: 'LOST',
+  allOut: 'All out',
+  oversDone: 'Out of overs',
+  again: 'Tap to play again',
   shot: { six: 'SIX!', four: 'FOUR!', two: '2 runs', one: '1 run', edge: 'Edged...', dot: 'Dot ball', bowled: 'BOWLED!', caught: 'CAUGHT!' },
 };
