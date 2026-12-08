@@ -41,7 +41,7 @@ export function createInnings(seed = 1, bowling = bowlingFor(0)) {
     runs: 0,
     wickets: 0,
     balls: 0,
-    events: [], // for the view and the sound; whoever reads them empties the list
+    events: [], // for the view and the sound (swing, runup, bounce, result); whoever reads them empties the list
   };
 }
 
@@ -129,6 +129,7 @@ function startRunup(innings) {
   innings.result = null;
   innings.ball = null;
   enter(innings, 'runup');
+  innings.events.push({ type: 'runup' });
 }
 
 function makeDelivery(random, bowling) {
@@ -153,6 +154,7 @@ function makeDelivery(random, bowling) {
 
 function stepFlight(innings) {
   const times = timesOf(innings.delivery);
+  if (innings.t >= times.bounce && innings.t - DT < times.bounce) innings.events.push({ type: 'bounce' });
   const reachedBat = innings.swingAt !== null && innings.swingAt !== -Infinity && innings.t >= innings.swingAt;
   if (reachedBat && Math.abs(innings.swingAt - times.contact) <= WINDOW) {
     hit(innings, innings.swingAt - times.contact);

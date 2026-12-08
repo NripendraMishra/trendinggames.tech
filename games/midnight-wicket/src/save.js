@@ -1,13 +1,13 @@
-// What the browser remembers between visits: the highest score, and how many matches were played and won.
+// What the browser remembers between visits: the highest score, how many matches were played and won, sound off.
 import { TXT } from './theme.js';
 
 export function loadProgress() {
-  const fresh = { best: 0, played: 0, wins: 0 };
+  const fresh = { best: 0, played: 0, wins: 0, muted: false };
   try {
     const saved = JSON.parse(localStorage.getItem(TXT.saveKey));
     if (!saved || typeof saved !== 'object') return fresh;
     const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
-    return { best: count(saved.best), played: count(saved.played), wins: count(saved.wins) };
+    return { best: count(saved.best), played: count(saved.played), wins: count(saved.wins), muted: saved.muted === true };
   } catch {
     return fresh;
   }

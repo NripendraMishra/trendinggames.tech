@@ -8,6 +8,8 @@ import { drawBall, drawPitchHand } from './ball.js';
 import { drawHud, callFor, updateCalls, pauseIconRect } from './hud.js';
 import { drawTitle, drawPause, drawResult } from './screens.js';
 import { loadProgress, saveProgress, recordMatch } from './save.js';
+import { initAudio, setMuted, sfx } from './sound.js';
+import { createFeel, feelResult, updateFeel, simRate, kickOffset, drawFeel } from './feel.js';
 import { DT, swing } from './sim.js';
 import { createMatch, stepMatch, FORMATS } from './match.js';
 
@@ -27,6 +29,8 @@ let match = createMatch(FORMATS.full, Date.now() % 100000);
 let calls = [];
 let bowledAt = null; // the time the stumps were hit, for the falling bails
 let hasSwung = false; // the hint stays until the first swing
+let feel = createFeel();
+setMuted(progress.muted);
 
 function resize() {
   screen.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -45,6 +49,7 @@ function newMatch(seed = Date.now() % 100000) {
   match = createMatch(FORMATS.full, seed);
   calls = [];
   bowledAt = null;
+  feel = createFeel();
 }
 
 const ACTIONS = {
@@ -58,16 +63,29 @@ const ACTIONS = {
     newMatch();
     state = 'title';
   },
+  toggleSound: () => {
+    progress.muted = !progress.muted;
+    setMuted(progress.muted);
+    saveProgress(progress);
+  },
 };
+
+function runAction(name) {
+  ACTIONS[name]();
+  sfx.click(); // after the action, so turning the sound on is heard
+}
+
+const soundItem = () => ({ label: progress.muted ? TXT.soundOff : TXT.soundOn, action: 'toggleSound' });
 
 /** The buttons of the screen on show; the first is the main one (Space / Enter). */
 function menuItems() {
-  if (state === 'title') return [{ label: TXT.play, action: 'play' }];
+  if (state === 'title') return [{ label: TXT.play, action: 'play' }, soundItem()];
   if (state === 'paused') {
     return [
       { label: TXT.resume, action: 'resume' },
       { label: TXT.newMatch, action: 'newMatch' },
       { label: TXT.toTitle, action: 'toTitle' },
+      soundItem(),
     ];
   }
   if (state === 'end') {
@@ -87,12 +105,15 @@ function finishMatch() {
   result = recordMatch(progress, match);
   saveProgress(progress);
   state = 'end';
+  if (match.status === 'won') sfx.survived();
+  else sfx.lost();
 }
 
 const inside = (box, x, y) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
 
 /** A tap at (x, y): a button on a menu; during play, the pause icon or a swing. */
 function onTap(x, y) {
+  initAudio();
   if (state === 'play') {
     if (inside(pauseIconRect(screen.width, screen.height), x, y)) return pause();
     swing(match.innings);
@@ -100,33 +121,42 @@ function onTap(x, y) {
     return;
   }
   const button = menu.find((b) => inside(b, x, y));
-  if (button) ACTIONS[button.action]();
+  if (button) runAction(button.action);
 }
 
 function onKey(e) {
   if (e.repeat) return;
+  initAudio();
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (state === 'play') pause();
-    else if (state === 'paused') ACTIONS.resume();
+    else if (state === 'paused') runAction('resume');
     return;
   }
+  if (e.code === 'KeyM') return runAction('toggleSound');
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault();
   if (state === 'play') {
     swing(match.innings);
     hasSwung = true;
   } else if (menu.length > 0) {
-    ACTIONS[menu[0].action]();
+    runAction(menu[0].action);
   }
 }
 
-/** What happened in the sim since the last frame: calls on screen, and the bails flying when bowled. */
+/** What happened in the sim since the last frame: sounds, calls on screen, the feel, and the bails flying when
+ *  bowled. */
 function readEvents() {
   const { innings } = match;
   for (const event of innings.events) {
-    if (event.type !== 'result') continue;
-    calls = [callFor(event)]; // one call at a time: a new ball replaces the last call
-    if (event.kind === 'bowled') bowledAt = time;
+    if (event.type === 'runup') sfx.runup();
+    else if (event.type === 'swing') sfx.swing();
+    else if (event.type === 'bounce') sfx.bounce();
+    else if (event.type === 'result') {
+      sfx.result(event.kind);
+      feelResult(feel, event);
+      calls = [callFor(event)]; // one call at a time: a new ball replaces the last call
+      if (event.kind === 'bowled') bowledAt = time;
+    }
   }
   innings.events.length = 0;
   if (innings.phase === 'wait') bowledAt = null; // new ball, stumps back up
@@ -137,7 +167,7 @@ function frame(now) {
   last = now;
   time += dt;
   if (state === 'play' && !isHeld) {
-    acc += dt;
+    acc += dt * simRate(feel);
     while (acc >= DT) {
       stepMatch(match);
       acc -= DT;
@@ -145,14 +175,19 @@ function frame(now) {
   }
   if (state === 'play' && match.status !== 'play') finishMatch();
   readEvents();
-  if (state !== 'paused') calls = updateCalls(calls, dt);
+  if (state !== 'paused') {
+    calls = updateCalls(calls, dt);
+    updateFeel(feel, dt);
+  }
   draw(frozenAt ?? time);
   requestAnimationFrame(frame);
 }
 
 function draw(t) {
   const { width, height } = screen;
-  const view = createView(width, height, sway(t));
+  const drift = sway(t);
+  const kick = kickOffset(feel);
+  const view = createView(width, height, { x: drift.x + kick.x, y: drift.y + kick.y });
   ctx.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0);
   drawField(ctx, view, t);
   const { innings } = match;
@@ -164,6 +199,7 @@ function draw(t) {
   drawBatsman(ctx, view, t, innings.swingClock);
   drawNearStumps(ctx, view, bowledAt === null ? null : time - bowledAt);
   if (ballIsBehindBatsman) drawBall(ctx, view, innings);
+  drawFeel(ctx, width, height, feel);
   if (state !== 'title') drawHud(ctx, width, height, match, calls, { hint: state === 'play' && !hasSwung, pauseIcon: state === 'play' });
   const items = menuItems();
   if (state === 'title') menu = drawTitle(ctx, width, height, progress, items);
@@ -201,6 +237,9 @@ if (import.meta.env.DEV) {
     },
     get menu() {
       return menu;
+    },
+    get feel() {
+      return feel;
     },
     /** A new match, straight into play. */
     reset: (seed = 1) => {
