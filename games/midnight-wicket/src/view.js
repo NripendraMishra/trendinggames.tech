@@ -14,6 +14,9 @@ export const BOUNDARY_RADIUS = 62;
 const CAMERA = { x: 0.9, y: 2.35, z: -5.2 }; // off side of the batsman, so his body never hides the ball coming in
 const AIM = { x: 0.1, y: 0.9, z: 12 };
 const VERTICAL_FOV = (38 * Math.PI) / 180;
+// upright phones: the lens never gets narrower than this across, so the bowler, both ends of the pitch and some of
+// the ground around still fit (38° vertical on a tall screen would be only ~18° across); wide screens never reach it
+const MIN_HORIZONTAL_FOV = (34 * Math.PI) / 180;
 const NEAR = 0.2;
 
 /** A camera for a screen of width x height (CSS pixels). sway = small hand-held offsets in metres. */
@@ -22,7 +25,7 @@ export function createView(width, height, sway = { x: 0, y: 0 }) {
   const forward = normalize({ x: AIM.x - pos.x, y: AIM.y - pos.y, z: AIM.z - pos.z });
   const right = normalize({ x: forward.z, y: 0, z: -forward.x }); // worldUp × forward, no roll
   const up = cross(forward, right);
-  const focal = height / 2 / Math.tan(VERTICAL_FOV / 2);
+  const focal = Math.min(height / 2 / Math.tan(VERTICAL_FOV / 2), width / 2 / Math.tan(MIN_HORIZONTAL_FOV / 2));
   return { width, height, pos, forward, right, up, focal };
 }
 

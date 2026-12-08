@@ -17,10 +17,11 @@ import { playScareCue } from './scare-sound.js';
 import { createFeel, feelResult, updateFeel, simRate, kickOffset, drawFeel } from './feel.js';
 import { DT, swing } from './sim.js';
 import { createMatch, stepMatch, FORMATS, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
+import * as Track from './track.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const screen = { width: 0, height: 0, dpr: 1 };
+const screen = { width: 0, height: 0, dpr: 1, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
 let time = 0;
 let last = performance.now();
 let acc = 0; // sim time not yet stepped
@@ -36,6 +37,7 @@ let bowledAt = null; // the time the stumps were hit, for the falling bails
 let hasSwung = false; // the hint stays until the first swing
 let feel = createFeel();
 let scares = createScares();
+let isTouch = window.matchMedia('(pointer: coarse)').matches; // phones show tap words instead of keys
 setMuted(progress.muted);
 
 function resize() {
@@ -44,6 +46,27 @@ function resize() {
   screen.height = window.innerHeight;
   canvas.width = Math.round(screen.width * screen.dpr);
   canvas.height = Math.round(screen.height * screen.dpr);
+  screen.safe = safeInsets();
+}
+
+/** Safe-area insets in CSS px (notch, rounded corners, home bar), read through a hidden probe element. */
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const style = getComputedStyle(probe);
+  const px = (side) => parseFloat(style[`padding${side}`]) || 0;
+  return { top: px('Top'), right: px('Right'), bottom: px('Bottom'), left: px('Left') };
+}
+
+/** The screen inside the safe-area insets: the score, buttons and menus stay in here. */
+function safeArea() {
+  const { width, height, safe } = screen;
+  return { x: safe.left, y: safe.top, width: width - safe.left - safe.right, height: height - safe.top - safe.bottom };
 }
 
 /** Soft hand-held sway (camera study: calm beat = gentle drift, never a shake), in metres. */
@@ -60,11 +83,11 @@ function newMatch(seed = Date.now() % 100000) {
 }
 
 const ACTIONS = {
-  play: () => (state = 'play'), // the title's match is waiting, ready
+  play: () => startPlay(), // the title's match is waiting, ready
   resume: () => (state = 'play'),
   newMatch: () => {
     newMatch();
-    state = 'play';
+    startPlay();
   },
   toTitle: () => {
     newMatch();
@@ -76,6 +99,11 @@ const ACTIONS = {
     saveProgress(progress);
   },
 };
+
+function startPlay() {
+  state = 'play';
+  Track.matchStart();
+}
 
 function runAction(name) {
   ACTIONS[name]();
@@ -117,6 +145,7 @@ function pause() {
 function finishMatch() {
   result = recordMatch(progress, match);
   saveProgress(progress);
+  Track.matchEnd(match);
   state = 'end';
   if (match.status === 'won') sfx.survived();
   else sfx.lost();
@@ -125,10 +154,14 @@ function finishMatch() {
 const inside = (box, x, y) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
 
 /** A tap at (x, y): a button on a menu; during play, the pause icon or a swing. */
-function onTap(x, y) {
+function onTap(screenX, screenY) {
   initAudio();
+  // the score and the menus are drawn inside the safe area, so taps are read in its coordinates
+  const area = safeArea();
+  const x = screenX - area.x;
+  const y = screenY - area.y;
   if (state === 'play') {
-    if (inside(pauseIconRect(screen.width, screen.height), x, y)) return pause();
+    if (inside(pauseIconRect(area.width, area.height), x, y)) return pause();
     swing(match.innings);
     hasSwung = true;
     return;
@@ -234,18 +267,28 @@ function draw(t) {
   drawForeground(ctx, view, t, fire);
   drawGrade(ctx, view);
   drawFeel(ctx, width, height, feel);
-  if (state !== 'title' && state !== 'finale') drawHud(ctx, width, height, match, calls, { hint: state === 'play' && !hasSwung, pauseIcon: state === 'play' });
+  const area = safeArea();
+  ctx.translate(area.x, area.y);
+  if (state !== 'title' && state !== 'finale') {
+    const hint = state === 'play' && !hasSwung ? (isTouch ? TXT.touchHint : TXT.tapHint) : null;
+    const shownCalls = state === 'paused' ? [] : calls; // a call would show through the pause menu
+    drawHud(ctx, area.width, area.height, match, shownCalls, { hint, pauseIcon: state === 'play' });
+  }
+  ctx.translate(-area.x, -area.y);
   drawScareScreen(ctx, view, scares, match, t); // over the score too: a scare fills the screen
+  ctx.translate(area.x, area.y);
   const items = menuItems();
-  if (state === 'title') menu = drawTitle(ctx, width, height, progress, items);
-  else if (state === 'paused') menu = drawPause(ctx, width, height, items);
-  else if (state === 'end') menu = drawResult(ctx, width, height, match, result, progress, items);
+  const keys = isTouch ? TXT.touchKeys : TXT.keys;
+  if (state === 'title') menu = drawTitle(ctx, area.width, area.height, progress, items, keys);
+  else if (state === 'paused') menu = drawPause(ctx, area.width, area.height, items);
+  else if (state === 'end') menu = drawResult(ctx, area.width, area.height, match, result, progress, items);
   else menu = [];
 }
 
 window.addEventListener('resize', resize);
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  isTouch = e.pointerType === 'touch';
   onTap(e.clientX, e.clientY);
 });
 window.addEventListener('keydown', onKey);
@@ -291,7 +334,7 @@ if (import.meta.env.DEV) {
     /** A new match, straight into play. */
     reset: (seed = 1) => {
       newMatch(seed);
-      state = 'play';
+      startPlay();
     },
     swing: () => swing(match.innings),
     pause: (on = true) => (isHeld = on),

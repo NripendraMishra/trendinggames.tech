@@ -3,6 +3,7 @@
 //
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, img/   ← from site/ (+ generated sitemap)
+//   midnight-wicket/                                         ← games/midnight-wicket build (horror only, one page)
 //   kart-clash/                                              ← games/kart-clash build (+ horror/ version)
 //   pumpkin-patch-merge/                                     ← games/pumpkin-patch-merge build (+ horror/ version)
 //   sand-pour/                                               ← games/sand-pour build (+ horror/ version)
@@ -27,9 +28,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'spice-belt', 'tractor-haul', 'trap-temple', 'rickshaw-jam'];
+const GAMES = ['midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
+// horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
+const HORROR_ONLY = ['midnight-wicket'];
 
 // only on the real domain — local previews of site-dist must not count as visits
 const GA_TAG = `    <script>
@@ -71,6 +74,7 @@ for (const file of htmlFiles(OUT)) {
 
 // VideoGame structured data (JSON-LD) on every game page, built from the page's own title / description / image
 const INFO = {
+  'midnight-wicket': { name: 'Midnight Wicket', genre: ['Horror', 'Sports', 'Cricket'] },
   'kart-clash': { name: 'Kart Clash .io', genre: ['Racing', 'Action'] },
   'pumpkin-patch-merge': { name: 'Pumpkin Patch Merge', genre: ['Puzzle'] },
   'sand-pour': { name: 'Sand Pour', genre: ['Puzzle'] },
@@ -124,15 +128,16 @@ for (const [g, horror] of gamePages) {
   const info = GAME_INFO[g];
   if (!info) throw new Error(`no text for ${g} in scripts/game-info.mjs`);
   const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
-  const page = { ...info, ...info[horror ? 'horror' : 'normal'] };
+  const isScary = horror || HORROR_ONLY.includes(g);
+  const page = { ...info, ...info[isScary ? 'horror' : 'normal'] };
   const other = HORROR.includes(g) ? pageLink([g, !horror]) : null;
   if (other && !page.versions) throw new Error(`${g}${horror ? ' horror' : ''}: no "versions" text in game-info.mjs`);
-  if (horror && !page.effects) throw new Error(`${g} horror: no "effects" list in game-info.mjs`);
+  if (isScary && !page.effects) throw new Error(`${g} horror: no "effects" list in game-info.mjs`);
   const others = gamePages.filter(([o, h]) => o !== g || h !== horror).map(pageLink);
   for (const o of others) if (!fs.existsSync(path.join(OUT, o.img))) throw new Error(`no thumbnail ${o.img}`);
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</body>')) throw new Error(`no </body> in ${file}`);
-  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others, other, horror)}  </body>`));
+  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others, other, isScary)}  </body>`));
 }
 
 // sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)

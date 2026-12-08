@@ -1,9 +1,10 @@
 # TrendingGames.tech
 
 > Free online games that play instantly in the browser on phone and PC. No download, no sign-up.
-> Original puzzle, driving, kart and platformer games. Four of them also come in a horror version.
+> Original puzzle, driving, kart, cricket and platformer games. Four of them also come in a horror version, and one (Midnight Wicket) is horror only.
 
 ## Games
+- [Midnight Wicket](https://trendinggames.tech/midnight-wicket/): horror cricket batting game (horror only, no classic version). A 10-over run chase with 5 wickets against five ghost bowlers on a cremation ground at midnight; one timing tap per ball; each bowler has a trick (reverse swing, vanishing ball, ball that stops in the air, twin ball, clay hand). A scare for every wicket and a gory jump scare on a loss; may be too scary for young children.
 - [Kart Clash .io](https://trendinggames.tech/kart-clash/): kart battle arena game. 3-minute matches against 7 computer-controlled karts: ram, drift, boost and use power-ups (boost, shield, oil slick, shockwave); finish in the top 3 to win. 8 arenas, garage with paint jobs.
 - [Pumpkin Patch Merge](https://trendinggames.tech/pumpkin-patch-merge/): farm merge puzzle. Merge seeds up to prize pumpkins and fill orders before seed rain fills the patch; coins buy farm decorations that earn idle coins. 20 levels.
 - [Sand Pour](https://trendinggames.tech/sand-pour/): sand sort (colour sort) puzzle. Pour coloured sand between bottles until each holds one colour, within a move budget. 20 levels.

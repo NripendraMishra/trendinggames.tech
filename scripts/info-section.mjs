@@ -82,10 +82,10 @@ export function head(page) {
 
 const list = (items) => items.map((s) => `<li>${esc(s)}</li>`).join('');
 
-/** Horror page: what makes it scary. Classic page of a game with a horror version: the two versions. */
+/** Horror page (also a horror-only game): what makes it scary. A game with two versions: the other one. */
 function versionsHtml(page, other, horror) {
-  if (!other) return '';
   const effects = horror ? `\n        <h2>What makes it scary</h2>\n        <ul>${list(page.effects)}</ul>` : '';
+  if (!other) return effects;
   const heading = horror ? 'Classic or horror?' : 'Classic or horror? Two ways to play';
   return `${effects}
         <h2>${heading}</h2>
@@ -97,7 +97,7 @@ function versionsHtml(page, other, horror) {
  * The visible section under the game.
  * page: { h1, intro: [paragraphs], faq, howTo, controls, versions?, effects? (horror) }
  * others: [{ name, url, img }] — the other game pages to link to
- * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this the horror page
+ * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this a horror page
  */
 export function body(page, others, other, horror) {
   const keys = page.controls.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');

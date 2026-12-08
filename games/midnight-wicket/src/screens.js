@@ -4,10 +4,10 @@ import { COL, TXT } from './theme.js';
 import { text, fill } from './hud.js';
 import { runsNeeded, ballsLeft } from './match.js';
 
-/** items = [{ label, action }], the first is the main one. */
-export function drawTitle(ctx, width, height, progress, items) {
+/** items = [{ label, action }], the first is the main one. keys = the controls line at the bottom. */
+export function drawTitle(ctx, width, height, progress, items, keys) {
   const unit = Math.min(width, height) / 100;
-  veil(ctx, width, height, 0.45);
+  veil(ctx, 0.45);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const [first, second] = TXT.title.toUpperCase().split(' ');
@@ -19,14 +19,14 @@ export function drawTitle(ctx, width, height, progress, items) {
     text(ctx, record, width / 2, height * 0.2 + unit * 31, unit * 3.4, COL.text);
   }
   const buttons = drawButtons(ctx, width, height * 0.62, unit, items);
-  text(ctx, TXT.keys, width / 2, height - unit * 5, unit * 2.8, COL.textDim);
+  text(ctx, keys, width / 2, height - unit * 5, unit * 2.8, COL.textDim);
   ctx.textBaseline = 'top';
   return buttons;
 }
 
 export function drawPause(ctx, width, height, items) {
   const unit = Math.min(width, height) / 100;
-  veil(ctx, width, height, 0.6);
+  veil(ctx, 0.6);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   text(ctx, TXT.paused, width / 2, height * 0.28, unit * 10, COL.text);
@@ -40,7 +40,7 @@ export function drawResult(ctx, width, height, match, result, progress, items) {
   const unit = Math.min(width, height) / 100;
   const { innings } = match;
   const hasWon = match.status === 'won';
-  veil(ctx, width, height, 0.62);
+  veil(ctx, 0.62);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   let y = height * 0.2;
@@ -62,9 +62,13 @@ export function drawResult(ctx, width, height, match, result, progress, items) {
   return buttons;
 }
 
-function veil(ctx, width, height, alpha) {
+/** Darkens the whole canvas, the strips outside the safe area too. */
+function veil(ctx, alpha) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = `rgba(0,0,0,${alpha})`;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
 }
 
 /** A column of buttons, centred, starting at top. */

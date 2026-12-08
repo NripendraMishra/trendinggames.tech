@@ -18,7 +18,7 @@ export function updateCalls(calls, dt) {
   return calls.filter((call) => call.age < CALL_TIME);
 }
 
-/** show = { hint, pauseIcon }: the swing hint (until the first swing) and the pause icon (during play). */
+/** show = { hint, pauseIcon }: the swing hint words or null (until the first swing) and the pause icon (during play). */
 export function drawHud(ctx, width, height, match, calls, show) {
   const { innings } = match;
   const unit = Math.min(width, height) / 100;
@@ -35,11 +35,11 @@ export function drawHud(ctx, width, height, match, calls, show) {
   if (match.status === 'play') {
     text(ctx, fill(TXT.need, { runs: runsNeeded(match), balls: ballsLeft(match) }), right, unit * 8.5, unit * 3.2, COL.textDim);
   }
-  if (match.status === 'play' && isNewOver(innings)) drawOverCard(ctx, width, unit, innings);
+  if (match.status === 'play' && isNewOver(innings)) drawOverCard(ctx, width, height, unit, innings);
   if (show.pauseIcon) drawPauseIcon(ctx, icon);
   if (show.hint) {
     ctx.textAlign = 'center';
-    text(ctx, TXT.tapHint, width / 2, height - unit * 7, unit * 3.2, COL.textDim);
+    text(ctx, show.hint, width / 2, height - unit * 7, unit * 3.2, COL.textDim);
   }
   for (const call of calls) drawCall(ctx, width, height, unit, call);
 }
@@ -70,11 +70,13 @@ function isNewOver(innings) {
   return innings.balls % BALLS_PER_OVER === 0 && (innings.phase === 'wait' || innings.phase === 'runup');
 }
 
-function drawOverCard(ctx, width, unit, innings) {
+function drawOverCard(ctx, width, height, unit, innings) {
   const { bowler } = innings.bowling;
+  // upright phones have no room between the score and the target, so the card goes under them
+  const top = width < height ? unit * 17 : unit * 3;
   ctx.textAlign = 'center';
-  text(ctx, fill(TXT.over, { n: overOf(innings) + 1 }), width / 2, unit * 3, unit * 3.4, COL.textDim);
-  text(ctx, `${bowler.name}, ${bowler.title}`, width / 2, unit * 7.5, unit * 5, bowler.look.eyes);
+  text(ctx, fill(TXT.over, { n: overOf(innings) + 1 }), width / 2, top, unit * 3.4, COL.textDim);
+  text(ctx, `${bowler.name}, ${bowler.title}`, width / 2, top + unit * 4.5, unit * 5, bowler.look.eyes);
 }
 
 export function fill(template, values) {
