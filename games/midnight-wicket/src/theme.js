@@ -124,6 +124,7 @@ export const TXT = {
   resume: 'Resume',
   newMatch: 'New match',
   playAgain: 'Play again',
+  fullGame: 'Full 10 overs, free ↗', // itch.io build: opens the website's full game
   toTitle: 'Main menu',
   soundOn: 'Sound: On',
   soundOff: 'Sound: Off',

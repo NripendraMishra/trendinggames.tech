@@ -18,8 +18,11 @@ export function drawTitle(ctx, width, height, progress, items, keys) {
     const record = `${fill(TXT.best, { n: progress.best })}  ·  ${fill(TXT.record, progress)}`;
     text(ctx, record, width / 2, height * 0.2 + unit * 31, unit * 3.4, COL.text);
   }
-  const buttons = drawButtons(ctx, width, height * 0.62, unit, items);
-  text(ctx, keys, width / 2, height - unit * 5, unit * 2.8, COL.textDim);
+  // a third button (the itch.io build's link) moves the column up, so it never covers the controls line
+  const keysY = height - unit * 5;
+  const buttonsTop = Math.min(height * 0.62, keysY - unit * 4 - columnHeight(unit, items.length));
+  const buttons = drawButtons(ctx, width, buttonsTop, unit, items);
+  text(ctx, keys, width / 2, keysY, unit * 2.8, COL.textDim);
   ctx.textBaseline = 'top';
   return buttons;
 }
@@ -71,11 +74,19 @@ function veil(ctx, alpha) {
   ctx.restore();
 }
 
+const BUTTON_HEIGHT = 9; // in units
+const BUTTON_GAP = 2.5;
+
+/** How tall a column of count buttons is. */
+function columnHeight(unit, count) {
+  return unit * (count * BUTTON_HEIGHT + (count - 1) * BUTTON_GAP);
+}
+
 /** A column of buttons, centred, starting at top. */
 function drawButtons(ctx, width, top, unit, items) {
   const w = Math.min(width * 0.7, unit * 46);
-  const h = unit * 9;
-  const gap = unit * 2.5;
+  const h = unit * BUTTON_HEIGHT;
+  const gap = unit * BUTTON_GAP;
   return items.map((item, i) => {
     const button = { ...item, x: (width - w) / 2, y: top + i * (h + gap), w, h };
     ctx.fillStyle = i === 0 ? COL.buttonPrimary : COL.button;

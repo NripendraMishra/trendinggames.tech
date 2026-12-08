@@ -16,7 +16,8 @@ import { drawScareBehind, drawScareFront, drawScareScreen } from './scare-draw.j
 import { playScareCue } from './scare-sound.js';
 import { createFeel, feelResult, updateFeel, simRate, kickOffset, drawFeel } from './feel.js';
 import { DT, swing } from './sim.js';
-import { createMatch, stepMatch, FORMATS, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
+import { createMatch, stepMatch, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
+import { IS_ITCH, FORMAT, openFullGame } from './itch.js';
 import * as Track from './track.js';
 
 const canvas = document.getElementById('game');
@@ -31,7 +32,7 @@ let state = 'title'; // title | play | paused | finale (the losing scare) | end
 let progress = loadProgress();
 let result = null; // { isNewBest } of the match just finished
 let menu = []; // the buttons on screen now, with their places
-let match = createMatch(FORMATS.full, Date.now() % 100000);
+let match = createMatch(FORMAT, Date.now() % 100000);
 let calls = [];
 let bowledAt = null; // the time the stumps were hit, for the falling bails
 let hasSwung = false; // the hint stays until the first swing
@@ -75,7 +76,7 @@ function sway(t) {
 }
 
 function newMatch(seed = Date.now() % 100000) {
-  match = createMatch(FORMATS.full, seed);
+  match = createMatch(FORMAT, seed);
   calls = [];
   bowledAt = null;
   feel = createFeel();
@@ -93,6 +94,7 @@ const ACTIONS = {
     newMatch();
     state = 'title';
   },
+  fullGame: () => openFullGame(),
   toggleSound: () => {
     progress.muted = !progress.muted;
     setMuted(progress.muted);
@@ -110,11 +112,12 @@ function runAction(name) {
   sfx.click(); // after the action, so turning the sound on is heard
 }
 
+const fullGameItem = IS_ITCH ? [{ label: TXT.fullGame, action: 'fullGame' }] : []; // itch.io build only
 const soundItem = () => ({ label: progress.muted ? TXT.soundOff : TXT.soundOn, action: 'toggleSound' });
 
 /** The buttons of the screen on show; the first is the main one (Space / Enter). */
 function menuItems() {
-  if (state === 'title') return [{ label: TXT.play, action: 'play' }, soundItem()];
+  if (state === 'title') return [{ label: TXT.play, action: 'play' }, ...fullGameItem, soundItem()];
   if (state === 'paused') {
     return [
       { label: TXT.resume, action: 'resume' },
@@ -126,6 +129,7 @@ function menuItems() {
   if (state === 'end') {
     return [
       { label: TXT.playAgain, action: 'newMatch' },
+      ...fullGameItem,
       { label: TXT.toTitle, action: 'toTitle' },
     ];
   }

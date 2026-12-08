@@ -1,6 +1,6 @@
 # itch.io page: Tractor Haul Horror
 
-Upload: `itch-dist/tractor-haul-horror.zip` (build it with `node scripts/build-itch.mjs`).
+Upload: `itch-dist/tractor-haul-horror.zip` (build it with `node scripts/build-itch.mjs tractor-haul-horror`).
 
 ## Settings
 
