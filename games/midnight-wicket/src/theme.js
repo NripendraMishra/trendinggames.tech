@@ -1,31 +1,50 @@
-// The look of the game: a cricket match at midnight. Horror only (no normal version, user decision 2026-12-08).
+// The look of the game: a cricket match at midnight on a cremation ground. Horror only (no normal version, user decision 2026-12-08).
 // COL = colours, TXT = words.
 
 export const COL = {
-  // night sky above the stands
-  skyTop: '#020203',
-  skyBottom: '#0d0f12',
-  haze: 'rgba(150,160,170,', // haze near the horizon (alpha added in code)
-  // stands round the ground, with the crowd in them
-  stand: '#0f1012',
-  standFace: '#16171a',
-  roof: '#0a0b0c',
-  crowd: ['#2a2a2c', '#232528', '#2c2a26', '#25292a'],
-  // floodlight towers
-  pole: '#1c1d20',
-  lamp: '#b8a070',
-  lampGlow: 'rgba(160,130,80,',
-  moth: 'rgba(255,250,225,0.8)',
-  // the ground
-  grassFar: '#121712',
-  grassA: '#182019',
-  grassB: '#1c251d',
-  rope: '#6a6862',
-  pitch: '#4a4234',
-  pitchDark: '#3e372b',
-  pitchWorn: 'rgba(140,115,70,0.35)',
-  crease: 'rgba(190,180,160,0.5)',
+  // night sky over the cremation ground, with the moon and slow clouds
+  skyTop: '#04050a',
+  skyBottom: '#161a24',
+  moon: '#e4e0cc',
+  moonGlow: 'rgba(190,205,230,',
+  cloud: 'rgba(14,16,22,',
+  // beyond the boundary: far trees, a small temple, old trees, a broken wall, crows
+  treeline: '#06070a',
+  temple: '#0a0a0d',
+  templeLamp: '#ffb347',
+  tree: '#050506',
+  cloth: 'rgba(205,200,185,', // white cloth strips tied to the old trees
+  wall: '#14120f',
+  wallTop: '#211d17',
+  crow: '#010102',
+  // the pyres: logs, fire, embers, smoke (alpha added in code where it ends in a comma)
+  logs: '#1c120b',
+  logsLit: '#4a2a14',
+  flameOuter: 'rgba(255,100,20,',
+  flameInner: 'rgba(255,215,120,',
+  fireGlow: 'rgba(255,110,35,',
+  ember: 'rgba(255,170,90,',
+  smoke: 'rgba(70,66,62,',
+  fog: 'rgba(150,160,178,',
+  // the ground: dust and ash, a line of ash for the boundary with clay lamps (diyas) on it
+  groundFar: '#15120f',
+  groundNear: '#211c16',
+  ash: 'rgba(125,120,110,',
+  ashLine: 'rgba(175,170,155,0.5)',
+  diya: '#7a4a26',
+  pot: '#5a3420',
+  potDark: '#1a0f09',
+  marigold: '#c8741a',
+  marigoldDark: '#8a4a12',
+  pitch: '#3a3025',
+  pitchDark: '#30281e',
+  pitchWorn: 'rgba(120,100,70,0.35)',
+  crease: 'rgba(200,190,170,0.45)',
   shadow: 'rgba(0,0,0,0.3)',
+  // the near post with its lantern (foreground), and the dark edges of the picture
+  post: '#120d09',
+  lantern: '#ffcf7a',
+  vignette: 'rgba(0,0,0,',
   // stumps and bails
   stump: '#f1e7cf',
   stumpDark: '#c9b993',
@@ -56,7 +75,8 @@ export const COL = {
   // the ghost bowler
   ghost: '#c9cdc4',
   ghostDark: '#8d938a',
-  ghostRag: '#a8ada3',
+  ghostHollow: '#050505',
+  ghostHair: '#060606',
   ghostGlow: 'rgba(190,220,200,',
   // words on screen
   text: '#e8dfca',

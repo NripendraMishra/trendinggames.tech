@@ -1,6 +1,7 @@
 // The game's sounds, made in the browser with Web Audio: no files to download. Game sounds only (bat, ball,
-// stumps, calls, menu); the horror ambience comes in step 6. The AudioContext can only start after a user
-// gesture, so initAudio() is called on the first tap or key.
+// stumps, calls, menu) here; the cremation-ground ambience and the ghosts' voices are in ambience.js, which plays
+// through the same tone / noise helpers. The AudioContext can only start after a user gesture, so initAudio()
+// is called on the first tap or key.
 
 let ac = null;
 let master = null;
@@ -31,7 +32,7 @@ export function setMuted(isMuted) {
   if (master) master.gain.setTargetAtTime(isMuted ? 0 : 1, ac.currentTime, 0.02);
 }
 
-function tone(freq, start, dur, { type = 'sine', vol = 0.3, slideTo = null, attack = 0.004 } = {}) {
+export function tone(freq, start, dur, { type = 'sine', vol = 0.3, slideTo = null, attack = 0.004 } = {}) {
   const o = ac.createOscillator();
   const g = ac.createGain();
   o.type = type;
@@ -45,14 +46,20 @@ function tone(freq, start, dur, { type = 'sine', vol = 0.3, slideTo = null, atta
   o.stop(start + dur + 0.02);
 }
 
-function noise(start, dur, { vol = 0.3, freq = 1200, q = 1, slideTo = null, type = 'bandpass', attack = 0.002 } = {}) {
+/** One second of white noise, made once. */
+export function noiseBuffer() {
   if (!noiseBuf) {
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return noiseBuf;
+}
+
+/** pan = -1 (left) .. 1 (right). */
+export function noise(start, dur, { vol = 0.3, freq = 1200, q = 1, slideTo = null, type = 'bandpass', attack = 0.002, pan = 0 } = {}) {
   const s = ac.createBufferSource();
-  s.buffer = noiseBuf;
+  s.buffer = noiseBuffer();
   const f = ac.createBiquadFilter();
   f.type = type;
   f.frequency.setValueAtTime(freq, start);
@@ -62,13 +69,18 @@ function noise(start, dur, { vol = 0.3, freq = 1200, q = 1, slideTo = null, type
   g.gain.setValueAtTime(0.0001, start);
   g.gain.exponentialRampToValueAtTime(vol, start + attack);
   g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  s.connect(f).connect(g).connect(master);
+  const panner = ac.createStereoPanner();
+  panner.pan.value = pan;
+  s.connect(f).connect(g).connect(panner).connect(master);
   s.start(start);
   s.stop(start + dur + 0.02);
 }
 
 /** Current audio time, or null before the first gesture / while muted (skip the work). */
-const now = () => (ac && !muted ? ac.currentTime : null);
+export const now = () => (ac && !muted ? ac.currentTime : null);
+
+/** The context and the master volume, for sounds that loop (ambience.js), or null before the first gesture. */
+export const audioOut = () => (ac ? { ac, master } : null);
 const vary = () => 0.94 + Math.random() * 0.12; // small pitch change so repeats don't sound robotic
 
 // how hard the bat meets the ball, by shot

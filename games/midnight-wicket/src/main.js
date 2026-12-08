@@ -2,6 +2,7 @@ import './style.css';
 import { TXT } from './theme.js';
 import { createView } from './view.js';
 import { drawField, drawNearStumps } from './field.js';
+import { drawForeground, drawGrade } from './scenery.js';
 import { drawBatsman } from './batsman.js';
 import { drawBowler } from './bowler.js';
 import { drawBall, drawPitchHand } from './ball.js';
@@ -9,9 +10,10 @@ import { drawHud, callFor, updateCalls, pauseIconRect } from './hud.js';
 import { drawTitle, drawPause, drawResult } from './screens.js';
 import { loadProgress, saveProgress, recordMatch } from './save.js';
 import { initAudio, setMuted, sfx } from './sound.js';
+import { startAmbience, updateAmbience, ghostVoice } from './ambience.js';
 import { createFeel, feelResult, updateFeel, simRate, kickOffset, drawFeel } from './feel.js';
 import { DT, swing } from './sim.js';
-import { createMatch, stepMatch, FORMATS } from './match.js';
+import { createMatch, stepMatch, FORMATS, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -97,6 +99,12 @@ function menuItems() {
   return [];
 }
 
+/** The chase on a knife edge: the last wicket in hand, or the last two overs with runs still needed. */
+function isTense() {
+  const isLastWicket = match.innings.wickets === match.format.wickets - 1;
+  return isLastWicket || (ballsLeft(match) <= 2 * BALLS_PER_OVER && runsNeeded(match) > 0);
+}
+
 function pause() {
   if (state === 'play') state = 'paused';
 }
@@ -148,7 +156,10 @@ function onKey(e) {
 function readEvents() {
   const { innings } = match;
   for (const event of innings.events) {
-    if (event.type === 'runup') sfx.runup();
+    if (event.type === 'runup') {
+      sfx.runup();
+      ghostVoice(innings.bowling.bowler.id);
+    }
     else if (event.type === 'swing') sfx.swing();
     else if (event.type === 'bounce') sfx.bounce();
     else if (event.type === 'result') {
@@ -179,6 +190,8 @@ function frame(now) {
     calls = updateCalls(calls, dt);
     updateFeel(feel, dt);
   }
+  startAmbience();
+  updateAmbience(dt, state === 'play' && isTense());
   draw(frozenAt ?? time);
   requestAnimationFrame(frame);
 }
@@ -199,6 +212,8 @@ function draw(t) {
   drawBatsman(ctx, view, t, innings.swingClock);
   drawNearStumps(ctx, view, bowledAt === null ? null : time - bowledAt);
   if (ballIsBehindBatsman) drawBall(ctx, view, innings);
+  drawForeground(ctx, view, t);
+  drawGrade(ctx, view);
   drawFeel(ctx, width, height, feel);
   if (state !== 'title') drawHud(ctx, width, height, match, calls, { hint: state === 'play' && !hasSwung, pauseIcon: state === 'play' });
   const items = menuItems();

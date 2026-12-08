@@ -1,27 +1,29 @@
-// The ground seen from behind the batsman: sky, stands with the crowd, floodlights, outfield, boundary rope,
-// pitch, creases and both sets of stumps. Drawing only; the layout numbers live in view.js.
+// The playing area on the cremation ground, seen from behind the batsman: dusty ground with ash on it, a line of
+// ash with clay lamps (diyas) for the boundary, the pitch, creases and both sets of stumps. What lies beyond the
+// boundary is in scenery.js. Drawing only; the layout numbers live in view.js.
 import { COL } from './theme.js';
-import { project, horizonY, PITCH_LENGTH, PITCH_WIDTH, POPPING_CREASE, GROUND_CENTRE_Z, BOUNDARY_RADIUS } from './view.js';
+import { project, horizonY, PITCH_LENGTH, PITCH_WIDTH, POPPING_CREASE, BOUNDARY_RADIUS } from './view.js';
+import { drawSky, drawSurroundings, ringPoint, fillPolygon, seededRandom } from './scenery.js';
 
-const STAND_SEGMENTS = 96;
-const STAND = { innerRadius: 74, outerRadius: 90, bottom: 2, top: 17 };
-const CROWD_ROWS = 11;
-const CROWD_PER_ROW = 6;
-const FLOODLIGHTS = [-31, 31].map((deg) => ({ angle: (deg * Math.PI) / 180, radius: 100, height: 25 }));
 const STUMP_HEIGHT = 0.711;
 const STUMP_SPACING = 0.114;
+const DIYA_STEP = (3 * Math.PI) / 180;
+const DIYA_SPAN = (48 * Math.PI) / 180; // lamps along the far part of the boundary, the part in view
 
-// the crowd is placed once (seeded) so it never jumps between frames
-const crowd = seatCrowd(1234);
+// ash and burnt patches on the ground, placed once (seeded) so they never jump between frames
+const ashPatches = scatterAsh(seededRandom(77));
+// broken clay pots and scattered marigold petals near the pitch (camera study: no empty ground in the frame)
+const POTS = [{ x: 3.4, z: 5.5, tilt: 0.4 }, { x: 5.2, z: 12, tilt: -0.6 }, { x: -4.2, z: 10, tilt: 0.2 }];
+const petals = scatterPetals(seededRandom(91));
 
-/** Everything behind the batsman, far to near. t = seconds (the crowd and the moths move). */
+/** Everything behind the batsman, far to near. t = seconds (fire, fog, lamps move). */
 export function drawField(ctx, view, t) {
-  drawSky(ctx, view);
-  drawStands(ctx, view, t);
-  for (const light of FLOODLIGHTS) drawFloodlight(ctx, view, light, t);
+  drawSky(ctx, view, t);
   drawGround(ctx, view);
-  drawHaze(ctx, view);
-  drawRope(ctx, view);
+  drawSurroundings(ctx, view, t);
+  drawAsh(ctx, view);
+  drawDebris(ctx, view);
+  drawBoundary(ctx, view, t);
   drawPitch(ctx, view);
   drawStumps(ctx, view, PITCH_LENGTH);
 }
@@ -32,137 +34,118 @@ export function drawNearStumps(ctx, view, knockedFor) {
   drawStumps(ctx, view, 0, knockedFor);
 }
 
-function drawSky(ctx, view) {
-  const sky = ctx.createLinearGradient(0, 0, 0, horizonY(view));
-  sky.addColorStop(0, COL.skyTop);
-  sky.addColorStop(1, COL.skyBottom);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, view.width, view.height);
-}
-
-function drawStands(ctx, view, t) {
-  const segments = [];
-  for (let i = 0; i < STAND_SEGMENTS; i++) {
-    const a0 = (i / STAND_SEGMENTS) * Math.PI * 2;
-    const a1 = ((i + 1) / STAND_SEGMENTS) * Math.PI * 2;
-    const corners = [
-      ringPoint(view, a0, STAND.innerRadius, STAND.bottom),
-      ringPoint(view, a1, STAND.innerRadius, STAND.bottom),
-      ringPoint(view, a1, STAND.outerRadius, STAND.top),
-      ringPoint(view, a0, STAND.outerRadius, STAND.top),
-    ];
-    if (corners.some((p) => !p)) continue;
-    const front = [ringPoint(view, a0, STAND.innerRadius, 0), ringPoint(view, a1, STAND.innerRadius, 0)];
-    if (front.some((p) => !p)) continue;
-    segments.push({ index: i, corners, front, depth: corners[0].depth });
-  }
-  segments.sort((a, b) => b.depth - a.depth);
-  for (const segment of segments) {
-    const [b0, b1, t1, t0] = segment.corners;
-    // the front wall under the first row
-    fillPolygon(ctx, [segment.front[0], segment.front[1], b1, b0], COL.standFace);
-    // the sloped seating, with the roof edge above it
-    fillPolygon(ctx, segment.corners, COL.stand);
-    const roofHeight = (t0.y - b0.y) * 0.18;
-    fillPolygon(ctx, [t0, t1, { x: t1.x, y: t1.y + roofHeight }, { x: t0.x, y: t0.y + roofHeight }], COL.roof);
-    drawCrowd(ctx, segment, t);
-  }
-}
-
-function drawCrowd(ctx, segment, t) {
-  const [b0, b1, t1, t0] = segment.corners;
-  const seats = crowd[segment.index];
-  ctx.globalAlpha = 0.62; // the crowd sits in the stands' shade, behind the floodlights
-  const size = Math.max(1, (b1.x - b0.x) / (CROWD_PER_ROW * 2.2));
-  for (const seat of seats) {
-    const bottom = lerpPoint(b0, b1, seat.u);
-    const top = lerpPoint(t0, t1, seat.u);
-    const p = lerpPoint(bottom, top, seat.v);
-    // a few fans wave now and then: the stands are never frozen
-    const lift = Math.sin(t * seat.speed + seat.phase) > 0.93 ? size * 0.9 : 0;
-    ctx.fillStyle = seat.color;
-    ctx.fillRect(p.x - size / 2, p.y - size - lift, size, size * (lift ? 1.6 : 1));
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawFloodlight(ctx, view, light, t) {
-  const x = Math.sin(light.angle) * light.radius;
-  const z = GROUND_CENTRE_Z + Math.cos(light.angle) * light.radius;
-  const base = project(view, x, 0, z);
-  const head = project(view, x, light.height, z);
-  if (!base || !head) return;
-  ctx.strokeStyle = COL.pole;
-  ctx.lineWidth = Math.max(2, head.scale * 1.4);
-  ctx.beginPath();
-  ctx.moveTo(base.x, base.y);
-  ctx.lineTo(head.x, head.y);
-  ctx.stroke();
-  // the lamp panel: a grid of lamps on a dark frame
-  const w = head.scale * 9;
-  const h = head.scale * 6;
-  ctx.fillStyle = COL.pole;
-  ctx.fillRect(head.x - w / 2, head.y - h, w, h);
-  const glow = ctx.createRadialGradient(head.x, head.y - h / 2, 0, head.x, head.y - h / 2, w * 2.6);
-  glow.addColorStop(0, `${COL.lampGlow}0.55)`);
-  glow.addColorStop(1, `${COL.lampGlow}0)`);
-  ctx.fillStyle = glow;
-  ctx.fillRect(head.x - w * 2.6, head.y - h / 2 - w * 2.6, w * 5.2, w * 5.2);
-  ctx.fillStyle = COL.lamp;
-  const lamp = Math.max(1.5, w / 7);
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 4; col++) {
-      ctx.fillRect(head.x - w / 2 + (col + 0.5) * (w / 4) - lamp / 2, head.y - h + (row + 0.5) * (h / 3) - lamp / 2, lamp, lamp);
-    }
-  }
-  // moths round the lamps
-  ctx.fillStyle = COL.moth;
-  for (let i = 0; i < 7; i++) {
-    const a = t * (1.3 + i * 0.37) + i * 2.1;
-    const r = w * (0.7 + 0.35 * Math.sin(t * 0.9 + i));
-    ctx.fillRect(head.x + Math.cos(a) * r, head.y - h / 2 + Math.sin(a * 1.3) * r * 0.6, 1.5, 1.5);
-  }
-}
-
 function drawGround(ctx, view) {
   const horizon = horizonY(view);
-  ctx.fillStyle = COL.grassFar;
+  const ground = ctx.createLinearGradient(0, horizon, 0, view.height);
+  ground.addColorStop(0, COL.groundFar);
+  ground.addColorStop(1, COL.groundNear);
+  ctx.fillStyle = ground;
   ctx.fillRect(0, horizon, view.width, view.height - horizon);
-  // mowing stripes along the pitch, from just in front of the camera to the stands
-  const stripe = 4;
-  const nearZ = view.pos.z + 0.6;
-  const farZ = GROUND_CENTRE_Z + STAND.innerRadius;
-  for (let i = -20; i < 20; i++) {
-    const x0 = i * stripe - stripe / 2;
-    const corners = [project(view, x0, 0, nearZ), project(view, x0 + stripe, 0, nearZ), project(view, x0 + stripe, 0, farZ), project(view, x0, 0, farZ)];
-    if (corners.some((p) => !p)) continue;
-    fillPolygon(ctx, corners, i % 2 === 0 ? COL.grassA : COL.grassB);
+}
+
+function scatterAsh(random) {
+  const patches = [];
+  for (let i = 0; i < 70; i++) {
+    const angle = random() * Math.PI * 2;
+    const radius = Math.sqrt(random()) * (BOUNDARY_RADIUS - 2);
+    if (PITCH_LENGTH / 2 + Math.cos(angle) * radius < 5) continue; // none right under the camera, where they look huge
+    patches.push({ x: Math.sin(angle) * radius, z: PITCH_LENGTH / 2 + Math.cos(angle) * radius, size: 0.4 + random() * 1.2, alpha: 0.04 + random() * 0.06 });
+  }
+  return patches;
+}
+
+function drawAsh(ctx, view) {
+  for (const patch of ashPatches) {
+    const centre = project(view, patch.x, 0, patch.z);
+    const back = project(view, patch.x, 0, patch.z + patch.size);
+    if (!centre || !back) continue;
+    ctx.fillStyle = `${COL.ash}${patch.alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(centre.x, centre.y, patch.size * centre.scale, Math.max(0.5, centre.y - back.y), 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-function drawHaze(ctx, view) {
-  const horizon = horizonY(view);
-  const depth = view.height * 0.22;
-  const haze = ctx.createLinearGradient(0, horizon - depth * 0.4, 0, horizon + depth);
-  haze.addColorStop(0, `${COL.haze}0)`);
-  haze.addColorStop(0.35, `${COL.haze}0.16)`);
-  haze.addColorStop(1, `${COL.haze}0)`);
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, horizon - depth * 0.4, view.width, depth * 1.4);
+function scatterPetals(random) {
+  const petals = [];
+  for (let i = 0; i < 90; i++) {
+    const side = random() < 0.7 ? 1 : -1; // more on the off side, the open part of the frame
+    petals.push({ x: side * (2 + random() * 5), z: 2 + random() * 14, color: random() < 0.6 ? COL.marigold : COL.marigoldDark });
+  }
+  return petals;
 }
 
-function drawRope(ctx, view) {
-  ctx.strokeStyle = COL.rope;
+function drawDebris(ctx, view) {
+  for (const petal of petals) {
+    const p = project(view, petal.x, 0, petal.z);
+    if (!p) continue;
+    const size = Math.max(1, 0.05 * p.scale);
+    ctx.fillStyle = petal.color;
+    ctx.fillRect(p.x - size / 2, p.y - size / 3, size, size * 0.6);
+  }
+  for (const pot of POTS) {
+    const p = project(view, pot.x, 0, pot.z);
+    if (!p) continue;
+    const r = 0.22 * p.scale;
+    // a round clay pot lying on its side: body, neck and dark mouth, with a crack down its side
+    ctx.save();
+    ctx.translate(p.x, p.y - r * 0.8);
+    ctx.rotate(pot.tilt);
+    ctx.fillStyle = COL.pot;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(r * 0.75, -r * 0.35, r * 0.4, r * 0.7);
+    ctx.fillStyle = COL.potDark;
+    ctx.beginPath();
+    ctx.ellipse(r * 1.15, 0, r * 0.12, r * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COL.potDark;
+    ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.2, -r * 0.8);
+    ctx.lineTo(-r * 0.05, -r * 0.3);
+    ctx.lineTo(-r * 0.25, r * 0.1);
+    ctx.lineTo(-r * 0.1, r * 0.5);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = COL.pot;
+    ctx.beginPath();
+    ctx.moveTo(p.x + r * 1.4, p.y);
+    ctx.lineTo(p.x + r * 2, p.y - r * 0.15);
+    ctx.lineTo(p.x + r * 2.2, p.y + r * 0.05);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+/** A line of ash round the ground, and small clay lamps burning along its far side. */
+function drawBoundary(ctx, view, t) {
+  ctx.strokeStyle = COL.ashLine;
   const steps = 160;
   for (let i = 0; i < steps; i++) {
-    const a = ringPoint(view, (i / steps) * Math.PI * 2, BOUNDARY_RADIUS, 0.06);
-    const b = ringPoint(view, ((i + 1) / steps) * Math.PI * 2, BOUNDARY_RADIUS, 0.06);
+    const a = ringPoint(view, (i / steps) * Math.PI * 2, BOUNDARY_RADIUS, 0.02);
+    const b = ringPoint(view, ((i + 1) / steps) * Math.PI * 2, BOUNDARY_RADIUS, 0.02);
     if (!a || !b) continue;
-    ctx.lineWidth = Math.max(1, a.scale * 0.12);
+    ctx.lineWidth = Math.max(1, a.scale * 0.3);
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
+  }
+  for (let angle = -DIYA_SPAN; angle <= DIYA_SPAN; angle += DIYA_STEP) {
+    const p = ringPoint(view, angle, BOUNDARY_RADIUS + 0.4, 0);
+    if (!p) continue;
+    const s = Math.max(p.scale, 6);
+    const flicker = 0.7 + Math.sin(t * 9 + angle * 50) * 0.15 + Math.sin(t * 13.7 + angle * 31) * 0.15;
+    ctx.fillStyle = `${COL.fireGlow}${0.16 * flicker})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 0.1 * s, 0.7 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = COL.diya;
+    ctx.fillRect(p.x - 0.12 * s, p.y - 0.08 * s, 0.24 * s, 0.08 * s);
+    ctx.fillStyle = `${COL.flameInner}${flicker})`;
+    ctx.fillRect(p.x - 0.03 * s, p.y - 0.22 * s, 0.06 * s, 0.14 * s);
   }
 }
 
@@ -221,11 +204,6 @@ function flightOfBail(knockedFor, side) {
 
 // ---------- helpers ----------
 
-/** A point on a ring round the ground centre; angle 0 = straight down the pitch, behind the bowler. */
-function ringPoint(view, angle, radius, height) {
-  return project(view, Math.sin(angle) * radius, height, GROUND_CENTRE_Z + Math.cos(angle) * radius);
-}
-
 function quad(ctx, view, x0, x1, z0, z1, color) {
   const corners = [project(view, x0, 0, z0), project(view, x1, 0, z0), project(view, x1, 0, z1), project(view, x0, 0, z1)];
   if (corners.some((p) => !p)) return;
@@ -238,49 +216,4 @@ function line(ctx, view, x0, z0, x1, z1) {
   const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
   if (alongX) quad(ctx, view, x0, x1, z0 - half, z0 + half, COL.crease);
   else quad(ctx, view, x0 - half, x0 + half, Math.min(z0, z1), Math.max(z0, z1), COL.crease);
-}
-
-function fillPolygon(ctx, points, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function lerpPoint(a, b, k) {
-  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
-}
-
-function seatCrowd(seed) {
-  const random = seededRandom(seed);
-  const segments = [];
-  for (let i = 0; i < STAND_SEGMENTS; i++) {
-    const seats = [];
-    for (let row = 0; row < CROWD_ROWS; row++) {
-      for (let col = 0; col < CROWD_PER_ROW; col++) {
-        if (random() < 0.12) continue; // a few empty seats
-        seats.push({
-          u: (col + 0.5 + (random() - 0.5) * 0.4) / CROWD_PER_ROW,
-          v: (row + 0.6) / (CROWD_ROWS + 0.4),
-          color: COL.crowd[Math.floor(random() * COL.crowd.length)],
-          speed: 0.6 + random() * 1.6,
-          phase: random() * Math.PI * 2,
-        });
-      }
-    }
-    segments.push(seats);
-  }
-  return segments;
-}
-
-function seededRandom(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let r = Math.imul(s ^ (s >>> 15), 1 | s);
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
 }
