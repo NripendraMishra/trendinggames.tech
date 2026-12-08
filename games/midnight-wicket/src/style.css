@@ -3,18 +3,13 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0d1a2e;
+  background: #07080a;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none; /* no long-press menu on iOS */
   overscroll-behavior: none;
-}
-
-html[data-theme='horror'],
-html[data-theme='horror'] body {
-  background: #07080a;
 }
 
 #game {

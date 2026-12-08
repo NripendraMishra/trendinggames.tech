@@ -1,0 +1,219 @@
+// The batting rules: one ball after another, a timing tap per ball, and what that tap does.
+// Plain logic, no DOM: the game, the title demo and the headless bot tests all run this same code.
+// Units: metres and seconds, world axes as in view.js (z = 0 at the batsman's stumps).
+import { PITCH_LENGTH, BOUNDARY_RADIUS } from './view.js';
+
+export const DT = 1 / 120;
+const GRAVITY = 9.81;
+const BALL_RADIUS = 0.036;
+
+// one ball, start to finish
+export const WAIT_TIME = 1.0; // after the last ball settles, before the bowler starts his run-up
+export const RUNUP_TIME = 1.5;
+export const AFTER_TIME = 2.2; // the ball's journey after the shot (or past the bat) before the next ball
+export const RUNUP_START_Z = PITCH_LENGTH + 14;
+export const RELEASE = { x: -0.35, y: 2.15, z: PITCH_LENGTH - 1.0 }; // right-arm over the wicket
+export const CONTACT_Z = 1.6; // where bat meets ball, in front of the batsman
+const BOUNCE_KEEP = 0.62; // the ball keeps this much of its fall speed off the pitch
+const PITCH_GRIP = 0.9; // and this much of its forward speed
+
+// the tap: the bat needs SWING_LEAD seconds to come down to the ball; a tap more than WINDOW out is a miss
+export const SWING_LEAD = 0.1;
+export const WINDOW = 0.15;
+
+const STUMPS_HALF_WIDTH = 0.114 + 0.018; // outer stump's centre + its half width
+const STUMP_HEIGHT = 0.711;
+
+/** A fresh innings. seed makes the bowling repeatable (tests, demo). */
+export function createInnings(seed = 1) {
+  return {
+    rng: seededRandom(seed),
+    phase: 'wait', // wait | runup | flight | after
+    t: 0, // seconds in this phase
+    delivery: null,
+    swingAt: null, // flight time of the bat reaching the ball (or -Infinity for a swing during the run-up)
+    swingClock: null, // seconds since the tap (drives the bat animation)
+    result: null, // what this ball did, once decided
+    ball: null, // the ball in flight after the shot or past the bat: { x, y, z, vx, vy, vz, isDead }
+    runs: 0,
+    wickets: 0,
+    balls: 0,
+    events: [], // for the view and the sound; whoever reads them empties the list
+  };
+}
+
+/** The player taps: swing at the next ball. Only one swing per ball. */
+export function swing(innings) {
+  const canSwing = (innings.phase === 'runup' || innings.phase === 'flight') && innings.swingClock === null;
+  if (!canSwing) return;
+  innings.swingClock = 0;
+  innings.swingAt = innings.phase === 'runup' ? -Infinity : innings.t + SWING_LEAD;
+  innings.events.push({ type: 'swing' });
+}
+
+/** Moves the innings on by DT seconds. */
+export function step(innings) {
+  innings.t += DT;
+  if (innings.swingClock !== null) innings.swingClock += DT;
+  if (innings.phase === 'wait' && innings.t >= WAIT_TIME) startRunup(innings);
+  else if (innings.phase === 'runup' && innings.t >= RUNUP_TIME) enter(innings, 'flight');
+  else if (innings.phase === 'flight') stepFlight(innings);
+  else if (innings.phase === 'after') stepAfter(innings);
+}
+
+/** Where the delivered ball is, t seconds after release (before anyone hits it). */
+export function ballAt(delivery, t) {
+  const { speed, bounceZ, lineX } = delivery;
+  const bounceT = (RELEASE.z - bounceZ) / speed;
+  const after = speed * PITCH_GRIP;
+  const stumpsT = bounceT + bounceZ / after;
+  const x = RELEASE.x + (lineX - RELEASE.x) * Math.min(1, t / stumpsT);
+  if (t <= bounceT) {
+    return { x, y: RELEASE.y + delivery.fallSpeed * t - (GRAVITY * t * t) / 2, z: RELEASE.z - speed * t };
+  }
+  const u = t - bounceT;
+  const upSpeed = -(delivery.fallSpeed - GRAVITY * bounceT) * BOUNCE_KEEP;
+  return { x, y: Math.max(BALL_RADIUS, upSpeed * u - (GRAVITY * u * u) / 2), z: bounceZ - after * u };
+}
+
+/** Seconds after release that the ball reaches the bat's contact point, and the stumps. */
+export function timesOf(delivery) {
+  const bounceT = (RELEASE.z - delivery.bounceZ) / delivery.speed;
+  const after = delivery.speed * PITCH_GRIP;
+  return { contact: bounceT + (delivery.bounceZ - CONTACT_Z) / after, stumps: bounceT + delivery.bounceZ / after };
+}
+
+// ---------- one ball ----------
+
+function startRunup(innings) {
+  innings.delivery = makeDelivery(innings.rng);
+  innings.swingAt = null;
+  innings.swingClock = null;
+  innings.result = null;
+  innings.ball = null;
+  enter(innings, 'runup');
+}
+
+function makeDelivery(random) {
+  const speed = 20 + random() * 5;
+  const bounceZ = 3.5 + random() * 4.5;
+  const roll = random();
+  // most balls are on the stumps (a miss there is bowled); the rest go down the leg side or wide of off
+  const lineX = roll < 0.7 ? -0.1 + random() * 0.22 : roll < 0.85 ? -0.45 + random() * 0.2 : 0.25 + random() * 0.35;
+  // fall speed at release so that the ball lands at bounceZ
+  const bounceT = (RELEASE.z - bounceZ) / speed;
+  const fallSpeed = (GRAVITY * bounceT * bounceT / 2 - RELEASE.y) / bounceT;
+  return { speed, bounceZ, lineX, fallSpeed };
+}
+
+function stepFlight(innings) {
+  const times = timesOf(innings.delivery);
+  const reachedBat = innings.swingAt !== null && innings.swingAt !== -Infinity && innings.t >= innings.swingAt;
+  if (reachedBat && Math.abs(innings.swingAt - times.contact) <= WINDOW) {
+    hit(innings, innings.swingAt - times.contact);
+    return;
+  }
+  if (innings.t >= times.stumps) passBat(innings);
+}
+
+/** The bat meets the ball. offset = seconds early (< 0) or late (> 0) against a perfect swing. */
+function hit(innings, offset) {
+  const quality = 1 - Math.abs(offset) / WINDOW;
+  const kind = shotKind(quality, innings.rng);
+  const from = ballAt(innings.delivery, innings.t);
+  // early = pulled round to the leg side (screen left), late = steered to the off side (screen right)
+  const angle = kind === 'caught' || kind === 'edge' ? Math.PI * (0.85 + innings.rng() * 0.25) * Math.sign(offset || 1) : (offset / WINDOW) * 1.15;
+  innings.ball = { ...from, ...launch(kind, angle), isDead: false };
+  decide(innings, kind);
+}
+
+function shotKind(quality, random) {
+  if (quality >= 0.8) return 'six';
+  if (quality >= 0.6) return 'four';
+  if (quality >= 0.42) return 'two';
+  if (quality >= 0.25) return 'one';
+  return random() < 0.4 ? 'caught' : 'edge';
+}
+
+/** Start velocity for each kind of shot, so the ball's journey matches what was decided. */
+function launch(kind, angle) {
+  const along = (speed, elevation) => ({
+    vx: Math.sin(angle) * Math.cos(elevation) * speed,
+    vy: Math.sin(elevation) * speed,
+    vz: Math.cos(angle) * Math.cos(elevation) * speed,
+  });
+  const loft = (35 * Math.PI) / 180;
+  if (kind === 'six') return along(Math.sqrt(((BOUNDARY_RADIUS + 14) * GRAVITY) / Math.sin(2 * loft)), loft);
+  if (kind === 'four') return along(31, 0.06);
+  if (kind === 'two') return along(22, 0.05);
+  if (kind === 'one') return along(15, 0.05);
+  if (kind === 'caught') return along(9, 1.1); // a top edge looping up behind, into the keeper's gloves
+  return along(5, 0.1); // an inside edge that dribbles away
+}
+
+const RUNS = { six: 6, four: 4, two: 2, one: 1, edge: 0, caught: 0, dot: 0, bowled: 0 };
+const OUT = new Set(['caught', 'bowled']);
+
+/** The ball went past the bat (no swing, a swing at the wrong moment, or a swing too early in the run-up). */
+function passBat(innings) {
+  const at = ballAt(innings.delivery, innings.t);
+  const isOnStumps = Math.abs(at.x) <= STUMPS_HALF_WIDTH + BALL_RADIUS && at.y <= STUMP_HEIGHT + BALL_RADIUS;
+  const kind = isOnStumps ? 'bowled' : 'dot';
+  const prev = ballAt(innings.delivery, innings.t - DT);
+  // bowled: the ball stops in the stumps; otherwise it carries on to the keeper behind
+  innings.ball = isOnStumps
+    ? { ...at, vx: 0, vy: 0, vz: 0, isDead: true }
+    : { ...at, vx: (at.x - prev.x) / DT, vy: 0.5, vz: (at.z - prev.z) / DT, isDead: false };
+  decide(innings, kind);
+}
+
+function decide(innings, kind) {
+  const runs = RUNS[kind];
+  const isOut = OUT.has(kind);
+  innings.result = { kind, runs, isOut };
+  innings.runs += runs;
+  innings.balls += 1;
+  if (isOut) innings.wickets += 1;
+  innings.events.push({ type: 'result', kind, runs, isOut });
+  enter(innings, 'after');
+}
+
+function stepAfter(innings) {
+  moveBall(innings.ball);
+  if (innings.t >= AFTER_TIME) enter(innings, 'wait');
+}
+
+/** The ball after the shot: flies, bounces, rolls, and stops at the boundary or in a fielder's reach. */
+function moveBall(ball) {
+  if (!ball || ball.isDead) return;
+  ball.vy -= GRAVITY * DT;
+  ball.x += ball.vx * DT;
+  ball.y += ball.vy * DT;
+  ball.z += ball.vz * DT;
+  if (ball.y < BALL_RADIUS) {
+    ball.y = BALL_RADIUS;
+    ball.vy = Math.abs(ball.vy) > 2 ? -ball.vy * 0.35 : 0;
+    // rolling on the outfield slows the ball
+    const speed = Math.hypot(ball.vx, ball.vz);
+    const slowed = Math.max(0, speed - 4 * DT);
+    const k = speed > 0 ? slowed / speed : 0;
+    ball.vx *= k;
+    ball.vz *= k;
+  }
+  if (Math.hypot(ball.x, ball.z - PITCH_LENGTH / 2) > BOUNDARY_RADIUS + 25) ball.isDead = true;
+}
+
+function enter(innings, phase) {
+  innings.phase = phase;
+  innings.t = 0;
+}
+
+function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(s ^ (s >>> 15), 1 | s);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}

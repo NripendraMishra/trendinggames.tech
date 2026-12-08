@@ -26,9 +26,10 @@ export function drawField(ctx, view, t) {
   drawStumps(ctx, view, PITCH_LENGTH);
 }
 
-/** The batsman's own stumps: drawn after the batsman, because they are nearer the camera. */
-export function drawNearStumps(ctx, view) {
-  drawStumps(ctx, view, 0);
+/** The batsman's own stumps: drawn after the batsman, because they are nearer the camera.
+ *  knockedFor = seconds since the ball hit them (bowled), or null. */
+export function drawNearStumps(ctx, view, knockedFor) {
+  drawStumps(ctx, view, 0, knockedFor);
 }
 
 function drawSky(ctx, view) {
@@ -182,10 +183,13 @@ function drawPitch(ctx, view) {
   }
 }
 
-function drawStumps(ctx, view, z) {
+function drawStumps(ctx, view, z, knockedFor = null) {
+  // bowled: the stumps are knocked back (away from the bowler) and the bails fly
+  const knock = knockedFor === null ? 0 : Math.min(1, knockedFor / 0.15);
   for (const x of [-STUMP_SPACING, 0, STUMP_SPACING]) {
+    const lean = knock * (x === 0 ? 0.32 : 0.16);
     const base = project(view, x, 0, z);
-    const top = project(view, x, STUMP_HEIGHT, z);
+    const top = project(view, x + lean * Math.sign(x) * 0.5, STUMP_HEIGHT - lean * 0.1, z - lean);
     if (!base || !top) continue;
     const width = Math.max(1.5, base.scale * 0.038);
     ctx.fillStyle = COL.stump;
@@ -195,8 +199,9 @@ function drawStumps(ctx, view, z) {
   }
   // two bails across the tops
   for (const [x0, x1] of [[-STUMP_SPACING, 0], [0, STUMP_SPACING]]) {
-    const a = project(view, x0, STUMP_HEIGHT + 0.012, z);
-    const b = project(view, x1, STUMP_HEIGHT + 0.012, z);
+    const fly = flightOfBail(knockedFor, x0 < 0 ? -1 : 1);
+    const a = project(view, x0 + fly.x, STUMP_HEIGHT + 0.012 + fly.y, z + fly.z);
+    const b = project(view, x1 + fly.x, STUMP_HEIGHT + 0.012 + fly.y + fly.tilt, z + fly.z);
     if (!a || !b) continue;
     ctx.strokeStyle = COL.bail;
     ctx.lineWidth = Math.max(1.2, a.scale * 0.022);
@@ -205,6 +210,13 @@ function drawStumps(ctx, view, z) {
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
   }
+}
+
+/** How far a bail has flown since the stumps were hit (it lands on the ground and stays). */
+function flightOfBail(knockedFor, side) {
+  if (knockedFor === null) return { x: 0, y: 0, z: 0, tilt: 0 };
+  const t = Math.min(knockedFor, 0.62);
+  return { x: side * 1.1 * t, y: Math.max(-STUMP_HEIGHT, 3.2 * t - 4.9 * t * t), z: -1.6 * t, tilt: Math.sin(t * 14) * 0.06 };
 }
 
 // ---------- helpers ----------

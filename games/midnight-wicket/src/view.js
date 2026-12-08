@@ -11,7 +11,7 @@ export const BOUNDARY_RADIUS = 62;
 
 // Camera study: eye-level-ish and a normal lens (~38° vertical) so the ghost bowler later reads as a threat that
 // runs straight at the viewer; aimed at the subjects (between batsman and bowler), never at an empty spot.
-const CAMERA = { x: -0.55, y: 2.35, z: -5.2 };
+const CAMERA = { x: 0.9, y: 2.35, z: -5.2 }; // off side of the batsman, so his body never hides the ball coming in
 const AIM = { x: 0.1, y: 0.9, z: 12 };
 const VERTICAL_FOV = (38 * Math.PI) / 180;
 const NEAR = 0.2;

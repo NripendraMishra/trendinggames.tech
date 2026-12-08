@@ -4,11 +4,12 @@ import { COL } from './theme.js';
 import { project } from './view.js';
 
 // where he stands: just in front of his stumps, on the leg side of middle stump
-export const STANCE = { x: -0.32, z: 1.0 };
+export const STANCE = { x: -0.45, z: 1.0 };
 const TAP_EVERY = 2.6; // seconds between bat taps while he waits
+const SWING_TIME = 0.42; // the whole swing; the bat meets the ball about a quarter of the way through
 
-/** The batsman in his stance. t = seconds (breathing and the bat tap). */
-export function drawBatsman(ctx, view, t) {
+/** The batsman. t = seconds (breathing, bat tap); swingClock = seconds since the tap, or null when not swinging. */
+export function drawBatsman(ctx, view, t, swingClock) {
   const feet = project(view, STANCE.x, 0, STANCE.z);
   if (!feet) return;
   drawShadows(ctx, feet);
@@ -16,15 +17,27 @@ export function drawBatsman(ctx, view, t) {
   ctx.translate(feet.x, feet.y);
   ctx.scale(feet.scale, feet.scale); // from here on, 1 unit = 1 metre, y grows downwards
   const breath = Math.sin(t * 2.1) * 0.008;
-  const tapK = (t % TAP_EVERY) / TAP_EVERY;
-  const tap = tapK > 0.85 ? Math.sin(((tapK - 0.85) / 0.15) * Math.PI) * 0.05 : 0;
+  const pose = poseOf(t, swingClock);
   drawLeg(ctx, -0.02, -0.05, true); // front leg, further away, partly hidden
   drawLeg(ctx, -0.12, 0, false); // back leg, nearest the camera
-  drawBat(ctx, tap);
+  drawBat(ctx, pose);
   drawBody(ctx, breath);
   drawHead(ctx, breath);
-  drawArms(ctx, breath, tap);
+  drawArms(ctx, breath, pose);
   ctx.restore();
+}
+
+/** Where his hands are and the bat's angle (0 = hanging straight down, negative = swung towards the off side). */
+function poseOf(t, swingClock) {
+  if (swingClock !== null) {
+    const k = Math.min(1, swingClock / SWING_TIME);
+    const ease = 1 - Math.pow(1 - k, 3);
+    // the bat sweeps down-and-through and finishes high over the front shoulder
+    return { x: 0.2 + ease * 0.08, y: -0.92 - ease * 0.55, angle: -0.12 - ease * 2.9 };
+  }
+  const tapK = (t % TAP_EVERY) / TAP_EVERY;
+  const tap = tapK > 0.85 ? Math.sin(((tapK - 0.85) / 0.15) * Math.PI) * 0.05 : 0;
+  return { x: 0.2, y: -0.92 - tap, angle: -0.12 };
 }
 
 /** Several faint shadows, one per floodlight, fanning out from his feet. */
@@ -112,9 +125,9 @@ function drawHead(ctx, breath) {
   ctx.fill();
 }
 
-function drawArms(ctx, breath, tap) {
-  // both arms come down from the shoulders to the hands on the bat handle, at his front hip
-  const hands = { x: 0.2, y: -0.92 - tap };
+function drawArms(ctx, breath, pose) {
+  // both arms come from the shoulders to the hands on the bat handle (at his front hip in the stance)
+  const hands = { x: pose.x, y: pose.y };
   ctx.strokeStyle = COL.shirt;
   ctx.lineCap = 'round';
   ctx.lineWidth = 0.09;
@@ -133,17 +146,17 @@ function drawArms(ctx, breath, tap) {
   ctx.fill();
 }
 
-function drawBat(ctx, tap) {
-  // handle from the hands down, blade resting by the back foot (lifted a little on each tap)
-  ctx.fillStyle = COL.batGrip;
-  ctx.fillRect(0.185, -0.92 - tap, 0.03, 0.26);
+function drawBat(ctx, pose) {
+  // the handle in the hands, the blade below it (resting by the back foot in the stance)
   ctx.save();
-  ctx.translate(0.2, -0.66 - tap);
-  ctx.rotate(-0.12);
+  ctx.translate(pose.x, pose.y);
+  ctx.rotate(pose.angle);
+  ctx.fillStyle = COL.batGrip;
+  ctx.fillRect(-0.015, 0, 0.03, 0.26);
   ctx.fillStyle = COL.bat;
-  roundRect(ctx, -0.055, 0, 0.11, 0.58, 0.025);
+  roundRect(ctx, -0.055, 0.26, 0.11, 0.58, 0.025);
   ctx.fillStyle = COL.batDark;
-  ctx.fillRect(0.02, 0.02, 0.035, 0.54);
+  ctx.fillRect(0.02, 0.28, 0.035, 0.54);
   ctx.restore();
 }
 
