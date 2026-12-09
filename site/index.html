@@ -105,6 +105,45 @@
         text-decoration: none;
         letter-spacing: -0.01em;
       }
+      header nav {
+        display: flex;
+        gap: 2px;
+        margin-left: auto;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      header nav::-webkit-scrollbar {
+        display: none;
+      }
+      header nav a {
+        padding: 6px 10px;
+        border-radius: 8px;
+        color: var(--muted);
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      header nav a:hover,
+      header nav a:focus-visible,
+      header nav a[aria-current='page'] {
+        background: var(--card);
+        color: var(--text);
+      }
+      /* phones: the menu gets its own scrolling row under the logo */
+      @media (max-width: 760px) {
+        header .wrap {
+          flex-wrap: wrap;
+          height: auto;
+          padding-top: 12px;
+          padding-bottom: 8px;
+          row-gap: 8px;
+        }
+        header nav {
+          margin: 0 -10px;
+          width: calc(100% + 20px);
+        }
+      }
       .logo span {
         color: var(--gold);
       }
@@ -332,6 +371,14 @@
           <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ffd36e" /><path d="M11 10l13 6-13 6z" fill="#2a1d14" /></svg>
           <b>Trending<span>Games</span></b>
         </a>
+        <nav aria-label="Game types">
+          <a href="/horror-games/">Horror</a>
+          <a href="/io-games/">.io</a>
+          <a href="/2-player-games/">2 Player</a>
+          <a href="/puzzle-games/">Puzzle</a>
+          <a href="/car-games/">Car</a>
+          <a href="/addictive-games/">Addictive</a>
+        </nav>
       </div>
     </header>
 
@@ -344,6 +391,7 @@
       <section class="shelf" aria-labelledby="shelf-io">
         <div class="shelf-head">
           <h2 id="shelf-io">Online &amp; .io games</h2>
+          <a href="/io-games/">All .io games →</a>
         </div>
         <div class="grid">
             <a class="card horror" href="/soul-serpent-io/">
@@ -570,7 +618,8 @@
         <ul>
           <li><b><a href="/puzzle-games/">Puzzle games</a>:</b> <a href="/sand-pour/">Sand Pour</a> (sand sort), <a href="/pumpkin-patch-merge/">Pumpkin Patch Merge</a> (farm merge), <a href="/spice-belt/">Spice Belt</a> (conveyor sorting), <a href="/rickshaw-jam/">Rickshaw Jam</a> (traffic jam)</li>
           <li><b><a href="/car-games/">Car, driving and racing games</a>:</b> <a href="/kart-clash/">Kart Clash .io</a> (kart battle arena), <a href="/tractor-haul/">Tractor Haul</a> (tractor physics driving)</li>
-          <li><b>Snake and .io games:</b> <a href="/snake-mela-io/">Snake Mela .io</a> (snake .io at a village fair, online or 1 to 4 players on one screen), <a href="/soul-serpent-io/">Soul Serpent .io</a> (horror snake .io), <a href="/kart-clash/">Kart Clash .io</a> (kart battle arena)</li>
+          <li><b><a href="/io-games/">Snake and .io games</a>:</b> <a href="/snake-mela-io/">Snake Mela .io</a> (snake .io at a village fair, online or 1 to 4 players on one screen), <a href="/soul-serpent-io/">Soul Serpent .io</a> (horror snake .io), <a href="/kart-clash/">Kart Clash .io</a> (kart battle arena)</li>
+          <li><b><a href="/2-player-games/">2 player games</a>:</b> <a href="/snake-mela-io/">Snake Mela .io</a> and <a href="/soul-serpent-io/">Soul Serpent .io</a> (2 to 4 players on one keyboard, with gamepads or on one phone)</li>
           <li><b>Sports games:</b> <a href="/midnight-wicket/">Midnight Wicket</a> (horror cricket batting)</li>
           <li><b>Platformer:</b> <a href="/trap-temple/">Trap Temple</a> (troll platformer)</li>
           <li><b><a href="/addictive-games/">Addictive games</a>:</b> quick, one-more-try games with short rounds, like <a href="/snake-mela-io/">Snake Mela .io</a>, <a href="/midnight-wicket/">Midnight Wicket</a>, <a href="/kart-clash/">Kart Clash .io</a> and <a href="/rickshaw-jam/">Rickshaw Jam</a></li>
@@ -601,6 +650,8 @@
           <a href="/addictive-games/">Addictive games</a>
           <a href="/car-games/">Car games</a>
           <a href="/puzzle-games/">Puzzle games</a>
+          <a href="/io-games/">.io games</a>
+          <a href="/2-player-games/">2 player games</a>
           <a href="/about/">About</a>
           <a href="/privacy/">Privacy</a>
           <a href="/contact/">Contact</a>

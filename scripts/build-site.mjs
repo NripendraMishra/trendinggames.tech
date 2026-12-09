@@ -182,6 +182,8 @@ const urls = [
   ['/addictive-games/', ['site/addictive-games', 'site/pages.css']],
   ['/car-games/', ['site/car-games', 'site/pages.css']],
   ['/puzzle-games/', ['site/puzzle-games', 'site/pages.css']],
+  ['/io-games/', ['site/io-games', 'site/pages.css']],
+  ['/2-player-games/', ['site/2-player-games', 'site/pages.css']],
   ['/about/', ['site/about', 'site/pages.css']],
   ['/privacy/', ['site/privacy', 'site/pages.css']],
   ['/contact/', ['site/contact', 'site/pages.css']],
