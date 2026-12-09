@@ -14,7 +14,7 @@ export const PARTY_KEYS = [
   { left: 'KeyA', right: 'KeyD', boost: 'KeyW', label: 'A D, W' },
   { left: 'ArrowLeft', right: 'ArrowRight', boost: 'ArrowUp', label: '← →, ↑' },
   { left: 'KeyJ', right: 'KeyL', boost: 'KeyI', label: 'J L, I' },
-  { left: 'Numpad4', right: 'Numpad6', boost: 'Numpad8', label: 'Num 4 6, 8' },
+  { left: 'Numpad4', right: 'Numpad6', boost: 'Numpad8', label: 'Num4 Num6, Num8' },
 ];
 const TURN_KEYS = new Set([...SOLO_LEFT, ...SOLO_RIGHT]);
 // keys the game owns: the page must not scroll on them

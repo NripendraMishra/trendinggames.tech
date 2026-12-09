@@ -1,10 +1,11 @@
 // Headless checks of the rules: growing, body spacing, the arena; deaths (body, wall, head to head, own body safe),
-// food left by the dead, boost; a 3-minute bots-only match; the match rules (solo, 2 Player rounds) and whole
+// food left by the dead, boost; the save; a 3-minute bots-only match; the match rules (solo, 2 Player rounds) and whole
 // games of both modes with bots at the controls. Run: npm run check-sim
 import { DT, ARENA_RADIUS, FOOD_COUNT, createWorld, addSnake, steerTo, setBoost, step, lengthOf, revive, spawnPoint } from '../src/sim.js';
 import { SKILLS, createBrain, thinkBot } from '../src/bots.js';
 import { createSolo, updateSolo, createParty, updateParty, nextRound, rankOf, SOLO_TIME, ROUND_TIME } from '../src/match.js';
 import { createGame, updateGame } from '../src/game.js';
+import { readProgress, recordSolo } from '../src/save.js';
 
 let failed = 0;
 const check = (ok, what) => {
@@ -281,6 +282,17 @@ for (const n of [2, 3, 4]) {
   }
   console.log(`party of ${n}, bots at the controls, 12 games: ${ended} ended, ${(rounds / 12).toFixed(1)} rounds on average, longest ${maxRound}`);
   check(errors === 0 && ended === 12, `party of ${n}: 12 whole games end with a winner, new rounds start with everyone alive`);
+}
+
+// the save: broken or missing data starts fresh; a solo match counts as played, top 3 and best length
+{
+  const fresh = readProgress(null);
+  check(JSON.stringify(readProgress('{bad json')) === JSON.stringify(fresh) && readProgress('{"best":-3,"played":"x","top3":2}').best === 0, 'save: broken data starts fresh, bad numbers count as 0');
+  const prog = readProgress('{"best":120,"played":4,"top3":1}');
+  const isBest = recordSolo(prog, { outcome: 'won' }, 150);
+  check(isBest && prog.best === 150 && prog.played === 5 && prog.top3 === 2, 'save: a top 3 finish with a longer snake is counted and is a new best');
+  const notBest = recordSolo(prog, { outcome: 'lost' }, 90);
+  check(!notBest && prog.best === 150 && prog.played === 6 && prog.top3 === 2, 'save: a loss counts as played only');
 }
 
 process.exit(failed ? 1 : 0);

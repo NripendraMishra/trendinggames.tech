@@ -2,7 +2,7 @@
 // Snake Mela .io (classic: a village fair ground). Gameplay is the same in both. index.html sets
 // <html data-theme="horror">, classic/index.html sets data-theme="classic"; everything else is shared code.
 // COL = colours, TXT = words. Both themes must have the same keys.
-// Step 1 colours are placeholders; the real looks come in step 6 (horror) and with it the classic one.
+// World colours are placeholders; the real looks come in steps 5 (classic) and 6 (horror).
 
 export const HORROR = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'horror';
 
@@ -28,11 +28,30 @@ const CLASSIC = {
     food: ['#ff5d7a', '#ffb02e', '#7ad35b', '#3fb6ff', '#c77dff', '#ffffff'],
     foodGlow: null,
     hud: '#3a2414',
+    // screens
+    dim: 'rgba(60,30,10,0.45)',
+    panel: 'rgba(255,248,232,0.96)',
+    panelLine: '#e0b97a',
+    panelText: '#3a2414',
+    soft: '#8a6a4a',
+    hint: '#fff1d6', // small words straight on the dimmed arena (no panel)
+    title: '#f06b3c',
+    titleShadow: '#7a2a10',
+    good: '#2b9a5b',
+    bad: '#c8402a',
+    button: '#ffcf3a',
+    buttonLine: '#c98a1a',
+    buttonText: '#3a2414',
+    buttonSoft: '#fff1d6',
+    buttonSoftLine: '#d8b27a',
+    buttonSoftText: '#3a2414',
   },
   txt: {
     name: 'Snake Mela .io',
+    tagline: 'Eat the sweets, grow long, cut off the other snakes!',
     length: 'Length',
     saveKey: 'snakeMela.progress.v1',
+    lost: 'OUT!',
   },
 };
 
@@ -55,11 +74,30 @@ const HORROR_LOOK = {
     food: ['#7cf5ff', '#9dffcf', '#d7b8ff', '#ffffff'],
     foodGlow: 'rgba(120,240,255,0.25)',
     hud: '#c9d6e0',
+    // screens
+    dim: 'rgba(0,0,0,0.6)',
+    panel: 'rgba(14,18,24,0.95)',
+    panelLine: '#3a4552',
+    panelText: '#d4e0ea',
+    soft: '#7d8b97',
+    hint: '#8d9aa6',
+    title: '#bff4ff',
+    titleShadow: '#5a0f0f',
+    good: '#6ff0b0',
+    bad: '#ff5a5a',
+    button: '#8e1d1d',
+    buttonLine: '#3e0909',
+    buttonText: '#f6e8e8',
+    buttonSoft: '#1c232c',
+    buttonSoftLine: '#3a4552',
+    buttonSoftText: '#c9d6e0',
   },
   txt: {
     name: 'Soul Serpent .io',
+    tagline: 'Eat the souls. Grow. Cut off the other serpents.',
     length: 'Length',
     saveKey: 'soulSerpent.progress.v1',
+    lost: 'LOST',
   },
 };
 

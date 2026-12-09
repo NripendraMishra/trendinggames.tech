@@ -241,6 +241,7 @@ export function bodyNear(world, self, x, y, reach) {
 /** A snake dies: it leaves food along its body worth DEATH_SHARE of its mass. */
 export function kill(world, snake, cause, killer = null) {
   snake.alive = false;
+  snake.deathCause = cause;
   if (killer) killer.kills++;
   const pts = snake.points;
   const n = Math.max(1, Math.floor(pts.length / 2));

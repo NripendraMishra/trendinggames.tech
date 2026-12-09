@@ -1,25 +1,36 @@
-// The page: turns input into controls, moves the camera and draws the game and a plain HUD.
-// Players for now from the address (?players=2 to 4 = party on one device, else solo); Enter starts again after a
-// match. Real screens: step 4.
+// The page: which screen shows (title, party setup, play, pause, result), input → controls, the camera, drawing.
+// Behind the title and the setup a demo match runs, a bot at the player's controls.
 import './style.css';
-import { COL, TXT } from './theme.js';
+import { TXT } from './theme.js';
 import { DT, radiusOf } from './sim.js';
-import { TOP_WIN, rankOf } from './match.js';
+import { SOLO_TIME } from './match.js';
 import { createGame, updateGame, MAX_PLAYERS } from './game.js';
+import { SKILLS, createBrain, thinkBot } from './bots.js';
 import { drawWorld, toScreen } from './render.js';
-import { createInput, soloControl, partyControl, PARTY_KEYS } from './input.js';
+import { createInput, soloControl, partyControl } from './input.js';
+import { drawHud, colorOf, HUD_TOP } from './hud.js';
+import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoloResult, drawPartyResult } from './ui.js';
+import { loadProgress, saveProgress, recordSolo } from './save.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const ui = { w: 0, h: 0, dpr: 1 };
 const input = createInput(canvas);
-const PLAYERS = Math.max(1, Math.min(MAX_PLAYERS, Number(new URLSearchParams(location.search).get('players')) || 1));
-const HUD_TOP = 60; // screen px the party HUD lines take at the top
+const progress = loadProgress(TXT.saveKey);
 const FRAME_MARGIN = 260; // world px kept around the players in the party camera
-
-let game = createGame(PLAYERS, Date.now() % 100000);
-const cam = { x: 0, y: 0, z: 1 };
 const CAM_LAG = 0.12; // seconds: the camera trails the head a little
+const RESULT_DELAY = 1.4; // seconds between the match ending and the result card (to see what happened)
+
+let screen = 'title'; // title | setup | play | pause | result
+let game = null;
+let demoBrain = null; // the bot driving the demo snake behind the menus
+let partySize = 2;
+let result = null; // the solo result card's numbers
+let overFor = 0; // seconds since the match ended
+let buttons = [];
+let hot = null; // id of the button under the pointer
+let pointer = null;
+const cam = { x: 0, y: 0, z: 1 };
 let acc = 0;
 let frozen = false; // DEV: stop the sim for screenshots
 
@@ -33,17 +44,63 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-addEventListener('keydown', (e) => {
-  if (e.code === 'Enter' && game.match.over) restart();
-});
-
-function restart() {
-  game = createGame(PLAYERS, Date.now() % 100000);
+// ---------- screens ----------
+function showDemo() {
+  game = createGame(1, Date.now() % 100000);
+  demoBrain = createBrain(SKILLS[2], game.world.random);
   aimCamera(1);
 }
 
+function startMatch(players) {
+  game = createGame(players, Date.now() % 100000);
+  Object.assign(input, { mouseDown: false });
+  overFor = 0;
+  screen = 'play';
+  aimCamera(1);
+}
+
+function toMenu() {
+  screen = 'title';
+  showDemo();
+}
+
+/** What each button (and its key) does. */
+function press(id) {
+  if (id === 'solo') startMatch(1);
+  else if (id === 'party') screen = 'setup';
+  else if (id.startsWith('n')) partySize = Number(id.slice(1));
+  else if (id === 'start') startMatch(partySize);
+  else if (id === 'back' || id === 'menu') toMenu();
+  else if (id === 'pause') screen = 'pause';
+  else if (id === 'resume') screen = 'play';
+  else if (id === 'restart' || id === 'again') startMatch(game.playerCount);
+}
+
+const KEYS = {
+  title: { Enter: 'solo', KeyP: 'party' },
+  setup: { Enter: 'start', Escape: 'back', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4' },
+  play: { Escape: 'pause', KeyP: 'pause' },
+  pause: { Escape: 'resume', KeyP: 'resume', Enter: 'resume' },
+  result: { Enter: 'again', Escape: 'menu' },
+};
+addEventListener('keydown', (e) => {
+  const id = KEYS[screen][e.code];
+  if (!id || e.repeat) return;
+  if (id === 'n4' && MAX_PLAYERS < 4) return;
+  e.preventDefault();
+  press(id);
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const b = buttons.find((b) => hitButton(b, e.clientX, e.clientY));
+  if (b) press(b.id);
+});
+canvas.addEventListener('pointermove', (e) => (pointer = { x: e.clientX, y: e.clientY }));
+
+// ---------- camera ----------
 /** Solo zoom: the short side of the screen shows about 760 world px, and a bit more as the snake grows. */
 const soloZoom = (snake) => (Math.min(ui.w, ui.h) / 760) * (1 / (1 + (radiusOf(snake.mass) - radiusOf(10)) * 0.04));
+
 /** k = how far the camera moves to its target this frame (1 = jump there). */
 function aimCamera(k) {
   const target = game.mode === 'solo' ? soloView() : partyView();
@@ -71,75 +128,63 @@ function partyView() {
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - HUD_TOP / 2 / z, z };
 }
 
+// ---------- update ----------
 function update(dt) {
-  const controls = game.players.map((p, i) => {
-    if (game.mode === 'party') return partyControl(input, i, p.angle);
-    return soloControl(input, toScreen(cam, ui.w, ui.h, p.x, p.y), p.angle);
-  });
+  if (screen === 'pause') return;
+  const playing = screen === 'play' || screen === 'result';
+  const controls = playing ? playerControls() : demoControls();
   const world = game.world;
   updateGame(game, dt, controls);
   // a new round is a new world: the camera jumps to it instead of gliding across
   aimCamera(game.world === world ? 1 - Math.exp(-dt / CAM_LAG) : 1);
+  if (!playing) {
+    if (game.match.over) showDemo();
+    return;
+  }
+  if (!game.match.over || screen === 'result') return;
+  overFor += dt;
+  if (overFor >= RESULT_DELAY) finishMatch();
 }
 
-const clock = (t) => `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`;
-
-function text(str, x, y, size, align = 'left', weight = 600) {
-  ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-  ctx.textAlign = align;
-  ctx.fillText(str, x, y);
+function playerControls() {
+  if (screen === 'result') return []; // the match is over: the snakes keep their last heading
+  return game.players.map((p, i) => {
+    if (game.mode === 'party') return partyControl(input, i, p.angle);
+    return soloControl(input, toScreen(cam, ui.w, ui.h, p.x, p.y), p.angle);
+  });
 }
 
-function drawHud() {
-  ctx.fillStyle = COL.hud;
-  ctx.textBaseline = 'top';
-  if (game.mode === 'solo') drawSoloHud();
-  else drawPartyHud();
-  ctx.textAlign = 'left';
+function demoControls() {
+  const p = game.players[0];
+  if (p.alive) thinkBot(game.world, p, demoBrain, DT);
+  return [{ angle: p.want, boost: p.boost }];
 }
 
-function drawSoloHud() {
+function finishMatch() {
+  screen = 'result';
+  if (game.mode !== 'solo') return;
   const { match, players, world } = game;
   const p = players[0];
-  text(`${TXT.length}: ${Math.round(p.mass)}   Kills: ${p.kills}`, 14, 12, 16);
-  text(clock(match.timeLeft), ui.w / 2, 10, 22, 'center', 700);
-  if (p.alive) text(`Rank ${rankOf(world, p)} / ${world.snakes.length}`, ui.w - 14, 12, 16, 'right');
-  if (!match.over) return;
-  const title = match.outcome === 'lost' ? 'LOST' : match.outcome === 'won' ? `TOP ${TOP_WIN}! YOU WIN` : 'SURVIVED';
-  const line = match.outcome === 'lost' ? `Length ${Math.round(p.mass)}` : `Rank ${match.rank} of ${world.snakes.length}, length ${Math.round(p.mass)}`;
-  drawCard(title, line);
+  const length = Math.round(p.mass);
+  const isNewBest = recordSolo(progress, match, length);
+  saveProgress(TXT.saveKey, progress);
+  result = { outcome: match.outcome, rank: match.rank, of: world.snakes.length, length, kills: p.kills, time: SOLO_TIME - match.timeLeft, isNewBest, cause: p.deathCause };
 }
 
-function drawPartyHud() {
-  const { match, players } = game;
-  const n = players.length;
-  text(`Round ${match.round}   ${clock(match.timeLeft)}`, ui.w / 2, 8, 20, 'center', 700);
-  players.forEach((p, i) => {
-    ctx.fillStyle = colorOf(p);
-    const length = p.alive ? Math.round(p.mass) : 'out';
-    text(`P${p.player} (${PARTY_KEYS[i].label})  ${length}   wins ${match.wins[i]}`, (ui.w * (i + 0.5)) / n, 36, 15, 'center', 700);
-    if (!p.alive) return;
-    const s = toScreen(cam, ui.w, ui.h, p.x, p.y);
-    text(`P${p.player}`, s.x, s.y - radiusOf(p.mass) * cam.z - 24, 15, 'center', 800);
-  });
-  ctx.fillStyle = COL.hud;
-  if (match.over) return drawCard(`PLAYER ${match.winner + 1} WINS!`, match.wins.map((w, i) => `P${i + 1} ${w}`).join('   '));
-  const r = match.roundResult;
-  if (!r) return;
-  const who = r.winner === null ? 'Draw: nobody scores' : `Player ${r.winner + 1} takes round ${match.round}`;
-  drawCard(who, r.why === 'time' ? 'Time up: the longest snake wins' : '', false);
-}
-
-/** A player's own colour (its snake's head colour), so the HUD line and the label match the snake. */
-const colorOf = (p) => COL.snakes[p.look % COL.snakes.length][2];
-
-function drawCard(title, line, again = true) {
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(0, ui.h / 2 - 70, ui.w, 140);
-  ctx.fillStyle = '#fff'; // on the dark band in both themes
-  text(title, ui.w / 2, ui.h / 2 - 52, 38, 'center', 800);
-  text(line, ui.w / 2, ui.h / 2 - 4, 18, 'center');
-  if (again) text('Press Enter to play again', ui.w / 2, ui.h / 2 + 30, 15, 'center', 500);
+// ---------- draw ----------
+function draw() {
+  drawWorld(ctx, game.world, cam, ui.w, ui.h, ui.dpr);
+  if (screen === 'title') buttons = drawTitle(ctx, ui, progress, hot);
+  else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, hot) // player i has look i;
+  else {
+    drawHud(ctx, ui, game, (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z);
+    if (screen === 'play') buttons = drawPauseButton(ctx, ui, hot);
+    else if (screen === 'pause') buttons = drawPause(ctx, ui, hot);
+    else if (game.mode === 'solo') buttons = drawSoloResult(ctx, ui, result, hot);
+    else buttons = drawPartyResult(ctx, ui, game.match, colorOf, hot);
+  }
+  hot = pointer ? buttons.find((b) => hitButton(b, pointer.x, pointer.y))?.id ?? null : null;
+  canvas.style.cursor = hot ? 'pointer' : 'default';
 }
 
 let last = performance.now();
@@ -153,11 +198,10 @@ function frame(now) {
       acc -= DT;
     }
   }
-  drawWorld(ctx, game.world, cam, ui.w, ui.h, ui.dpr);
-  drawHud();
+  draw();
   requestAnimationFrame(frame);
 }
-aimCamera(1);
+showDemo();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
@@ -165,6 +209,11 @@ if (import.meta.env.DEV) {
     get game() {
       return game;
     },
+    get screen() {
+      return screen;
+    },
+    progress,
+    press,
     freeze: (on = true) => (frozen = on),
     /** Runs the sim for t seconds at once (screenshots). */
     run: (t) => {

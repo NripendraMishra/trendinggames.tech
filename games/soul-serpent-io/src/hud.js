@@ -1,0 +1,49 @@
+// What shows over the arena while a match runs: length, kills, the clock and the live rank (solo); each player's
+// length and rounds in their own colour, a label over each player's snake, and the round result card (party).
+import { COL, TXT } from './theme.js';
+import { radiusOf } from './sim.js';
+import { rankOf } from './match.js';
+import { PARTY_KEYS } from './input.js';
+import { text } from './ui.js';
+
+export const HUD_TOP = 60; // screen px the party HUD lines take at the top
+const PAUSE_ROOM = 56; // screen px at the top right kept for the pause button
+
+const clock = (t) => `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`;
+
+/** A player's own colour (its snake's head colour), so the HUD and the label match the snake. */
+export const colorOf = (look) => COL.snakes[look % COL.snakes.length][2];
+
+/** toScreen(x, y) = a world point on screen; zoom = screen px per world px. */
+export function drawHud(ctx, ui, game, toScreen, zoom) {
+  if (game.mode === 'solo') drawSoloHud(ctx, ui, game);
+  else drawPartyHud(ctx, ui, game, toScreen, zoom);
+}
+
+function drawSoloHud(ctx, ui, { match, players, world }) {
+  const p = players[0];
+  text(ctx, `${TXT.length}: ${Math.round(p.mass)}    Kills: ${p.kills}`, 14, 22, 17, COL.hud, 'left', 700);
+  if (p.alive) text(ctx, `Rank ${rankOf(world, p)} / ${world.snakes.length}`, 14, 46, 15, COL.hud, 'left', 600);
+  text(ctx, clock(match.timeLeft), ui.w / 2, 24, 24, COL.hud, 'center', 800);
+}
+
+function drawPartyHud(ctx, ui, { match, players }, toScreen, zoom) {
+  const n = players.length;
+  const width = ui.w - PAUSE_ROOM;
+  text(ctx, `Round ${match.round}   ${clock(match.timeLeft)}`, ui.w / 2, 18, 20, COL.hud, 'center', 800);
+  players.forEach((p, i) => {
+    const color = colorOf(p.look);
+    const length = p.alive ? Math.round(p.mass) : 'out';
+    text(ctx, `P${p.player} (${PARTY_KEYS[i].label})  ${length}   wins ${match.wins[i]}`, (width * (i + 0.5)) / n, 44, 15, color, 'center', 700);
+    if (!p.alive) return;
+    const s = toScreen(p.x, p.y);
+    text(ctx, `P${p.player}`, s.x, s.y - radiusOf(p.mass) * zoom - 16, 15, color, 'center', 900);
+  });
+  const r = match.roundResult;
+  if (!r || match.over) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, ui.h / 2 - 56, ui.w, 112);
+  const who = r.winner === null ? 'Draw: nobody scores' : `Player ${r.winner + 1} takes round ${match.round}`;
+  text(ctx, who, ui.w / 2, ui.h / 2 - 14, 34, r.winner === null ? '#fff' : colorOf(players[r.winner].look), 'center', 900);
+  if (r.why === 'time') text(ctx, 'Time up: the longest snake wins', ui.w / 2, ui.h / 2 + 26, 17, '#fff', 'center', 600);
+}
