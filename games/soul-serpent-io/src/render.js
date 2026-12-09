@@ -20,7 +20,8 @@ export function drawWorld(ctx, world, cam, w, h, dpr) {
   worldTransform(ctx, cam, w, h, dpr);
   drawGround(ctx, cam, w, h);
   drawFood(ctx, world);
-  for (const snake of world.snakes) if (snake.alive) drawSnake(ctx, snake);
+  // the player's snake (id 0) last, so it is always on top
+  for (let i = world.snakes.length - 1; i >= 0; i--) if (world.snakes[i].alive) drawSnake(ctx, world.snakes[i]);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
@@ -53,6 +54,7 @@ function drawGround(ctx, cam, w, h) {
 function drawFood(ctx, world) {
   const t = world.time;
   for (const f of world.food) {
+    if (!f) continue;
     const r = f.r * (1 + 0.15 * Math.sin(t * 3 + f.phase));
     if (COL.foodGlow) {
       ctx.fillStyle = COL.foodGlow;
@@ -69,15 +71,16 @@ function drawFood(ctx, world) {
 
 function drawSnake(ctx, snake) {
   const r = radiusOf(snake.mass);
+  const look = COL.snakes[snake.look % COL.snakes.length];
   const pts = snake.points;
   // tail first, so the head is drawn on top
   for (let i = pts.length - 1; i >= 1; i--) {
-    ctx.fillStyle = COL.snake[Math.floor(i / 4) % COL.snake.length];
+    ctx.fillStyle = look[Math.floor(i / 4) % 2];
     ctx.beginPath();
     ctx.arc(pts[i].x, pts[i].y, r * (i > pts.length - 6 ? 0.6 + 0.08 * (pts.length - i) : 1), 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = COL.snakeHead;
+  ctx.fillStyle = look[2];
   ctx.beginPath();
   ctx.arc(snake.x, snake.y, r * 1.12, 0, Math.PI * 2);
   ctx.fill();
