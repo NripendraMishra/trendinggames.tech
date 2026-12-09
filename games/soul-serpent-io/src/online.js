@@ -88,6 +88,22 @@ export function outbox(mirror, now, control) {
   return out;
 }
 
+/**
+ * The page comes back after its tab was hidden (no frames ran, but messages kept coming): your snake goes straight to
+ * where the server has it, and the effects that piled up meanwhile are dropped, so nothing races or bursts out at once.
+ */
+export function resume(mirror) {
+  if (!mirror.isReady) return;
+  mirror.later = [];
+  mirror.now = [];
+  mirror.history = [];
+  mirror.error = { x: 0, y: 0, angle: 0 };
+  const row = mirror.snaps.at(-1).rows.get(mirror.you.id);
+  if (!row || !row.alive || row.life !== mirror.you.life) return; // a death or a new life is handled by the snapshot
+  Object.assign(mirror.you, { x: row.x, y: row.y, angle: row.angle, mass: row.mass });
+  follow(mirror.you);
+}
+
 /** The name of a slot (bot or player), or '' when not known yet. */
 export const nameOf = (mirror, id) => mirror.names.get(id)?.name ?? '';
 

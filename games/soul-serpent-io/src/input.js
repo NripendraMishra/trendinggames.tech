@@ -41,6 +41,7 @@ export function createInput(canvas) {
   });
   addEventListener('keydown', (e) => {
     if (!GAME_KEYS.has(e.code)) return;
+    if (e.target instanceof HTMLInputElement) return; // a letter typed into the name box is not a turn or a boost
     input.keys.add(e.code);
     if (TURN_KEYS.has(e.code)) input.mode = 'keys';
     e.preventDefault();

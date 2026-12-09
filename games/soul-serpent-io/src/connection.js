@@ -1,7 +1,7 @@
 // The page's link to the online server: one WebSocket, the copy of the room it feeds (online.js), and what to send.
 // status: connecting → playing, or failed (no server, or no answer in time); lost = the link broke while playing.
 import { PATH } from './protocol.js';
-import { createMirror, receive, frame, outbox } from './online.js';
+import { createMirror, receive, frame, outbox, resume as resumeMirror } from './online.js';
 
 const CONNECT_TIMEOUT = 5000; // ms to get into a room before giving up (the page then plays offline)
 const DEV_PORT = 8790; // npm run server
@@ -53,6 +53,11 @@ export function step(link, dt, control) {
   frame(link.mirror, clock(), dt, control);
   if (link.socket?.readyState !== WebSocket.OPEN) return;
   for (const msg of outbox(link.mirror, clock(), control)) link.socket.send(JSON.stringify(msg));
+}
+
+/** The tab is shown again after being hidden. */
+export function resume(link) {
+  resumeMirror(link.mirror);
 }
 
 /** After a death: back into the same room, small again. */

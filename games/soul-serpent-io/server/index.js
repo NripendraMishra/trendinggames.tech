@@ -14,9 +14,19 @@ const SCORES_EVERY = 60; // steps between two leaderboards (once a second)
 const MAX_STEPS_BEHIND = 30; // after a stall (half a second) the clock skips ahead instead of racing to catch up
 const MAX_MESSAGE = 256; // bytes: every page message is tiny, anything bigger is not a player
 const TYPES = ['join', 'in', 'again', 'ping'];
+// an open page pings every 2 s; one silent this long is a hidden tab, a locked phone or a dead network: its slot
+// goes back to a bot
+const SILENT_LIMIT = 30;
+const CHECK_EVERY = 60; // steps between two silence checks (once a second)
+// bytes waiting to go out to one page (about 30 s of snapshots): a page this far behind cannot catch up, and
+// keeping its backlog would only fill the server's memory
+const MAX_BACKLOG = 256 * 1024;
 
-/** Starts the server; returns { port, lobby, close() } once it listens (port 0 = any free port, for tests). */
-export function startServer(port = 8790) {
+/**
+ * Starts the server; returns { port, lobby, close() } once it listens (port 0 = any free port, for tests).
+ * silentLimit: seconds a page may say nothing before it is dropped (tests use a short one).
+ */
+export function startServer(port = 8790, { silentLimit = SILENT_LIMIT } = {}) {
   const lobby = createLobby(Date.now() % 100000);
   const httpServer = http.createServer((req, res) => {
     res.writeHead(req.url === '/health' ? 200 : 404, { 'content-type': 'text/plain' });
@@ -24,7 +34,7 @@ export function startServer(port = 8790) {
   });
   const wss = new WebSocketServer({ server: httpServer, path: PATH, maxPayload: MAX_MESSAGE });
   wss.on('connection', (socket) => connect(lobby, socket));
-  const timer = startClock(lobby);
+  const timer = startClock(lobby, () => dropSilent(wss, silentLimit));
   return new Promise((resolve) => {
     httpServer.listen(port, '127.0.0.1', () => {
       const close = () => {
@@ -41,7 +51,9 @@ export function startServer(port = 8790) {
 /** A new connection: it gets a snake when it says 'join', and the snake leaves with it. */
 function connect(lobby, socket) {
   const player = { socket, room: null, snake: null };
+  socket.heardAt = performance.now();
   socket.on('message', (data) => {
+    socket.heardAt = performance.now();
     const msg = readMessage(String(data), TYPES);
     if (msg) handle(lobby, player, msg);
   });
@@ -72,8 +84,8 @@ function handle(lobby, player, [type, a, b]) {
   if (type === 'again') respawnPlayer(player.room, player.snake);
 }
 
-/** Fixed steps on a real-time clock: the rooms run at the same speed as the offline game. */
-function startClock(lobby) {
+/** Fixed steps on a real-time clock: the rooms run at the same speed as the offline game. check() runs once a second. */
+function startClock(lobby, check) {
   let last = performance.now();
   let owed = 0;
   let count = 0;
@@ -85,6 +97,7 @@ function startClock(lobby) {
       owed -= DT;
       count++;
       for (const room of lobby.rooms) stepRoom(room, count);
+      if (count % CHECK_EVERY === 0) check();
     }
   }, 1000 / 120);
 }
@@ -98,13 +111,20 @@ function stepRoom(room, count) {
   if (count % SCORES_EVERY === 0) sendAll(room, scoreboard(room));
 }
 
+function dropSilent(wss, limit) {
+  const now = performance.now();
+  for (const socket of wss.clients) if (now - socket.heardAt > limit * 1000) socket.terminate();
+}
+
 function sendAll(room, msg) {
   const text = JSON.stringify(msg);
   for (const p of room.players) send(p.socket, text);
 }
 
 function send(socket, msg) {
-  if (socket.readyState === socket.OPEN) socket.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
+  if (socket.readyState !== socket.OPEN) return;
+  if (socket.bufferedAmount > MAX_BACKLOG) return socket.terminate();
+  socket.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

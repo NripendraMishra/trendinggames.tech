@@ -43,9 +43,13 @@ function drawButton(ctx, b, label, kind, hot) {
 }
 
 /** Buttons stacked down the middle from y; returns them. items = [{ id, label, kind }]. */
+// buttons never get smaller than a thumb, so on a small screen they are taller than the unit alone would say
+const buttonHeight = (ui) => Math.round(Math.max(40, Math.min(54, unit(ui) * 2.3)));
+/** How tall a column of `count` buttons is: a panel around one adds this to its own content. */
+const columnHeight = (ui, count) => buttonHeight(ui) * (1.3 * count - 0.3);
+
 function buttonColumn(ctx, ui, items, y, hot) {
-  const u = unit(ui);
-  const h = Math.round(Math.max(40, Math.min(54, u * 2.3)));
+  const h = buttonHeight(ui);
   const w = Math.min(320, ui.w * 0.8);
   return items.map((it, i) => {
     const b = { id: it.id, x: ui.w / 2 - w / 2, y: y + i * (h * 1.3), w, h };
@@ -111,7 +115,8 @@ export function drawOnlineSetup(ctx, ui, hot) {
   const u = unit(ui);
   const cx = ui.w / 2;
   const w = Math.min(460, ui.w * 0.92);
-  const h = u * 17;
+  const nh = Math.round(Math.max(40, Math.min(52, u * 2.2)));
+  const h = u * 7.8 + nh + columnHeight(ui, 2) + u * 1.4; // the rows below, then the buttons and a margin
   const top = Math.max(12, Math.min(ui.h * 0.12, (ui.h - h) / 2));
   panel(ctx, cx - w / 2, top, w, h);
   let y = top + u * 2.2;
@@ -121,7 +126,6 @@ export function drawOnlineSetup(ctx, ui, hot) {
   y += u * 1.6;
   text(ctx, 'Your name, as others see it', cx, y, u * 0.75, COL.panelText, 'center', 700);
   y += u * 0.9;
-  const nh = Math.round(Math.max(40, Math.min(52, u * 2.2)));
   const nameRect = { x: cx - Math.min(300, w * 0.8) / 2, y, w: Math.min(300, w * 0.8), h: nh };
   y += nh + u * 1.2;
   const buttons = buttonColumn(ctx, ui, [
@@ -142,7 +146,7 @@ export function drawConnecting(ctx, ui, hot) {
 
 /**
  * The online result. r = { isLinkLost, cause, killerName, length, kills, bestRank, of, time }:
- * either your snake died (play again in the same room), or the link to the server broke (play solo instead).
+ * either your snake died (play again in the same room), or the link to the server broke (reconnect, or play solo).
  */
 export function drawOnlineResult(ctx, ui, r, hot) {
   dim(ctx, ui);
@@ -150,14 +154,19 @@ export function drawOnlineResult(ctx, ui, r, hot) {
   const cx = ui.w / 2;
   const w = Math.min(440, ui.w * 0.9);
   const isDeath = !r.isLinkLost;
-  const h = u * (isDeath && HORROR ? 21.8 : 21);
+  const isDripping = HORROR && isDeath;
+  const choices = isDeath
+    ? [{ id: 'again', label: 'Play again', kind: 'main' }]
+    : [{ id: 'reconnect', label: 'Reconnect', kind: 'main' }, { id: 'solo', label: 'Play Solo', kind: 'soft' }];
+  const titleGap = isDripping ? 3.4 : 2.1; // room under the title for the drips
+  const h = u * (2.4 + titleGap + 1.9 + 4 * 1.5 + 0.6) + columnHeight(ui, choices.length + 1) + u * 1.4; // rows, buttons, margin
   const top = Math.max(12, (ui.h - h) / 2);
   panel(ctx, cx - w / 2, top, w, h);
   let y = top + u * 2.4;
   const title = isDeath ? TXT.lost : 'DISCONNECTED';
   bigTitle(ctx, title, cx, y, u * (isDeath ? 2.6 : 2), COL.bad);
-  if (HORROR && isDeath) Scare.drips(ctx, title, cx, y, u * 2.6);
-  y += u * (HORROR && isDeath ? 2.9 : 2.1);
+  if (isDripping) Scare.drips(ctx, title, cx, y, u * 2.6);
+  y += u * titleGap;
   const why = !isDeath ? 'The link to the server broke.' : r.killerName ? `${r.killerName} got you.` : TXT.deathWords[r.cause] ?? '';
   text(ctx, why, cx, y, u * 0.8, COL.panelText, 'center', 600);
   y += u * 1.9;
@@ -172,10 +181,7 @@ export function drawOnlineResult(ctx, ui, r, hot) {
     text(ctx, v, cx + w * 0.32, y, u * 0.95, COL.panelText, 'right', 800);
     y += u * 1.5;
   }
-  return buttonColumn(ctx, ui, [
-    isDeath ? { id: 'again', label: 'Play again', kind: 'main' } : { id: 'solo', label: 'Play Solo', kind: 'main' },
-    { id: 'menu', label: 'Menu', kind: 'soft' },
-  ], y + u * 0.6, hot);
+  return buttonColumn(ctx, ui, [...choices, { id: 'menu', label: 'Menu', kind: 'soft' }], y + u * 0.6, hot);
 }
 
 /** A short message over the bottom of the screen (e.g. why the game went offline). */

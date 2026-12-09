@@ -115,6 +115,7 @@ function press(id) {
   if (id === 'solo') startMatch(1);
   else if (id === 'online') screen = 'online';
   else if (id === 'join') joinOnline();
+  else if (id === 'reconnect') reconnectOnline();
   else if (id === 'party') screen = 'setup';
   else if (id.startsWith('n')) partySize = Number(id.slice(1));
   else if (id === 'start') startMatch(partySize);
@@ -131,6 +132,12 @@ function press(id) {
 function joinOnline() {
   progress.name = NameBox.value();
   saveProgress(TXT.saveKey, progress);
+  reconnectOnline();
+}
+
+/** Into a room under the saved name (also from the lost-link card). */
+function reconnectOnline() {
+  leaveOnline();
   link = Connection.connect(progress.name);
   screen = 'connecting';
 }
@@ -160,7 +167,7 @@ function startOnline() {
 const onlineMatch = () => ({ over: false, outcome: null, timeLeft: Infinity, isWaiting: false, bornAt: performance.now(), bestRank: null });
 
 function againOnline() {
-  if (link.status !== 'playing') return startMatch(1); // the link broke: Enter on that card plays solo
+  if (link.status !== 'playing') return reconnectOnline(); // the link broke: Enter on that card reconnects
   Connection.playAgain(link);
   game.match = { ...onlineMatch(), isWaiting: true };
   fx = createFx();
@@ -227,6 +234,11 @@ function toggleSound() {
   Sound.setMuted(progress.muted);
   saveProgress(TXT.saveKey, progress);
 }
+
+// a hidden tab runs no frames while messages keep coming: catch up at once when it is shown again
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && link?.status === 'playing') Connection.resume(link);
+});
 
 const KEYS = {
   title: { Enter: 'solo', KeyP: 'party', KeyO: 'online' },
@@ -461,6 +473,9 @@ if (import.meta.env.DEV) {
     },
     get link() {
       return link;
+    },
+    get buttons() {
+      return buttons;
     },
     progress,
     scare: HORROR ? Scare.state : null,
