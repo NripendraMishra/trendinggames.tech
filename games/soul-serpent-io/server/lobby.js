@@ -2,13 +2,19 @@
 // other instead of each sitting alone with bots; a new room only when every room is full.
 import { createRoom, hasSpace, humanCount } from './room.js';
 
-export function createLobby(seed = 1) {
-  return { rooms: [], nextSeed: seed };
+// 20 rooms = 240 players: about half of one core of the small VPS (npm run load-test), so the other sites on it
+// keep the other core
+export const MAX_ROOMS = 20;
+
+export function createLobby(seed = 1, maxRooms = MAX_ROOMS) {
+  return { rooms: [], nextSeed: seed, maxRooms };
 }
 
+/** The room for a player who joins, or null when every room is full and no more may open. */
 export function roomForNewPlayer(lobby) {
   const open = lobby.rooms.filter(hasSpace).sort((a, b) => humanCount(b) - humanCount(a));
   if (open.length) return open[0];
+  if (lobby.rooms.length >= lobby.maxRooms) return null;
   const room = createRoom(lobby.nextSeed++);
   lobby.rooms.push(room);
   return room;

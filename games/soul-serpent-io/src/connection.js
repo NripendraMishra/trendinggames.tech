@@ -1,5 +1,6 @@
 // The page's link to the online server: one WebSocket, the copy of the room it feeds (online.js), and what to send.
-// status: connecting → playing, or failed (no server, or no answer in time); lost = the link broke while playing.
+// status: connecting → playing, or failed (no server, no answer in time, or every room full: isFull);
+// lost = the link broke while playing.
 import { PATH } from './protocol.js';
 import { createMirror, receive, frame, outbox, resume as resumeMirror } from './online.js';
 
@@ -13,7 +14,7 @@ export function serverUrl() {
 }
 
 export function connect(name) {
-  const link = { mirror: createMirror(), status: 'connecting', socket: null };
+  const link = { mirror: createMirror(), status: 'connecting', socket: null, isFull: false };
   try {
     link.socket = new WebSocket(serverUrl());
   } catch {
@@ -35,6 +36,11 @@ export function connect(name) {
       return; // not ours: ignore
     }
     if (!Array.isArray(msg)) return;
+    if (msg[0] === 'full') {
+      link.isFull = true;
+      link.status = 'failed';
+      return;
+    }
     receive(link.mirror, msg, clock());
     if (link.status === 'connecting' && link.mirror.isReady) {
       link.status = 'playing';

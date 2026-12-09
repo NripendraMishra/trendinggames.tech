@@ -272,4 +272,20 @@ await server.close();
   quiet.close();
   await quick.close();
 }
+
+// the cap: with every allowed room full, a new page is told 'full' and its link closes (it then plays offline)
+{
+  const small = await startServer(0, { maxRooms: 1 });
+  const crowd = Array.from({ length: 12 }, (_, i) => openPage(small.port, `C${i}`));
+  check(await until(() => crowd.every((p) => p.mirror.isReady)), '12 pages fill a server capped at one room');
+  const late = new WebSocket(`ws://127.0.0.1:${small.port}${PATH}`);
+  let answer = null;
+  let isLateClosed = false;
+  late.onopen = () => late.send(JSON.stringify(['join', 'Late']));
+  late.onmessage = (e) => (answer ??= JSON.parse(e.data)[0]);
+  late.onclose = () => (isLateClosed = true);
+  check(await until(() => isLateClosed) && answer === 'full', 'the 13th page hears "full" and its link closes');
+  for (const p of crowd) p.close();
+  await small.close();
+}
 process.exit(failed ? 1 : 0);

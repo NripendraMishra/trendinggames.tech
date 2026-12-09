@@ -4,7 +4,7 @@
 // Run: npm run check-room
 import { DT } from '../src/sim.js';
 import { ROOM_SIZE, createRoom, joinRoom, leaveRoom, respawnPlayer, controlPlayer, tickRoom, leaderboard, humanCount } from '../server/room.js';
-import { createLobby, roomForNewPlayer, closeEmptyRooms } from '../server/lobby.js';
+import { createLobby, roomForNewPlayer, closeEmptyRooms, MAX_ROOMS } from '../server/lobby.js';
 
 let failed = 0;
 const check = (ok, what) => {
@@ -107,6 +107,19 @@ const foodValue = (world) => world.food.reduce((sum, f) => sum + (f.drop ? f.val
   check(second !== first && lobby.rooms.length === 2, 'a new room opens when the room is full');
   closeEmptyRooms(lobby);
   check(lobby.rooms.length === 1 && lobby.rooms[0] === first, 'a room with no players closes');
+}
+
+// the cap: when every allowed room is full, no new room opens (the server tells the page, which plays offline)
+{
+  const lobby = createLobby(1, 2);
+  for (let r = 0; r < 2; r++) {
+    const room = roomForNewPlayer(lobby);
+    for (let i = 0; i < ROOM_SIZE; i++) joinRoom(room, `r${r}p${i}`);
+  }
+  check(roomForNewPlayer(lobby) === null && lobby.rooms.length === 2, 'no room for a new player when every allowed room is full');
+  leaveRoom(lobby.rooms[0], lobby.rooms[0].world.snakes.find((s) => s.isHuman));
+  check(roomForNewPlayer(lobby) === lobby.rooms[0], 'a slot that frees up is taken by the next player');
+  check(MAX_ROOMS === 20, 'the live cap is 20 rooms (240 players)');
 }
 
 // cost: one second of play (60 steps) of a busy room, as the server will run it

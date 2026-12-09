@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 import { DT } from '../src/sim.js';
 import { PATH, SEND_EVERY, readMessage } from '../src/protocol.js';
 import { joinRoom, leaveRoom, respawnPlayer, controlPlayer, tickRoom } from './room.js';
-import { createLobby, roomForNewPlayer, closeEmptyRooms } from './lobby.js';
+import { createLobby, roomForNewPlayer, closeEmptyRooms, MAX_ROOMS } from './lobby.js';
 import { createFeed, noteEvents, welcome, snapshot, scoreboard } from './snapshot.js';
 
 const SCORES_EVERY = 60; // steps between two leaderboards (once a second)
@@ -24,10 +24,10 @@ const MAX_BACKLOG = 256 * 1024;
 
 /**
  * Starts the server; returns { port, lobby, close() } once it listens (port 0 = any free port, for tests).
- * silentLimit: seconds a page may say nothing before it is dropped (tests use a short one).
+ * silentLimit: seconds a page may say nothing before it is dropped; maxRooms: the cap (tests use small ones).
  */
-export function startServer(port = 8790, { silentLimit = SILENT_LIMIT } = {}) {
-  const lobby = createLobby(Date.now() % 100000);
+export function startServer(port = 8790, { silentLimit = SILENT_LIMIT, maxRooms = MAX_ROOMS } = {}) {
+  const lobby = createLobby(Date.now() % 100000, maxRooms);
   const httpServer = http.createServer((req, res) => {
     res.writeHead(req.url === '/health' ? 200 : 404, { 'content-type': 'text/plain' });
     res.end(req.url === '/health' ? `ok ${lobby.rooms.length} rooms` : 'not found');
@@ -70,6 +70,10 @@ function handle(lobby, player, [type, a, b]) {
   if (type === 'ping') return send(player.socket, ['pong', a]);
   if (type === 'join' && !player.snake) {
     const room = roomForNewPlayer(lobby);
+    if (!room) {
+      send(player.socket, ['full']); // the page plays offline instead, and says why
+      return player.socket.close();
+    }
     room.feed ??= createFeed();
     room.players ??= new Set();
     const snake = joinRoom(room, a);

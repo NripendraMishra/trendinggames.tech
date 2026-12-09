@@ -146,9 +146,10 @@ function reconnectOnline() {
 function watchConnecting() {
   if (link.status === 'playing') return startOnline();
   if (link.status !== 'failed') return;
+  const { isFull } = link;
   link = null;
   startMatch(1);
-  showNotice('Online play is not available right now. Playing against bots.');
+  showNotice(isFull ? 'Online rooms are full right now. Playing against bots.' : 'Online play is not available right now. Playing against bots.');
 }
 
 function startOnline() {
