@@ -2,9 +2,10 @@
 // Game: a pop when a player eats (it climbs a scale while the player keeps eating fast; big food adds a gulp),
 // a whoosh while a player boosts, a crunch for deaths on screen (louder the nearer), a crash when a player dies,
 // a chime for a player's kill, a tick each second in the last 10 of a solo match, and a win / lost / survived phrase.
-// Menus: a click. Classic plays a fair tune (dholak, a drone and a shehnai-like reed); horror gets its own ambience
-// in step 6. Browsers only allow audio after a user gesture, so the audio starts on the first key press or click.
+// Menus: a click. Classic plays a fair tune (dholak, a drone and a shehnai-like reed); horror plays the graveyard
+// (haunt.js: wind, drone, whispers, a bell, thunder and a heartbeat). Browsers only allow audio after a user gesture, so the audio starts on the first key press or click.
 import { HORROR } from './theme.js';
+import { startHaunt } from './haunt.js';
 
 const VOLUME = 0.8;
 const COMBO_GAP = 0.4; // seconds: eats closer than this climb the scale
@@ -17,6 +18,7 @@ let sfx = null;
 let musicBus = null;
 let noiseBuf = null;
 let boost = null;
+let haunt = null; // the graveyard's frame(), horror only
 let muted = false;
 let combo = 0;
 let lastEat = -1;
@@ -45,7 +47,8 @@ function init() {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   boost = makeBoostLoop();
-  if (!HORROR) startFairMusic();
+  if (HORROR) haunt = startHaunt({ ac, out: musicBus, noiseBuf });
+  else startFairMusic();
 }
 addEventListener('keydown', init);
 addEventListener('pointerdown', init);
@@ -158,11 +161,15 @@ function chime() {
   [784, 988, 1319].forEach((f, i) => tone({ type: 'sine', freq: f, at: i * 0.06, len: 0.3, vol: 0.12 }));
 }
 
-/** Every frame: the boost whoosh while a player boosts; the music goes quiet in a pause. */
-export function soundFrame(boosting, paused) {
+/**
+ * Every frame: the boost whoosh while a player boosts; the music goes quiet in a pause. Horror: danger (0..1, or
+ * null outside a match) drives the heartbeat, flash (the lightning, 0..1) brings thunder.
+ */
+export function soundFrame({ boosting, paused, danger, flash }) {
   if (!ac) return;
   boost.gain.gain.setTargetAtTime(boosting ? 0.1 : 0, ac.currentTime, 0.06);
   musicBus.gain.setTargetAtTime(paused ? 0.2 : 0.55, ac.currentTime, 0.2);
+  if (haunt) haunt(danger ?? 0, danger !== null && !paused, flash);
 }
 
 /** A tick for each of the last seconds of a solo match. */

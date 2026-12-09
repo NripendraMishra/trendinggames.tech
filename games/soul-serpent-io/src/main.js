@@ -7,7 +7,7 @@ import { DT, radiusOf } from './sim.js';
 import { SOLO_TIME } from './match.js';
 import { createGame, updateGame, MAX_PLAYERS } from './game.js';
 import { SKILLS, createBrain, thinkBot } from './bots.js';
-import { drawWorld, toScreen, worldTransform } from './render.js';
+import { drawWorld, drawMood, lightning, toScreen, worldTransform } from './render.js';
 import { createInput, soloControl, partyControl } from './input.js';
 import { drawHud, colorOf, HUD_TOP } from './hud.js';
 import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoundButton, drawSoloResult, drawPartyResult } from './ui.js';
@@ -25,6 +25,7 @@ const TICK_FROM = 10; // seconds left in a solo match when the clock starts tick
 const FRAME_MARGIN = 260; // world px kept around the players in the party camera
 const CAM_LAG = 0.12; // seconds: the camera trails the head a little
 const RESULT_DELAY = 1.4; // seconds between the match ending and the result card (to see what happened)
+const DANGER_NEAR = 600; // world px: another snake's head closer than this to a player's speeds up the heartbeat
 
 let screen = 'title'; // title | setup | play | pause | result
 let game = null;
@@ -207,16 +208,36 @@ function finishMatch() {
 }
 
 // ---------- draw ----------
+/**
+ * 0..1: how close trouble is to a player: another snake's head nearby, or the solo clock's last seconds.
+ * null outside a match (no heartbeat in the menus).
+ */
+function dangerOf() {
+  if (screen !== 'play' && screen !== 'pause') return null;
+  let danger = 0;
+  for (const p of game.players) {
+    if (!p.alive) continue;
+    for (const s of game.world.snakes) {
+      if (s === p || !s.alive) continue;
+      danger = Math.max(danger, 1 - Math.hypot(s.x - p.x, s.y - p.y) / DANGER_NEAR);
+    }
+  }
+  if (game.mode === 'solo' && game.match.timeLeft <= TICK_FROM) danger = Math.max(danger, 0.6);
+  return game.players.some((p) => p.alive) ? danger : 0;
+}
+
 function draw() {
+  const now = performance.now() / 1000;
   // the shake moves the camera for this frame only
-  const shake = shakeOffset(fx, performance.now() / 1000);
+  const shake = shakeOffset(fx, now);
   const view = { ...cam, x: cam.x + shake.x / cam.z, y: cam.y + shake.y / cam.z };
-  drawWorld(ctx, game.world, view, ui.w, ui.h, ui.dpr);
+  drawWorld(ctx, game.world, view, ui.w, ui.h, ui.dpr, now);
   worldTransform(ctx, view, ui.w, ui.h, ui.dpr);
   drawFx(ctx, fx);
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   drawWords(ctx, fx, (x, y) => toScreen(view, ui.w, ui.h, x, y));
-  Sound.soundFrame(screen === 'play' && game.players.some((p) => p.alive && p.boosting), screen === 'pause');
+  drawMood(ctx, ui.w, ui.h, now);
+  Sound.soundFrame({ boosting: screen === 'play' && game.players.some((p) => p.alive && p.boosting), paused: screen === 'pause', danger: dangerOf(), flash: lightning(now) });
   if (screen === 'title') buttons = [...drawTitle(ctx, ui, progress, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
   else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, hot) // player i has look i;
   else {

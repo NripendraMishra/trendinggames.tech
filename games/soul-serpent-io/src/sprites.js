@@ -1,7 +1,8 @@
-// Small pictures drawn once into offscreen canvases and then stamped many times a frame: snake body beads, food
-// (flowers, laddoos, beads, souls), rangoli and fair stalls. Stamping a picture is far cheaper than drawing
-// gradients for every body point of 12 long snakes. Each picture is made on first use and kept.
-import { COL } from './theme.js';
+// Small pictures drawn once into offscreen canvases and then stamped many times a frame: snake body beads and the
+// skull head, food (flowers, laddoos, beads, souls, soul flames) and ground speckles. Stamping a picture is far
+// cheaper than drawing gradients for every body point of 12 long snakes. Each picture is made on first use and kept.
+// The sceneries (fair.js, graveyard.js) make their own pictures with cached().
+import { COL, HORROR } from './theme.js';
 
 export const BEAD = 64; // px of a body bead picture; the bead's radius is BEAD_R inside it
 export const BEAD_R = 28;
@@ -9,7 +10,8 @@ export const FOOD = 48; // px of a food picture; the food's radius is FOOD_R ins
 export const FOOD_R = 14;
 
 const cache = new Map();
-function cached(key, w, h, paint) {
+/** The picture under this key, painted by paint(g, w, h) the first time it is asked for. */
+export function cached(key, w, h, paint) {
   let c = cache.get(key);
   if (!c) {
     c = document.createElement('canvas');
@@ -35,14 +37,17 @@ export function shade(color, k) {
   const mix = (v) => Math.round(v + (to - v) * m);
   return `rgba(${mix(r)},${mix(g)},${mix(b)},${a})`;
 }
-const withAlpha = (color, a) => {
+export const withAlpha = (color, a) => {
   const [r, g, b] = rgbaOf(color);
   return `rgba(${r},${g},${b},${a})`;
 };
 
 // ---------- snakes ----------
-/** A shiny body bead in this colour: lit from the top left, a dark rim, a soft highlight. */
-export function bead(color) {
+/** A body bead in this colour: shiny (classic) or a glowing ghost bead (horror). */
+export const bead = (color) => (HORROR ? ghostBead(color) : glossyBead(color));
+
+/** Lit from the top left, a dark rim, a soft highlight. */
+function glossyBead(color) {
   return cached(`bead ${color}`, BEAD, BEAD, (g) => {
     const c = BEAD / 2;
     const r = BEAD_R;
@@ -61,6 +66,91 @@ export function bead(color) {
     g.beginPath();
     g.ellipse(c - r * 0.3, c - r * 0.42, r * 0.36, r * 0.2, -0.5, 0, Math.PI * 2);
     g.fill();
+  });
+}
+
+
+/** A spirit bead: a soft glow of its colour around a dark, see-through core with a bright heart. */
+function ghostBead(color) {
+  return cached(`ghost ${color}`, BEAD, BEAD, (g) => {
+    const c = BEAD / 2;
+    const r = BEAD_R;
+    const glow = g.createRadialGradient(c, c, r * 0.6, c, c, BEAD / 2);
+    glow.addColorStop(0, withAlpha(color, 0.35));
+    glow.addColorStop(1, withAlpha(color, 0));
+    g.fillStyle = glow;
+    g.fillRect(0, 0, BEAD, BEAD);
+    const body = g.createRadialGradient(c - r * 0.2, c - r * 0.25, r * 0.05, c, c, r);
+    body.addColorStop(0, shade(color, 0.6));
+    body.addColorStop(0.35, color);
+    body.addColorStop(0.8, shade(color, -0.55));
+    body.addColorStop(1, shade(color, -0.75));
+    g.fillStyle = body;
+    g.beginPath();
+    g.arc(c, c, r, 0, Math.PI * 2);
+    g.fill();
+    // a pale rib across the bead, so the body reads like a spine
+    g.strokeStyle = 'rgba(235,230,210,0.35)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(c, c, r * 0.62, Math.PI * 0.15, Math.PI * 0.85);
+    g.stroke();
+  });
+}
+
+export const SKULL = 96; // px of the skull picture; it faces right (forehead first), its cranium radius is SKULL_R
+export const SKULL_R = 30;
+/** Where the eye sockets sit in the skull picture, from its centre (px); render.js lights them live. */
+export const SKULL_EYES = { x: 2, y: 13, r: 9 };
+
+/** A skull lying face up, moving forehead first: round cranium in front, sockets, nose, jaw with teeth behind. */
+export function skull() {
+  return cached('skull', SKULL, SKULL, (g) => {
+    const c = SKULL / 2;
+    const r = SKULL_R;
+    const bone = COL.skull;
+    const dark = shade(bone, -0.8);
+    const grad = g.createRadialGradient(c + r * 0.3, c - r * 0.25, r * 0.1, c, c, r * 1.2);
+    grad.addColorStop(0, shade(bone, 0.35));
+    grad.addColorStop(0.7, bone);
+    grad.addColorStop(1, shade(bone, -0.4));
+    // jaw behind, then the cranium over it
+    g.fillStyle = shade(bone, -0.1);
+    g.beginPath();
+    g.roundRect(c - r * 1.05, c - r * 0.5, r * 0.9, r, r * 0.3);
+    g.fill();
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(c + r * 0.1, c, r, r * 0.9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = shade(bone, -0.5);
+    g.lineWidth = 2;
+    g.stroke();
+    // teeth: a row across the back, between cranium and jaw
+    g.fillStyle = shade(bone, 0.3);
+    g.strokeStyle = dark;
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      g.rect(c - r * 0.85, c - r * 0.45 + i * r * 0.15, r * 0.22, r * 0.15);
+      g.fill();
+      g.stroke();
+    }
+    // nose: a dark upside-down heart between the eyes and the teeth
+    g.fillStyle = dark;
+    g.beginPath();
+    g.moveTo(c - r * 0.18, c);
+    g.lineTo(c - r * 0.48, c - r * 0.13);
+    g.lineTo(c - r * 0.48, c + r * 0.13);
+    g.fill();
+    // a crack over the forehead
+    g.strokeStyle = shade(bone, -0.45);
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(c + r * 1.0, c - r * 0.1);
+    g.lineTo(c + r * 0.75, c - r * 0.05);
+    g.lineTo(c + r * 0.62, c - r * 0.25);
+    g.stroke();
   });
 }
 
@@ -89,9 +179,9 @@ export function smallFood(variant) {
   });
 }
 
-/** Big food: a laddoo with sugar specks (classic) or a big soul (horror). */
+/** Big food: a laddoo with sugar specks (classic) or a soul flame (horror). */
 export function bigFood(variant) {
-  if (!COL.laddoo) return soul(COL.food[variant % COL.food.length]);
+  if (!COL.laddoo) return soulFlame(COL.food[variant % COL.food.length]);
   return cached('laddoo', FOOD, FOOD, (g) => {
     const c = FOOD / 2;
     const r = FOOD_R;
@@ -137,6 +227,30 @@ export function dropFood(variant) {
   });
 }
 
+
+/** A small ghost-fire: a teardrop flame pointing up with a white heart, in a glow. */
+function soulFlame(color) {
+  return cached(`flame ${color}`, FOOD, FOOD, (g) => {
+    const c = FOOD / 2;
+    const r = FOOD_R;
+    const glow = g.createRadialGradient(c, c + r * 0.2, 0, c, c, FOOD / 2);
+    glow.addColorStop(0, withAlpha(color, 0.5));
+    glow.addColorStop(1, withAlpha(color, 0));
+    g.fillStyle = glow;
+    g.fillRect(0, 0, FOOD, FOOD);
+    const flame = (k, fill) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(c, c - r * 1.25 * k);
+      g.bezierCurveTo(c + r * 0.9 * k, c - r * 0.2 * k, c + r * 0.75 * k, c + r * 0.8 * k, c, c + r * 0.8 * k);
+      g.bezierCurveTo(c - r * 0.75 * k, c + r * 0.8 * k, c - r * 0.9 * k, c - r * 0.2 * k, c, c - r * 1.25 * k);
+      g.fill();
+    };
+    flame(1, color);
+    flame(0.55, '#ffffff');
+  });
+}
+
 /** A glowing orb: white heart, coloured glow fading out. */
 function soul(color) {
   return cached(`soul ${color}`, FOOD, FOOD, (g) => {
@@ -148,87 +262,6 @@ function soul(color) {
     grad.addColorStop(1, withAlpha(color, 0));
     g.fillStyle = grad;
     g.fillRect(0, 0, FOOD, FOOD);
-  });
-}
-
-// ---------- the fair (classic only) ----------
-export const RANGOLI = 256; // px of a rangoli picture
-export const RANGOLI_KINDS = 6;
-
-/** A rangoli: rings of petals and dots around a flower, colours picked by kind. */
-export function rangoli(kind) {
-  const cols = COL.decor.rangoli;
-  const pick = (i) => cols[(kind * 3 + i) % cols.length];
-  return cached(`rangoli ${kind}`, RANGOLI, RANGOLI, (g) => {
-    const c = RANGOLI / 2;
-    const R = RANGOLI / 2 - 4;
-    const petals = (n, dist, len, wide, color, turn = 0) => {
-      g.fillStyle = color;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + turn;
-        g.beginPath();
-        g.ellipse(c + Math.cos(a) * dist, c + Math.sin(a) * dist, len, wide, a, 0, Math.PI * 2);
-        g.fill();
-      }
-    };
-    const dots = (n, dist, size, color) => {
-      g.fillStyle = color;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        g.beginPath();
-        g.arc(c + Math.cos(a) * dist, c + Math.sin(a) * dist, size, 0, Math.PI * 2);
-        g.fill();
-      }
-    };
-    g.fillStyle = pick(0);
-    g.beginPath();
-    g.arc(c, c, R * 0.98, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = pick(1);
-    g.beginPath();
-    g.arc(c, c, R * 0.86, 0, Math.PI * 2);
-    g.fill();
-    petals(kind % 2 ? 12 : 16, R * 0.62, R * 0.2, R * 0.09, pick(2), Math.PI / 16);
-    petals(8, R * 0.36, R * 0.2, R * 0.1, pick(3));
-    dots(24, R * 0.9, R * 0.035, '#ffffff');
-    dots(8, R * 0.18, R * 0.05, pick(4));
-    g.fillStyle = pick(5);
-    g.beginPath();
-    g.arc(c, c, R * 0.1, 0, Math.PI * 2);
-    g.fill();
-  });
-}
-
-export const STALL_W = 220;
-export const STALL_H = 170;
-
-/** A fair stall seen from above: a striped roof and a counter; the counter side faces down. */
-export function stall(kind) {
-  const [a, b] = COL.decor.stalls[kind % COL.decor.stalls.length];
-  return cached(`stall ${kind}`, STALL_W, STALL_H, (g) => {
-    const w = STALL_W;
-    const h = STALL_H;
-    g.fillStyle = 'rgba(40,30,10,0.25)'; // shadow
-    g.fillRect(16, 22, w - 24, h - 30);
-    g.fillStyle = COL.decor.wood;
-    g.fillRect(14, h - 46, w - 28, 34); // counter
-    g.fillStyle = shade(COL.decor.wood, 0.25);
-    g.fillRect(14, h - 46, w - 28, 8);
-    const stripes = 8;
-    for (let i = 0; i < stripes; i++) {
-      g.fillStyle = i % 2 ? b : a;
-      g.fillRect(10 + ((w - 20) / stripes) * i, 10, (w - 20) / stripes + 1, h - 62);
-    }
-    // scalloped front edge of the roof
-    for (let i = 0; i < stripes; i++) {
-      g.fillStyle = i % 2 ? b : a;
-      g.beginPath();
-      g.arc(10 + ((w - 20) / stripes) * (i + 0.5), h - 52, (w - 20) / stripes / 2, 0, Math.PI);
-      g.fill();
-    }
-    g.strokeStyle = shade(a, -0.4);
-    g.lineWidth = 3;
-    g.strokeRect(10, 10, w - 20, h - 62);
   });
 }
 

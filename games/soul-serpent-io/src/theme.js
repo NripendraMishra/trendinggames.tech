@@ -2,7 +2,6 @@
 // Snake Mela .io (classic: a village fair ground). Gameplay is the same in both. index.html sets
 // <html data-theme="horror">, classic/index.html sets data-theme="classic"; everything else is shared code.
 // COL = colours, TXT = words. Both themes must have the same keys.
-// World colours are placeholders; the real looks come in steps 5 (classic) and 6 (horror).
 
 export const HORROR = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'horror';
 
@@ -41,6 +40,7 @@ const CLASSIC = {
       ['#00b4d8', '#ffd166', '#0096c7'],
       ['#6a4c93', '#ffca3a', '#6a4c93'],
     ],
+    skull: null, // classic heads are beads with eyes
     eye: '#ffffff',
     pupil: '#1c1410',
     // small food = marigold flowers (petal, centre); big food = laddoos; drops = shiny beads in these colours
@@ -82,22 +82,40 @@ const CLASSIC = {
 
 const HORROR_LOOK = {
   col: {
-    ground: '#12161b',
-    groundDot: '#1d242c',
-    outside: '#07080a',
-    outsideDot: '#0d0f12',
-    edge: '#6e1c1c',
-    shadow: null,
-    puff: 'rgba(170,215,235,0.6)',
-    decor: null, // the graveyard comes in step 6
+    ground: '#1c231c', // wet graveyard earth
+    groundDot: '#283226',
+    outside: '#121519',
+    outsideDot: '#1a1e23',
+    edge: '#24272c', // the iron fence's base
+    shadow: 'rgba(0,0,0,0.45)',
+    puff: 'rgba(170,215,235,0.6)', // mist behind a boosting serpent
+    // the graveyard: graves, bones and candles on the earth, an iron fence with a red glow, dead trees and tombs outside
+    decor: {
+      stone: ['#7a7f86', '#6b7077', '#8a8e92', '#5f646b'],
+      moss: '#3c5a2c',
+      dirt: 'rgba(40,30,22,0.8)',
+      bone: '#cfc8b0',
+      candle: '#e9dfc0',
+      flame: '#ffb347',
+      iron: '#1c1e22',
+      ironTop: '#5d6168',
+      warn: 'rgba(200,20,20,', // the red glow inside the fence, alpha added live
+      tree: '#040505',
+      tomb: ['#2c3035', '#3a3f45'],
+      fog: 'rgba(190,205,215,',
+    },
+    // serpent looks: [stripe A, stripe B, glow / eyes]; look 0 = the player. Spirit colours on a dark ground.
     snakes: [
-      ['rgba(175,225,255,0.85)', 'rgba(120,170,205,0.85)', 'rgba(200,238,255,0.95)'],
-      ['rgba(150,255,190,0.75)', 'rgba(90,190,130,0.75)', 'rgba(185,255,210,0.9)'],
-      ['rgba(210,170,255,0.75)', 'rgba(140,100,200,0.75)', 'rgba(225,195,255,0.9)'],
-      ['rgba(255,140,140,0.7)', 'rgba(170,70,70,0.75)', 'rgba(255,175,175,0.9)'],
-      ['rgba(230,230,215,0.75)', 'rgba(150,150,135,0.75)', 'rgba(245,245,230,0.9)'],
-      ['rgba(255,210,130,0.7)', 'rgba(180,130,60,0.75)', 'rgba(255,225,160,0.9)'],
+      ['#7fe3ff', '#2f7c9c', '#a8f0ff'],
+      ['#9dff8a', '#2f7a3a', '#c4ffb4'],
+      ['#c49bff', '#5a3a99', '#ddc4ff'],
+      ['#ff5c5c', '#7a1a1a', '#ff8a8a'],
+      ['#ffd36b', '#8a5a14', '#ffe39a'],
+      ['#ff7ad9', '#7a2a66', '#ffa6e6'],
+      ['#e8e6d8', '#6a6658', '#ffffff'],
+      ['#5cffd6', '#1d6b5c', '#9affe6'],
     ],
+    skull: '#ddd5bd',
     eye: '#d8fff4',
     pupil: '#3cffb0',
     petals: null, // souls, not flowers

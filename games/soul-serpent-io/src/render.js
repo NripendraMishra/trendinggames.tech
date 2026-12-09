@@ -1,16 +1,16 @@
-// Drawing the world: ground, arena edge, food and snakes. Reads the sim's state, never changes it.
+// Drawing the world: ground, scenery, food, snakes and (horror) fog. Reads the sim's state, never changes it.
 // The camera is { x, y, z }: the world point at the screen centre and the zoom (screen px per world px).
-// Classic (COL.decor set): a fair ground with rangoli, a rope fence with bunting and lights, stalls on the grass
-// outside. Only what is on screen is drawn.
-import { COL, looksOf } from './theme.js';
+// The scenery is fair.js (classic) or graveyard.js (horror); both have the same functions. Only what is on screen is
+// drawn. now = a running clock in seconds, for things that move on their own (lights, candles, fog).
+import { COL, HORROR, looksOf } from './theme.js';
 import { radiusOf } from './sim.js';
 import * as Art from './sprites.js';
+import { viewOf, inView } from './space.js';
+import * as Fair from './fair.js';
+import * as Graveyard from './graveyard.js';
 
-const RANGOLI_CELL = 520; // world px: at most one rangoli per cell
-const RANGOLI_SHARE = 0.55; // share of cells that have one
-const FLAG_GAP = 34; // world px between bunting flags
-const POST_GAP = 8; // flags between two fence posts
-const STALL_GAP = 430; // world px between stalls, along a ring outside the fence
+const SCENERY = HORROR ? Graveyard : Fair;
+const SKULL_SIZE = 1.45; // skull cranium radius per body radius: the head stands out from the body
 
 /** World point → screen point. */
 export const toScreen = (cam, w, h, x, y) => ({ x: w / 2 + (x - cam.x) * cam.z, y: h / 2 + (y - cam.y) * cam.z });
@@ -20,26 +20,32 @@ export function worldTransform(ctx, cam, w, h, dpr) {
   ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * (w / 2 - cam.x * cam.z), dpr * (h / 2 - cam.y * cam.z));
 }
 
-/** The world rect on screen, with a margin: { x0, y0, x1, y1 }. */
-function viewOf(cam, w, h, margin = 0) {
-  const hw = w / 2 / cam.z + margin;
-  const hh = h / 2 / cam.z + margin;
-  return { x0: cam.x - hw, y0: cam.y - hh, x1: cam.x + hw, y1: cam.y + hh };
-}
-const inView = (v, x, y, r) => x + r > v.x0 && x - r < v.x1 && y + r > v.y0 && y - r < v.y1;
-
-export function drawWorld(ctx, world, cam, w, h, dpr) {
+export function drawWorld(ctx, world, cam, w, h, dpr, now) {
   const view = viewOf(cam, w, h, 60);
+  const R = world.radius;
   worldTransform(ctx, cam, w, h, dpr);
   drawOutside(ctx, view);
-  drawGround(ctx, world, view);
-  if (COL.decor) drawFence(ctx, world, view);
+  drawGround(ctx, R);
+  SCENERY.drawGroundDecor(ctx, R, view, now);
+  ctx.strokeStyle = COL.edge;
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.stroke();
+  SCENERY.drawEdge(ctx, R, view, now);
   drawFood(ctx, world, view);
   // the players last (lowest ids), so they are always on top
-  if (COL.shadow) for (let i = world.snakes.length - 1; i >= 0; i--) if (world.snakes[i].alive) drawShadow(ctx, world.snakes[i], view);
+  for (let i = world.snakes.length - 1; i >= 0; i--) if (world.snakes[i].alive) drawShadow(ctx, world.snakes[i], view);
   for (let i = world.snakes.length - 1; i >= 0; i--) if (world.snakes[i].alive) drawSnake(ctx, world.snakes[i], looksOf(world.snakes[i], world.players), world.time, view);
+  SCENERY.drawAir(ctx, view, now);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
+
+/** Screen-space mood over the world and the effects, under the HUD: horror's darkness and lightning. */
+export const drawMood = (ctx, w, h, now) => SCENERY.drawOverlay(ctx, w, h, now);
+
+/** 0..1: how bright the lightning is (classic: never). */
+export const lightning = (now) => SCENERY.lightning(now);
 
 // ---------- ground ----------
 function drawOutside(ctx, view) {
@@ -47,105 +53,11 @@ function drawOutside(ctx, view) {
   ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
 }
 
-function drawGround(ctx, world, view) {
-  const R = world.radius;
+function drawGround(ctx, R) {
   ctx.fillStyle = Art.speckles(ctx, COL.ground, COL.groundDot);
   ctx.beginPath();
   ctx.arc(0, 0, R, 0, Math.PI * 2);
   ctx.fill();
-  if (COL.decor) drawRangoli(ctx, R, view);
-  ctx.strokeStyle = COL.edge;
-  ctx.lineWidth = 16;
-  ctx.beginPath();
-  ctx.arc(0, 0, R, 0, Math.PI * 2);
-  ctx.stroke();
-}
-
-/** Same cell, same rangoli: a small hash of the cell picks whether, which, where and how big. */
-function drawRangoli(ctx, R, view) {
-  const c0 = Math.floor(view.x0 / RANGOLI_CELL) - 1;
-  const r0 = Math.floor(view.y0 / RANGOLI_CELL) - 1;
-  ctx.globalAlpha = 0.5;
-  for (let cy = r0; cy * RANGOLI_CELL < view.y1 + RANGOLI_CELL; cy++) {
-    for (let cx = c0; cx * RANGOLI_CELL < view.x1 + RANGOLI_CELL; cx++) {
-      const hash = hashOf(cx, cy);
-      if (hash % 1000 > RANGOLI_SHARE * 1000) continue;
-      const size = 170 + (hash % 97);
-      const x = (cx + 0.5) * RANGOLI_CELL + ((hash >> 4) % 120) - 60;
-      const y = (cy + 0.5) * RANGOLI_CELL + ((hash >> 8) % 120) - 60;
-      if (Math.hypot(x, y) > R - size * 0.7) continue;
-      if (!inView(view, x, y, size)) continue;
-      ctx.drawImage(Art.rangoli(hash % Art.RANGOLI_KINDS), x - size / 2, y - size / 2, size, size);
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-
-const hashOf = (a, b) => {
-  let h = (a * 374761393 + b * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) >>> 0;
-};
-
-/** Fence posts, a string of bunting with lights between them, and stalls on the grass beyond. */
-function drawFence(ctx, world, view) {
-  const R = world.radius;
-  const d = COL.decor;
-  const ring = R + 26;
-  const flags = Math.round((Math.PI * 2 * ring) / FLAG_GAP);
-  const t = world.time;
-  for (let i = 0; i < flags; i++) {
-    const a = (i / flags) * Math.PI * 2;
-    const x = Math.cos(a) * ring;
-    const y = Math.sin(a) * ring;
-    if (!inView(view, x, y, 40)) continue;
-    const out = [Math.cos(a), Math.sin(a)];
-    const side = [-Math.sin(a), Math.cos(a)];
-    if (i % POST_GAP === 0) {
-      ctx.fillStyle = d.post;
-      ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // a triangle flag hanging outwards from the string
-    ctx.fillStyle = d.bunting[i % d.bunting.length];
-    ctx.beginPath();
-    ctx.moveTo(x - side[0] * 11, y - side[1] * 11);
-    ctx.lineTo(x + side[0] * 11, y + side[1] * 11);
-    ctx.lineTo(x + out[0] * 22, y + out[1] * 22);
-    ctx.fill();
-    // a bulb between flags, twinkling slowly
-    const bx = Math.cos(a + Math.PI / flags) * ring;
-    const by = Math.sin(a + Math.PI / flags) * ring;
-    const glow = 0.55 + 0.45 * Math.sin(t * 2.2 + i * 1.7);
-    ctx.fillStyle = `rgba(255,236,140,${0.22 * glow})`;
-    ctx.beginPath();
-    ctx.arc(bx, by, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = d.bulb;
-    ctx.beginPath();
-    ctx.arc(bx, by, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = d.post;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, ring, 0, Math.PI * 2);
-  ctx.stroke();
-  // stalls, their counters facing the ground
-  const stallRing = R + 190;
-  const stalls = Math.round((Math.PI * 2 * stallRing) / STALL_GAP);
-  for (let i = 0; i < stalls; i++) {
-    const a = (i / stalls) * Math.PI * 2;
-    const x = Math.cos(a) * stallRing;
-    const y = Math.sin(a) * stallRing;
-    if (!inView(view, x, y, Art.STALL_W)) continue;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(a - Math.PI / 2); // picture's "down" (the counter) points at the middle
-    ctx.drawImage(Art.stall(i), -Art.STALL_W / 2, -Art.STALL_H / 2);
-    ctx.restore();
-  }
 }
 
 // ---------- food ----------
@@ -208,9 +120,50 @@ function drawSnake(ctx, snake, look, time, view) {
     ctx.drawImage(Art.bead(look[Math.floor(i / 4) % 2]), p.x - s / 2, p.y - s / 2, s, s);
   }
   if (!inView(view, snake.x, snake.y, r * 3)) return;
+  if (COL.skull) return drawSkull(ctx, snake, r, look[2], time);
   const hs = r * 1.15 * scale * 2;
   ctx.drawImage(Art.bead(look[2]), snake.x - hs / 2, snake.y - hs / 2, hs, hs);
   drawFace(ctx, snake, r, time);
+}
+
+/** Horror head: a skull turned to the heading, its eye sockets burning in the serpent's colour. */
+function drawSkull(ctx, snake, r, glow, time) {
+  const size = (r * SKULL_SIZE * Art.SKULL) / Art.SKULL_R;
+  const k = size / Art.SKULL; // picture px → world px
+  const eye = Art.SKULL_EYES;
+  const turn = Math.sin((snake.want ?? snake.angle) - snake.angle);
+  const burn = 0.8 + 0.2 * Math.sin(time * 9 + snake.id);
+  ctx.save();
+  ctx.translate(snake.x, snake.y);
+  ctx.rotate(snake.angle);
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.drawImage(Art.skull(), -size / 2, -size / 2, size, size);
+  for (const side of [-1, 1]) {
+    const ex = eye.x * k;
+    const ey = side * eye.y * k;
+    ctx.fillStyle = '#050505';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, eye.r * k, eye.r * 0.85 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // the light in the socket leans to the side it is turning to
+    const lx = ex + eye.r * 0.25 * k;
+    const ly = ey + turn * eye.r * 0.35 * k;
+    ctx.globalAlpha = 0.5 * burn;
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, ly, eye.r * 0.9 * k, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(lx, ly, eye.r * 0.42 * k * burn, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Wide soft light along the body while boosting. */
