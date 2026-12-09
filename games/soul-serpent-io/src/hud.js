@@ -7,7 +7,7 @@ import { PARTY_KEYS } from './input.js';
 import { text } from './ui.js';
 
 export const HUD_TOP = 60; // screen px the party HUD lines take at the top
-const PAUSE_ROOM = 56; // screen px at the top right kept for the pause button
+const PAUSE_ROOM = 100; // screen px at the top right kept for the pause and sound buttons
 
 const clock = (t) => `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`;
 

@@ -142,6 +142,7 @@ check(world.food.length === FOOD_COUNT, 'eaten food is replaced');
     for (const [s, br] of brains) if (s.alive) thinkBot(w, s, br, DT);
     step(w, DT);
     for (const e of w.events) {
+      if (e.type !== 'death') continue;
       deaths[e.cause]++;
       bySkill[skills[e.snake.id]]++;
       down.set(e.snake, w.time);
@@ -291,6 +292,7 @@ for (const n of [2, 3, 4]) {
   const prog = readProgress('{"best":120,"played":4,"top3":1}');
   const isBest = recordSolo(prog, { outcome: 'won' }, 150);
   check(isBest && prog.best === 150 && prog.played === 5 && prog.top3 === 2, 'save: a top 3 finish with a longer snake is counted and is a new best');
+  check(readProgress('{"muted":true}').muted === true && readProgress('{"muted":1}').muted === false, 'save: sound off is remembered, only a real true counts');
   const notBest = recordSolo(prog, { outcome: 'lost' }, 90);
   check(!notBest && prog.best === 150 && prog.played === 6 && prog.top3 === 2, 'save: a loss counts as played only');
 }

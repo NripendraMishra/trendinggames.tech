@@ -93,7 +93,7 @@ export function drawTitle(ctx, ui, progress, hot) {
     y += u * 1.6;
   }
   text(ctx, 'Mouse steers · hold click or Space to boost · A D or ← → turn too', cx, y, u * 0.75, COL.hint, 'center', 600);
-  text(ctx, 'Enter: play solo   ·   P: party', cx, y + u * 1.3, u * 0.7, COL.hint, 'center', 500);
+  text(ctx, 'Enter: play solo   ·   P: party   ·   M: sound on / off', cx, y + u * 1.3, u * 0.7, COL.hint, 'center', 500);
   return buttons;
 }
 
@@ -154,10 +154,12 @@ export function drawPause(ctx, ui, hot) {
   ], ui.h * 0.3 + u * 2.6, hot);
 }
 
-/** The small pause button at the top right of the HUD. */
+const CORNER = 36; // px of the round buttons at the top right
+
+/** The small pause button at the top right of the HUD, left of the sound button. */
 export function drawPauseButton(ctx, ui, hot) {
-  const s = 36;
-  const b = { id: 'pause', x: ui.w - s - 10, y: 8, w: s, h: s };
+  const s = CORNER;
+  const b = { id: 'pause', x: ui.w - s * 2 - 18, y: 8, w: s, h: s };
   ctx.fillStyle = COL.buttonSoft;
   ctx.globalAlpha = hot === 'pause' ? 1 : 0.8;
   ctx.beginPath();
@@ -167,6 +169,45 @@ export function drawPauseButton(ctx, ui, hot) {
   ctx.fillStyle = COL.buttonSoftText;
   ctx.fillRect(b.x + s * 0.32, b.y + s * 0.27, s * 0.12, s * 0.46);
   ctx.fillRect(b.x + s * 0.56, b.y + s * 0.27, s * 0.12, s * 0.46);
+  return [b];
+}
+
+/** The sound on / off button in the top right corner. */
+export function drawSoundButton(ctx, ui, muted, hot) {
+  const s = CORNER;
+  const b = { id: 'sound', x: ui.w - s - 10, y: 8, w: s, h: s };
+  ctx.fillStyle = COL.buttonSoft;
+  ctx.globalAlpha = hot === 'sound' ? 1 : 0.8;
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, s, s, 10);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  const x = b.x + s * 0.28;
+  const y = b.y + s / 2;
+  ctx.fillStyle = COL.buttonSoftText;
+  ctx.beginPath(); // a speaker
+  ctx.moveTo(x - s * 0.08, y - s * 0.09);
+  ctx.lineTo(x + s * 0.06, y - s * 0.09);
+  ctx.lineTo(x + s * 0.22, y - s * 0.24);
+  ctx.lineTo(x + s * 0.22, y + s * 0.24);
+  ctx.lineTo(x + s * 0.06, y + s * 0.09);
+  ctx.lineTo(x - s * 0.08, y + s * 0.09);
+  ctx.fill();
+  ctx.strokeStyle = COL.buttonSoftText;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (muted) {
+    ctx.moveTo(x + s * 0.34, y - s * 0.12);
+    ctx.lineTo(x + s * 0.56, y + s * 0.12);
+    ctx.moveTo(x + s * 0.56, y - s * 0.12);
+    ctx.lineTo(x + s * 0.34, y + s * 0.12);
+  } else {
+    ctx.arc(x + s * 0.24, y, s * 0.16, -0.8, 0.8);
+    ctx.moveTo(x + s * 0.24 + s * 0.28 * Math.cos(-0.8), y + s * 0.28 * Math.sin(-0.8));
+    ctx.arc(x + s * 0.24, y, s * 0.28, -0.8, 0.8);
+  }
+  ctx.stroke();
   return [b];
 }
 

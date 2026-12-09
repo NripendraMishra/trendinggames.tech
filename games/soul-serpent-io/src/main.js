@@ -1,15 +1,18 @@
-// The page: which screen shows (title, party setup, play, pause, result), input → controls, the camera, drawing.
-// Behind the title and the setup a demo match runs, a bot at the player's controls.
+// The page: which screen shows (title, party setup, play, pause, result), input → controls, the camera, drawing,
+// and handing the sim's events to the feel (fx.js) and the sound (sound.js).
+// Behind the title and the setup a demo match runs, a bot at the player's controls (no sounds but the music).
 import './style.css';
 import { TXT } from './theme.js';
 import { DT, radiusOf } from './sim.js';
 import { SOLO_TIME } from './match.js';
 import { createGame, updateGame, MAX_PLAYERS } from './game.js';
 import { SKILLS, createBrain, thinkBot } from './bots.js';
-import { drawWorld, toScreen } from './render.js';
+import { drawWorld, toScreen, worldTransform } from './render.js';
 import { createInput, soloControl, partyControl } from './input.js';
 import { drawHud, colorOf, HUD_TOP } from './hud.js';
-import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoloResult, drawPartyResult } from './ui.js';
+import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoundButton, drawSoloResult, drawPartyResult } from './ui.js';
+import { createFx, fxEvents, updateFx, drawFx, drawWords, shakeOffset } from './fx.js';
+import * as Sound from './sound.js';
 import { loadProgress, saveProgress, recordSolo } from './save.js';
 
 const canvas = document.getElementById('game');
@@ -17,6 +20,8 @@ const ctx = canvas.getContext('2d');
 const ui = { w: 0, h: 0, dpr: 1 };
 const input = createInput(canvas);
 const progress = loadProgress(TXT.saveKey);
+Sound.setMuted(progress.muted);
+const TICK_FROM = 10; // seconds left in a solo match when the clock starts ticking
 const FRAME_MARGIN = 260; // world px kept around the players in the party camera
 const CAM_LAG = 0.12; // seconds: the camera trails the head a little
 const RESULT_DELAY = 1.4; // seconds between the match ending and the result card (to see what happened)
@@ -33,6 +38,8 @@ let pointer = null;
 const cam = { x: 0, y: 0, z: 1 };
 let acc = 0;
 let frozen = false; // DEV: stop the sim for screenshots
+let fx = createFx();
+let lastSecond = null; // the clock's last whole second, for the ticks
 
 function resize() {
   ui.dpr = Math.min(devicePixelRatio || 1, 2);
@@ -47,14 +54,17 @@ resize();
 // ---------- screens ----------
 function showDemo() {
   game = createGame(1, Date.now() % 100000);
+  fx = createFx();
   demoBrain = createBrain(SKILLS[2], game.world.random);
   aimCamera(1);
 }
 
 function startMatch(players) {
   game = createGame(players, Date.now() % 100000);
+  fx = createFx();
   Object.assign(input, { mouseDown: false });
   overFor = 0;
+  lastSecond = null;
   screen = 'play';
   aimCamera(1);
 }
@@ -66,6 +76,7 @@ function toMenu() {
 
 /** What each button (and its key) does. */
 function press(id) {
+  if (id !== 'sound') Sound.click();
   if (id === 'solo') startMatch(1);
   else if (id === 'party') screen = 'setup';
   else if (id.startsWith('n')) partySize = Number(id.slice(1));
@@ -74,6 +85,13 @@ function press(id) {
   else if (id === 'pause') screen = 'pause';
   else if (id === 'resume') screen = 'play';
   else if (id === 'restart' || id === 'again') startMatch(game.playerCount);
+  else if (id === 'sound') toggleSound();
+}
+
+function toggleSound() {
+  progress.muted = !progress.muted;
+  Sound.setMuted(progress.muted);
+  saveProgress(TXT.saveKey, progress);
 }
 
 const KEYS = {
@@ -84,6 +102,7 @@ const KEYS = {
   result: { Enter: 'again', Escape: 'menu' },
 };
 addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) return toggleSound();
   const id = KEYS[screen][e.code];
   if (!id || e.repeat) return;
   if (id === 'n4' && MAX_PLAYERS < 4) return;
@@ -98,8 +117,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => (pointer = { x: e.clientX, y: e.clientY }));
 
 // ---------- camera ----------
-/** Solo zoom: the short side of the screen shows about 760 world px, and a bit more as the snake grows. */
-const soloZoom = (snake) => (Math.min(ui.w, ui.h) / 760) * (1 / (1 + (radiusOf(snake.mass) - radiusOf(10)) * 0.04));
+/** Solo zoom: the short side of the screen shows about 640 world px, and a bit more as the snake grows. */
+const soloZoom = (snake) => (Math.min(ui.w, ui.h) / 640) * (1 / (1 + (radiusOf(snake.mass) - radiusOf(10)) * 0.04));
 
 /** k = how far the camera moves to its target this frame (1 = jump there). */
 function aimCamera(k) {
@@ -134,7 +153,12 @@ function update(dt) {
   const playing = screen === 'play' || screen === 'result';
   const controls = playing ? playerControls() : demoControls();
   const world = game.world;
+  const wasOver = game.match.over;
+  const hadRound = !!game.match.roundResult;
   updateGame(game, dt, controls);
+  fxEvents(fx, world.events, game.players, playing);
+  updateFx(fx, dt, game.players);
+  if (playing) matchSounds(world, wasOver, hadRound);
   // a new round is a new world: the camera jumps to it instead of gliding across
   aimCamera(game.world === world ? 1 - Math.exp(-dt / CAM_LAG) : 1);
   if (!playing) {
@@ -144,6 +168,17 @@ function update(dt) {
   if (!game.match.over || screen === 'result') return;
   overFor += dt;
   if (overFor >= RESULT_DELAY) finishMatch();
+}
+
+/** The sounds of a real match: events, the last seconds' ticks, round and match ends. */
+function matchSounds(world, wasOver, hadRound) {
+  const { match } = game;
+  Sound.soundEvents(world.events, game.players, cam, world.time);
+  const second = Math.ceil(match.timeLeft);
+  if (game.mode === 'solo' && !match.over && second !== lastSecond && second <= TICK_FROM && second > 0) Sound.tick(second <= 3);
+  lastSecond = second;
+  if (!wasOver && match.over) Sound.matchEnd(game.mode === 'solo' ? match.outcome : 'party');
+  else if (!hadRound && match.roundResult && !match.over) Sound.matchEnd('survived');
 }
 
 function playerControls() {
@@ -173,12 +208,20 @@ function finishMatch() {
 
 // ---------- draw ----------
 function draw() {
-  drawWorld(ctx, game.world, cam, ui.w, ui.h, ui.dpr);
-  if (screen === 'title') buttons = drawTitle(ctx, ui, progress, hot);
+  // the shake moves the camera for this frame only
+  const shake = shakeOffset(fx, performance.now() / 1000);
+  const view = { ...cam, x: cam.x + shake.x / cam.z, y: cam.y + shake.y / cam.z };
+  drawWorld(ctx, game.world, view, ui.w, ui.h, ui.dpr);
+  worldTransform(ctx, view, ui.w, ui.h, ui.dpr);
+  drawFx(ctx, fx);
+  ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
+  drawWords(ctx, fx, (x, y) => toScreen(view, ui.w, ui.h, x, y));
+  Sound.soundFrame(screen === 'play' && game.players.some((p) => p.alive && p.boosting), screen === 'pause');
+  if (screen === 'title') buttons = [...drawTitle(ctx, ui, progress, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
   else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, hot) // player i has look i;
   else {
     drawHud(ctx, ui, game, (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z);
-    if (screen === 'play') buttons = drawPauseButton(ctx, ui, hot);
+    if (screen === 'play') buttons = [...drawPauseButton(ctx, ui, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
     else if (screen === 'pause') buttons = drawPause(ctx, ui, hot);
     else if (game.mode === 'solo') buttons = drawSoloResult(ctx, ui, result, hot);
     else buttons = drawPartyResult(ctx, ui, game.match, colorOf, hot);

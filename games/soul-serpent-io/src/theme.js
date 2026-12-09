@@ -8,10 +8,28 @@ export const HORROR = typeof document !== 'undefined' && document.documentElemen
 
 const CLASSIC = {
   col: {
-    ground: '#e9c98a',
-    groundDot: '#d9b373',
-    outside: '#b98a4e',
-    edge: '#b5452b',
+    ground: '#f0d49c',
+    groundDot: '#dcb877', // sand speckles
+    outside: '#5f9a3c', // grass around the fair ground
+    outsideDot: '#4d8530',
+    edge: '#8a5a2b', // the rope fence
+    shadow: 'rgba(80,40,10,0.18)', // under the snakes
+    puff: 'rgba(222,186,124,0.9)', // dust behind a boosting snake
+    // the fair: rangoli on the ground, bunting with lights on the fence, stalls outside
+    decor: {
+      rangoli: ['#ff4d6d', '#ffd23f', '#2ec4b6', '#5b8cff', '#c86bfa', '#ffffff', '#ff8c42'],
+      bunting: ['#ff4d6d', '#ffd23f', '#2ec4b6', '#5b8cff', '#ff8c42'],
+      bulb: '#fff1a8',
+      post: '#6b4423',
+      stalls: [
+        ['#e63946', '#fff4e0'],
+        ['#ffb703', '#fff4e0'],
+        ['#2a9d8f', '#fff4e0'],
+        ['#7b2cbf', '#ffd60a'],
+        ['#ef476f', '#ffd166'],
+      ],
+      wood: '#9c6b3c',
+    },
     // snake looks: [stripe A, stripe B, head]; look 0 = the player
     snakes: [
       ['#f06b3c', '#ffd25a', '#f06b3c'],
@@ -25,6 +43,13 @@ const CLASSIC = {
     ],
     eye: '#ffffff',
     pupil: '#1c1410',
+    // small food = marigold flowers (petal, centre); big food = laddoos; drops = shiny beads in these colours
+    petals: [
+      ['#ff9f1c', '#c4500b'],
+      ['#ffd23f', '#d97a00'],
+      ['#ff7b00', '#a33b00'],
+    ],
+    laddoo: '#f6a33c',
     food: ['#ff5d7a', '#ffb02e', '#7ad35b', '#3fb6ff', '#c77dff', '#ffffff'],
     foodGlow: null,
     hud: '#3a2414',
@@ -60,7 +85,11 @@ const HORROR_LOOK = {
     ground: '#12161b',
     groundDot: '#1d242c',
     outside: '#07080a',
+    outsideDot: '#0d0f12',
     edge: '#6e1c1c',
+    shadow: null,
+    puff: 'rgba(170,215,235,0.6)',
+    decor: null, // the graveyard comes in step 6
     snakes: [
       ['rgba(175,225,255,0.85)', 'rgba(120,170,205,0.85)', 'rgba(200,238,255,0.95)'],
       ['rgba(150,255,190,0.75)', 'rgba(90,190,130,0.75)', 'rgba(185,255,210,0.9)'],
@@ -71,6 +100,8 @@ const HORROR_LOOK = {
     ],
     eye: '#d8fff4',
     pupil: '#3cffb0',
+    petals: null, // souls, not flowers
+    laddoo: null,
     food: ['#7cf5ff', '#9dffcf', '#d7b8ff', '#ffffff'],
     foodGlow: 'rgba(120,240,255,0.25)',
     hud: '#c9d6e0',
@@ -104,3 +135,13 @@ const HORROR_LOOK = {
 const THEME = HORROR ? HORROR_LOOK : CLASSIC;
 export const COL = THEME.col;
 export const TXT = THEME.txt;
+
+/**
+ * A snake's colours [stripe A, stripe B, head]. Players (look 0 to players - 1) own their looks; bots share the
+ * rest, so no bot ever wears a player's colours however many snakes there are.
+ */
+export function looksOf(snake, players) {
+  const n = COL.snakes.length;
+  if (snake.look < players) return COL.snakes[snake.look % n];
+  return COL.snakes[players + ((snake.look - players) % (n - players))];
+}

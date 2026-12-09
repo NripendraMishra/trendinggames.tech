@@ -1,14 +1,14 @@
-// What the browser remembers between visits (solo only; party keeps no save): the best length, how many solo
-// matches were played, and how many ended in the top 3.
+// What the browser remembers between visits: the best solo length, how many solo matches were played and how many
+// ended in the top 3 (party keeps no record), and whether the sound is off.
 
 /** A clean progress from whatever was stored (anything broken or missing counts as 0). */
 export function readProgress(raw) {
-  const fresh = { best: 0, played: 0, top3: 0 };
+  const fresh = { best: 0, played: 0, top3: 0, muted: false };
   try {
     const saved = JSON.parse(raw);
     if (!saved || typeof saved !== 'object') return fresh;
     const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
-    return { best: count(saved.best), played: count(saved.played), top3: count(saved.top3) };
+    return { best: count(saved.best), played: count(saved.played), top3: count(saved.top3), muted: saved.muted === true };
   } catch {
     return fresh;
   }

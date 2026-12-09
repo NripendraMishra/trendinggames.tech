@@ -47,6 +47,7 @@ function buildRound(game) {
     const bot = addSnake(world, { ...spawnPoint(world), look: players.length + i, mass: 10 + Math.floor(world.random() * 30) });
     brains.set(bot, createBrain(SKILLS[skill], world.random));
   });
+  world.players = n; // looks 0 to n - 1 are the players' (the view keeps them for players only)
   Object.assign(game, { world, players, brains, downAt: new Map(), breakTime: 0 });
 }
 

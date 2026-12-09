@@ -55,7 +55,7 @@ export const radiusOf = (mass) => 9 + Math.sqrt(mass) * 0.9;
 
 /** radius = the arena's size in world px; foodCount = how much food lies about (kept topped up). */
 export function createWorld(seed = 1, { radius = ARENA_RADIUS, foodCount = FOOD_COUNT } = {}) {
-  // events: what happened in the last step (deaths), for the view and the match; cleared every step
+  // events: what happened in the last step (eats, deaths), for the view, sound and the match; cleared every step
   const world = { random: createRandom(seed), radius, time: 0, snakes: [], food: [], events: [] };
   for (let i = 0; i < foodCount; i++) world.food.push(newFood(world));
   return world;
@@ -288,6 +288,7 @@ function eat(world, snake, dt) {
     const d = Math.sqrt(d2);
     if (d < head + EAT_REACH + f.r) {
       snake.mass += f.value;
+      world.events.push({ type: 'eat', snake, value: f.value, x: f.x, y: f.y, hue: f.hue });
       world.food[i] = f.drop ? null : newFood(world); // dropped crumbs are not replaced
       continue;
     }
