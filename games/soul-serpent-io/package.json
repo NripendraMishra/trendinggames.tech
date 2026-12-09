@@ -11,7 +11,7 @@
     "check-room": "node scripts/check-room.js",
     "check-net": "node scripts/check-net.js",
     "load-test": "node scripts/load-test.js",
-    "server": "node server/index.js"
+    "server": "node server/main.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"

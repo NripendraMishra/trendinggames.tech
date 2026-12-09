@@ -1,8 +1,7 @@
 // The online server: a WebSocket endpoint at PATH, the lobby, and one clock that steps every room 60 times a second
 // and sends each room's snapshot every SEND_EVERY steps. One connection = one snake.
-// Run: node server/index.js [port]   (default 8790; nginx passes wss://trendinggames.tech/soul-serpent-ws here)
+// Run: node server/main.js [port]   (default 8790; nginx passes wss://trendinggames.tech/soul-serpent-ws here)
 import http from 'node:http';
-import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { DT } from '../src/sim.js';
 import { PATH, SEND_EVERY, readMessage } from '../src/protocol.js';
@@ -129,9 +128,4 @@ function send(socket, msg) {
   if (socket.readyState !== socket.OPEN) return;
   if (socket.bufferedAmount > MAX_BACKLOG) return socket.terminate();
   socket.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { port } = await startServer(Number(process.argv[2]) || 8790);
-  console.log(`soul serpent server on 127.0.0.1:${port}${PATH}`);
 }
