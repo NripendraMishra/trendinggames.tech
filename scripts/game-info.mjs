@@ -15,6 +15,7 @@ export const GAME_INFO = {
       'Steer your snake round a round arena and eat the food lying about: every bite makes you longer. Snakes that die turn into a trail of food, so big kills mean big meals.',
       'Run your head into another snake\'s body, or into the edge of the arena, and you die. Your own body is safe. Head to head, the shorter snake dies; the same length, both do.',
       'Boost to go faster. It costs length: you leave a trail of crumbs behind you while you boost, and a very short snake cannot boost at all.',
+      'Online: pick a name and join a room of 12 snakes with real players from anywhere. Computer snakes fill the empty places and step aside the moment a player arrives. There is no clock: grow as long as you can, climb the top-10 list, and when you die, play again in the same room.',
       'Solo: one life, 3 minutes, against 11 computer snakes. Die and you lose. Alive when the clock runs out and you are ranked by length: finish in the top 3 to win.',
       'Party: 2 to 4 players on one screen, plus 4 computer snakes. Each round lasts 2 minutes and goes to the last player alive, or to the longest player when time runs out. The first to win 2 rounds wins the match.',
     ],
@@ -25,14 +26,14 @@ export const GAME_INFO = {
       ['Party keys', 'P1: A D turn, W boost · P2: ← → and ↑ · P3: J L and I · P4: Numpad 4 6 and 8'],
       ['Party on a phone', 'each player gets half the screen (2 players) or a corner (3 or 4): touch the left or right of yours to turn, both to boost'],
       ['Gamepads', 'one per player: the stick steers, A or the right trigger boosts'],
-      ['P or Esc', 'pause'],
+      ['P or Esc', 'pause (solo and party; an online room never stops)'],
       ['M', 'sound on / off'],
     ],
     horror: {
       h1: 'Soul Serpent .io – Free Horror Snake Game',
       intro: [
         'Soul Serpent .io is a free horror snake game you play online in your browser, on phone or PC. Your serpent has a skull for a head, and it hunts glowing souls in a graveyard at night, among gravestones, crosses, bones and candles. Eat, grow and cut off the other serpents before their coils take you. No download, no sign-up.',
-        'It is a snake .io game with a scary twist: fog rolls over the graves, lightning flashes and the fence of the dead closes the arena in. Play solo against 11 computer serpents in 3-minute matches, or play with up to 4 friends on one screen or one phone.',
+        'It is a snake .io game with a scary twist: fog rolls over the graves, lightning flashes and the fence of the dead closes the arena in. Play online against real players, solo against 11 computer serpents in 3-minute matches, or with up to 4 friends on one screen or one phone.',
       ],
       effects: [
         'A graveyard at night: gravestones, crosses, bones and flickering candles, dead trees and tombs outside a spiked iron fence.',
@@ -45,7 +46,8 @@ export const GAME_INFO = {
         'Prefer it bright? Snake Mela .io is the same snake game on a colourful village fair ground, with sweets to eat and no scares.',
       faq: [
         ['Is Soul Serpent .io free?', 'Yes. It is a free online snake game. There is nothing to download and no account to create.'],
-        ['Can I play with friends?', 'Yes, on one device: party mode is for 2 to 4 players on one keyboard, with gamepads, or on one phone. It is not an online multiplayer game: you play against computer serpents and the friends next to you.'],
+        ['Is Soul Serpent .io online multiplayer?', 'Yes. Play Online puts you in a room of 12 serpents with real players from anywhere, under the name you pick. When few people are online, computer serpents fill the room, and each one leaves as soon as a real player joins.'],
+        ['Can I play with friends?', 'Yes, two ways. Press Play Online at the same time and you usually land in the same room, because new players are sent to the busiest room first. Or play party mode: 2 to 4 players on one keyboard, with gamepads, or on one phone.'],
         ['Can I play it on my phone?', 'Yes. Drag anywhere to steer and hold the BOOST button to speed up. In party mode each player gets a part of the screen. Turn the sound up for the full effect.'],
         ['How scary is it?', 'It has a dark graveyard, creepy sounds and a jump scare when you die. It may be too scary for young children.'],
         ['How do I get long fast?', 'Cut in front of a bigger snake so its head hits your body: it dies and turns into a trail of food for you. Boost only when it wins you something, because boosting costs length.'],
@@ -60,6 +62,7 @@ export const GAME_INFO = {
       'Steer your snake round a round arena and eat the food lying about: every bite makes you longer. Snakes that die turn into a trail of food, so big kills mean big meals.',
       'Run your head into another snake\'s body, or into the edge of the arena, and you die. Your own body is safe. Head to head, the shorter snake dies; the same length, both do.',
       'Boost to go faster. It costs length: you leave a trail of crumbs behind you while you boost, and a very short snake cannot boost at all.',
+      'Online: pick a name and join a room of 12 snakes with real players from anywhere. Computer snakes fill the empty places and step aside the moment a player arrives. There is no clock: grow as long as you can, climb the top-10 list, and when you die, play again in the same room.',
       'Solo: one life, 3 minutes, against 11 computer snakes. Die and you lose. Alive when the clock runs out and you are ranked by length: finish in the top 3 to win.',
       'Party: 2 to 4 players on one screen, plus 4 computer snakes. Each round lasts 2 minutes and goes to the last player alive, or to the longest player when time runs out. The first to win 2 rounds wins the match.',
     ],
@@ -70,20 +73,21 @@ export const GAME_INFO = {
       ['Party keys', 'P1: A D turn, W boost · P2: ← → and ↑ · P3: J L and I · P4: Numpad 4 6 and 8'],
       ['Party on a phone', 'each player gets half the screen (2 players) or a corner (3 or 4): touch the left or right of yours to turn, both to boost'],
       ['Gamepads', 'one per player: the stick steers, A or the right trigger boosts'],
-      ['P or Esc', 'pause'],
+      ['P or Esc', 'pause (solo and party; an online room never stops)'],
       ['M', 'sound on / off'],
     ],
     normal: {
       h1: 'Snake Mela .io – Free Snake Game Online',
       intro: [
         'Snake Mela .io is a free snake game you play online in your browser, on phone or PC. Slither round a colourful village fair ground, eat sweets, grow long and cut off the other snakes. No download, no sign-up.',
-        'It is a snake .io game for quick, fun matches: 3 minutes solo against 11 computer snakes, with rangoli on the ground and fair stalls and bunting round the arena. Or play with up to 4 friends on one screen or one phone in party mode.',
+        'It is a snake .io game with rangoli on the ground and fair stalls and bunting round the arena. Play online against real players, 3-minute solo matches against 11 computer snakes, or party mode with up to 4 friends on one screen or one phone.',
       ],
       versions:
         'Snake Mela .io also comes as a horror game: Soul Serpent .io is the same snake game in a graveyard at night, with skull-headed serpents, fog, lightning and a jump scare when you die.',
       faq: [
         ['Is Snake Mela .io free?', 'Yes. It is a free online snake game. There is nothing to download and no account to create.'],
-        ['Can I play with friends?', 'Yes, on one device: party mode is for 2 to 4 players on one keyboard, with gamepads, or on one phone. It is not an online multiplayer game: you play against computer snakes and the friends next to you.'],
+        ['Is Snake Mela .io online multiplayer?', 'Yes. Play Online puts you in a room of 12 snakes with real players from anywhere, under the name you pick. When few people are online, computer snakes fill the room, and each one leaves as soon as a real player joins.'],
+        ['Can I play with friends?', 'Yes, two ways. Press Play Online at the same time and you usually land in the same room, because new players are sent to the busiest room first. Or play party mode: 2 to 4 players on one keyboard, with gamepads, or on one phone.'],
         ['Can I play Snake Mela on my phone?', 'Yes. Drag anywhere to steer and hold the BOOST button to speed up. In party mode each player gets a part of the screen.'],
         ['How do I get long fast?', 'Cut in front of a bigger snake so its head hits your body: it dies and turns into a trail of food for you. Boost only when it wins you something, because boosting costs length.'],
         ['How do I win a solo match?', 'Stay alive for the 3 minutes and finish in the top 3 by length. If you die, the match is lost.'],

@@ -148,6 +148,7 @@ function watchConnecting() {
   if (link.status !== 'failed') return;
   const { isFull } = link;
   link = null;
+  Track.onlineUnavailable(isFull);
   startMatch(1);
   showNotice(isFull ? 'Online rooms are full right now. Playing against bots.' : 'Online play is not available right now. Playing against bots.');
 }
@@ -162,6 +163,7 @@ function startOnline() {
   screen = 'play';
   if (HORROR) Scare.reset();
   aimCamera(1);
+  Track.onlineStart();
 }
 
 /** An online life: it ends when your snake dies (or the link breaks). waiting = asked to play again, not back yet. */
@@ -191,7 +193,10 @@ function updateOnline(dt) {
   const you = game.players[0];
   const control = screen === 'play' && you.alive ? soloControl(input, toScreen(cam, ui.w, ui.h, you.x, you.y), you.angle, ui) : { angle: null, boost: false };
   Connection.step(link, dt, control);
-  if (match.isWaiting && you.alive) Object.assign(match, { isWaiting: false, bornAt: performance.now() });
+  if (match.isWaiting && you.alive) {
+    Object.assign(match, { isWaiting: false, bornAt: performance.now() });
+    Track.onlineStart();
+  }
   const wasOver = match.over;
   if (!match.over && !match.isWaiting && (!you.alive || link.status === 'lost')) Object.assign(match, { over: true, outcome: 'lost' });
   if (you.alive && !match.over) match.bestRank = Math.min(match.bestRank ?? Infinity, rankOf(world, you));
@@ -223,6 +228,7 @@ function finishOnline() {
     of: world.snakes.length,
     time: (performance.now() - match.bornAt) / 1000,
   };
+  Track.onlineEnd(result);
 }
 
 function pause() {
