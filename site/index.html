@@ -123,11 +123,34 @@
         font-size: 18px;
         max-width: 560px;
       }
+      .shelf {
+        padding-bottom: 44px;
+      }
+      .shelf-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 16px;
+        margin-bottom: 14px;
+      }
+      .shelf-head h2 {
+        margin: 0;
+        font-size: 25px;
+        letter-spacing: -0.01em;
+      }
+      .shelf-head a {
+        color: var(--gold);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .shelf-head a:hover {
+        text-decoration: underline;
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
         gap: 20px;
-        padding-bottom: 48px;
       }
       .card {
         display: flex;
@@ -189,7 +212,7 @@
         padding: 16px 18px 18px;
         flex: 1;
       }
-      .body h2 {
+      .body h3 {
         margin: 0;
         font-size: 21px;
       }
@@ -230,7 +253,7 @@
         border-style: dashed;
         background: transparent;
       }
-      .soon h2 {
+      .soon h3 {
         margin: 0 0 6px;
         font-size: 19px;
       }
@@ -318,186 +341,214 @@
         <p>Quick snake .io, puzzle, driving, kart and cricket games that play great on your phone and computer, many with a scary horror version. Short rounds and instant restarts make them addictive: tap a game and you are playing in seconds.</p>
       </section>
 
-      <section class="grid" aria-label="Games">
-        <a class="card horror" href="/soul-serpent-io/">
-          <div class="thumb">
-            <img src="/img/soul-serpent-io.jpg" width="640" height="360" alt="Soul Serpent .io: skull-headed serpents in a graveyard at night, one bursting into glowing souls after a kill, among gravestones and candles" />
-            <span class="badge horror">New</span>
-          </div>
-          <div class="body">
-            <h2>Soul Serpent .io</h2>
-            <p>A horror snake .io game in a graveyard at night. Eat souls, grow long and cut off the other serpents, online against real players or with up to 4 friends on one screen. Die, and something lunges…</p>
-            <div class="tags"><span>Horror</span><span>.io</span><span>Online</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+      <section class="shelf" aria-labelledby="shelf-io">
+        <div class="shelf-head">
+          <h2 id="shelf-io">Online &amp; .io games</h2>
+        </div>
+        <div class="grid">
+            <a class="card horror" href="/soul-serpent-io/">
+              <div class="thumb">
+                <img src="/img/soul-serpent-io.jpg" width="640" height="360" alt="Soul Serpent .io: skull-headed serpents in a graveyard at night, one bursting into glowing souls after a kill, among gravestones and candles" />
+                <span class="badge horror">New</span>
+              </div>
+              <div class="body">
+                <h3>Soul Serpent .io</h3>
+                <p>A horror snake .io game in a graveyard at night. Eat souls, grow long and cut off the other serpents, online against real players or with up to 4 friends on one screen. Die, and something lunges…</p>
+                <div class="tags"><span>Horror</span><span>.io</span><span>Online</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card" href="/snake-mela-io/">
-          <div class="thumb">
-            <img src="/img/snake-mela-io.jpg" width="640" height="360" alt="Snake Mela .io: long striped snakes on a sandy fair ground with colourful rangoli, a fair stall and bunting at the edge" />
-          </div>
-          <div class="body">
-            <h2>Snake Mela .io</h2>
-            <p>The snake .io game at a village fair. Eat sweets, grow long and cut off rival snakes online against real players, in 3-minute solo matches, or with up to 4 friends on one screen.</p>
-            <div class="tags"><span>.io</span><span>Snake</span><span>Online</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card" href="/snake-mela-io/">
+              <div class="thumb">
+                <img src="/img/snake-mela-io.jpg" width="640" height="360" alt="Snake Mela .io: long striped snakes on a sandy fair ground with colourful rangoli, a fair stall and bunting at the edge" />
+              </div>
+              <div class="body">
+                <h3>Snake Mela .io</h3>
+                <p>The snake .io game at a village fair. Eat sweets, grow long and cut off rival snakes online against real players, in 3-minute solo matches, or with up to 4 friends on one screen.</p>
+                <div class="tags"><span>.io</span><span>Snake</span><span>Online</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card horror" href="/midnight-wicket/">
-          <div class="thumb">
-            <img src="/img/midnight-wicket.jpg" width="640" height="360" alt="Midnight Wicket: a batsman at the crease at midnight on a cremation ground, a ghost bowler running in past burning pyres under a full moon" />
-            <span class="badge horror">Horror</span>
-          </div>
-          <div class="body">
-            <h2>Midnight Wicket</h2>
-            <p>Bat at midnight on a cremation ground against five ghost bowlers. One tap per ball: time it for a six, chase the target, and don't lose your head…</p>
-            <div class="tags"><span>Horror</span><span>Cricket</span><span>10 overs</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card" href="/kart-clash/">
+              <div class="thumb">
+                <img src="/img/kart-clash.jpg" width="640" height="360" alt="Kart Clash .io: colourful karts bumping on an icy arena round a ring of tyres, with a KNOCKOUT message and a leaderboard" />
+              </div>
+              <div class="body">
+                <h3>Kart Clash .io</h3>
+                <p>Drift, boost and bump seven rival karts in fast 3-minute arena battles. Grab power-ups, knock karts out and finish in the top 3. Paint your kart in the garage!</p>
+                <div class="tags"><span>.io</span><span>Action</span><span>8 arenas</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card" href="/kart-clash/">
-          <div class="thumb">
-            <img src="/img/kart-clash.jpg" width="640" height="360" alt="Kart Clash .io: colourful karts bumping on an icy arena round a ring of tyres, with a KNOCKOUT message and a leaderboard" />
-          </div>
-          <div class="body">
-            <h2>Kart Clash .io</h2>
-            <p>Drift, boost and bump seven rival karts in fast 3-minute arena battles. Grab power-ups, knock karts out and finish in the top 3. Paint your kart in the garage!</p>
-            <div class="tags"><span>.io</span><span>Action</span><span>8 arenas</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card horror" href="/kart-clash/horror/">
+              <div class="thumb">
+                <img src="/img/kart-clash-horror.jpg" width="640" height="360" alt="Kart Clash .io Horror: karts in a dark abandoned arena at midnight, lit by headlights, with blood stains and bones on the floor" />
+                <span class="badge horror">Horror</span>
+              </div>
+              <div class="body">
+                <h3>Kart Clash .io Horror</h3>
+                <p>The same kart battles in an abandoned arena at midnight: broken floodlights, graves and a crowd of skeletons. Finish outside the top 3, and the dead driver comes for you…</p>
+                <div class="tags"><span>Horror</span><span>.io</span><span>8 arenas</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
+        </div>
+      </section>
 
-        <a class="card horror" href="/kart-clash/horror/">
-          <div class="thumb">
-            <img src="/img/kart-clash-horror.jpg" width="640" height="360" alt="Kart Clash .io Horror: karts in a dark abandoned arena at midnight, lit by headlights, with blood stains and bones on the floor" />
-            <span class="badge horror">Horror</span>
-          </div>
-          <div class="body">
-            <h2>Kart Clash .io Horror</h2>
-            <p>The same kart battles in an abandoned arena at midnight: broken floodlights, graves and a crowd of skeletons. Finish outside the top 3, and the dead driver comes for you…</p>
-            <div class="tags"><span>Horror</span><span>.io</span><span>8 arenas</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+      <section class="shelf" aria-labelledby="shelf-sports">
+        <div class="shelf-head">
+          <h2 id="shelf-sports">Sports games</h2>
+        </div>
+        <div class="grid">
+            <a class="card horror" href="/midnight-wicket/">
+              <div class="thumb">
+                <img src="/img/midnight-wicket.jpg" width="640" height="360" alt="Midnight Wicket: a batsman at the crease at midnight on a cremation ground, a ghost bowler running in past burning pyres under a full moon" />
+                <span class="badge horror">Horror</span>
+              </div>
+              <div class="body">
+                <h3>Midnight Wicket</h3>
+                <p>Bat at midnight on a cremation ground against five ghost bowlers. One tap per ball: time it for a six, chase the target, and don't lose your head…</p>
+                <div class="tags"><span>Horror</span><span>Cricket</span><span>10 overs</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
+        </div>
+      </section>
 
-        <a class="card" href="/pumpkin-patch-merge/">
-          <div class="thumb">
-            <img src="/img/pumpkin-patch-merge.jpg" width="640" height="360" alt="Pumpkin Patch Merge: a wooden garden bed full of seeds, sprouts, blossoms and pumpkins, with order cards and a seed bag" />
-          </div>
-          <div class="body">
-            <h2>Pumpkin Patch Merge</h2>
-            <p>Merge seeds into sprouts, vines, blossoms and prize pumpkins, and fill the orders before seeds rain onto a full patch. Earn coins and decorate your farm!</p>
-            <div class="tags"><span>Merge</span><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+      <section class="shelf" aria-labelledby="shelf-puzzle">
+        <div class="shelf-head">
+          <h2 id="shelf-puzzle">Puzzle games</h2>
+          <a href="/puzzle-games/">All puzzle games →</a>
+        </div>
+        <div class="grid">
+            <a class="card" href="/pumpkin-patch-merge/">
+              <div class="thumb">
+                <img src="/img/pumpkin-patch-merge.jpg" width="640" height="360" alt="Pumpkin Patch Merge: a wooden garden bed full of seeds, sprouts, blossoms and pumpkins, with order cards and a seed bag" />
+              </div>
+              <div class="body">
+                <h3>Pumpkin Patch Merge</h3>
+                <p>Merge seeds into sprouts, vines, blossoms and prize pumpkins, and fill the orders before seeds rain onto a full patch. Earn coins and decorate your farm!</p>
+                <div class="tags"><span>Merge</span><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card horror" href="/pumpkin-patch-merge/horror/">
-          <div class="thumb">
-            <img src="/img/pumpkin-patch-merge-horror.jpg" width="640" height="360" alt="Pumpkin Patch Merge Horror: carved glowing pumpkins and gravestones in a patch in a moonlit graveyard" />
-            <span class="badge horror">Horror</span>
-          </div>
-          <div class="body">
-            <h2>Pumpkin Patch Merge Horror</h2>
-            <p>The same merge puzzle, in a graveyard at midnight. Grow carved pumpkins between the gravestones. Let the patch fill up, and something rises from the soil…</p>
-            <div class="tags"><span>Horror</span><span>Merge</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card horror" href="/pumpkin-patch-merge/horror/">
+              <div class="thumb">
+                <img src="/img/pumpkin-patch-merge-horror.jpg" width="640" height="360" alt="Pumpkin Patch Merge Horror: carved glowing pumpkins and gravestones in a patch in a moonlit graveyard" />
+                <span class="badge horror">Horror</span>
+              </div>
+              <div class="body">
+                <h3>Pumpkin Patch Merge Horror</h3>
+                <p>The same merge puzzle, in a graveyard at midnight. Grow carved pumpkins between the gravestones. Let the patch fill up, and something rises from the soil…</p>
+                <div class="tags"><span>Horror</span><span>Merge</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card" href="/spice-belt/">
-          <div class="thumb">
-            <img src="/img/spice-belt.jpg" width="640" height="360" alt="Spice Belt: jars of haldi, mirchi and dhaniya riding conveyor belts over a bridge to their boxes" />
-          </div>
-          <div class="body">
-            <h2>Spice Belt</h2>
-            <p>Spice jars ride the conveyor belt. Flip the switches and send every jar to the right box before the belt speeds up!</p>
-            <div class="tags"><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card" href="/spice-belt/">
+              <div class="thumb">
+                <img src="/img/spice-belt.jpg" width="640" height="360" alt="Spice Belt: jars of haldi, mirchi and dhaniya riding conveyor belts over a bridge to their boxes" />
+              </div>
+              <div class="body">
+                <h3>Spice Belt</h3>
+                <p>Spice jars ride the conveyor belt. Flip the switches and send every jar to the right box before the belt speeds up!</p>
+                <div class="tags"><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card" href="/tractor-haul/">
-          <div class="thumb">
-            <img src="/img/tractor-haul.jpg" width="640" height="360" alt="Tractor Haul: a red tractor pulling a trailer of pumpkins over a wobbly plank bridge" />
-          </div>
-          <div class="body">
-            <h2>Tractor Haul</h2>
-            <p>Drive your tractor over bumpy hills and shaky bridges to the barn. Too fast and the pumpkins crack: deliver them whole!</p>
-            <div class="tags"><span>Driving</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card" href="/rickshaw-jam/">
+              <div class="thumb">
+                <img src="/img/rickshaw-jam.jpg" width="640" height="360" alt="Rickshaw Jam: a grid full of colourful auto-rickshaws in a traffic jam" />
+              </div>
+              <div class="body">
+                <h3>Rickshaw Jam</h3>
+                <p>Clear the traffic jam! Tap each auto-rickshaw to drive it out, but pick the order well: a crash costs you a heart.</p>
+                <div class="tags"><span>Puzzle</span><span>30 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card horror" href="/tractor-haul/horror/">
-          <div class="thumb">
-            <img src="/img/tractor-haul-horror.jpg" width="640" height="360" alt="Tractor Haul Horror: a rusty tractor with glowing jack-o'-lanterns crossing a plank bridge under a full moon" />
-            <span class="badge horror">Horror</span>
-          </div>
-          <div class="body">
-            <h2>Tractor Haul Horror</h2>
-            <p>The same haul, at night. Drive a rusty tractor through a haunted farm and keep your glowing pumpkins whole. Lose them, and something comes for you…</p>
-            <div class="tags"><span>Horror</span><span>Driving</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card" href="/sand-pour/">
+              <div class="thumb">
+                <img src="/img/sand-pour.jpg" width="640" height="360" alt="Sand Pour: glass bottles of coloured sand on a wooden shelf, one pouring a stream of yellow sand" />
+              </div>
+              <div class="body">
+                <h3>Sand Pour</h3>
+                <p>Pour streams of coloured sand from bottle to bottle until each one holds a single colour. Calm, satisfying, and trickier than it looks!</p>
+                <div class="tags"><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card" href="/rickshaw-jam/">
-          <div class="thumb">
-            <img src="/img/rickshaw-jam.jpg" width="640" height="360" alt="Rickshaw Jam: a grid full of colourful auto-rickshaws in a traffic jam" />
-          </div>
-          <div class="body">
-            <h2>Rickshaw Jam</h2>
-            <p>Clear the traffic jam! Tap each auto-rickshaw to drive it out, but pick the order well: a crash costs you a heart.</p>
-            <div class="tags"><span>Puzzle</span><span>30 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card horror" href="/sand-pour/horror/">
+              <div class="thumb">
+                <img src="/img/sand-pour-horror.jpg" width="640" height="360" alt="Sand Pour Horror: grimy bottles of cursed sand on a stone shelf in a candlelit crypt" />
+                <span class="badge horror">Horror</span>
+              </div>
+              <div class="body">
+                <h3>Sand Pour Horror</h3>
+                <p>The same puzzle, in a crypt by candlelight. Sort the cursed sand and seal every bottle. Run out of moves, and something comes for you…</p>
+                <div class="tags"><span>Horror</span><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
+        </div>
+      </section>
 
-        <a class="card" href="/sand-pour/">
-          <div class="thumb">
-            <img src="/img/sand-pour.jpg" width="640" height="360" alt="Sand Pour: glass bottles of coloured sand on a wooden shelf, one pouring a stream of yellow sand" />
-          </div>
-          <div class="body">
-            <h2>Sand Pour</h2>
-            <p>Pour streams of coloured sand from bottle to bottle until each one holds a single colour. Calm, satisfying, and trickier than it looks!</p>
-            <div class="tags"><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+      <section class="shelf" aria-labelledby="shelf-drive">
+        <div class="shelf-head">
+          <h2 id="shelf-drive">Driving &amp; platform games</h2>
+          <a href="/car-games/">All car games →</a>
+        </div>
+        <div class="grid">
+            <a class="card" href="/tractor-haul/">
+              <div class="thumb">
+                <img src="/img/tractor-haul.jpg" width="640" height="360" alt="Tractor Haul: a red tractor pulling a trailer of pumpkins over a wobbly plank bridge" />
+              </div>
+              <div class="body">
+                <h3>Tractor Haul</h3>
+                <p>Drive your tractor over bumpy hills and shaky bridges to the barn. Too fast and the pumpkins crack: deliver them whole!</p>
+                <div class="tags"><span>Driving</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card horror" href="/sand-pour/horror/">
-          <div class="thumb">
-            <img src="/img/sand-pour-horror.jpg" width="640" height="360" alt="Sand Pour Horror: grimy bottles of cursed sand on a stone shelf in a candlelit crypt" />
-            <span class="badge horror">Horror</span>
-          </div>
-          <div class="body">
-            <h2>Sand Pour Horror</h2>
-            <p>The same puzzle, in a crypt by candlelight. Sort the cursed sand and seal every bottle. Run out of moves, and something comes for you…</p>
-            <div class="tags"><span>Horror</span><span>Puzzle</span><span>20 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card horror" href="/tractor-haul/horror/">
+              <div class="thumb">
+                <img src="/img/tractor-haul-horror.jpg" width="640" height="360" alt="Tractor Haul Horror: a rusty tractor with glowing jack-o'-lanterns crossing a plank bridge under a full moon" />
+                <span class="badge horror">Horror</span>
+              </div>
+              <div class="body">
+                <h3>Tractor Haul Horror</h3>
+                <p>The same haul, at night. Drive a rusty tractor through a haunted farm and keep your glowing pumpkins whole. Lose them, and something comes for you…</p>
+                <div class="tags"><span>Horror</span><span>Driving</span><span>20 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <a class="card" href="/trap-temple/">
-          <div class="thumb">
-            <img src="/img/trap-temple.jpg" width="640" height="360" alt="Trap Temple: an explorer in a sandstone temple with two doors" />
-          </div>
-          <div class="body">
-            <h2>Trap Temple</h2>
-            <p>A temple where nothing is what it seems. Fake doors, falling floors and sneaky spikes. Can you clear all 15 rooms?</p>
-            <div class="tags"><span>Platformer</span><span>15 levels</span><span>Phone &amp; PC</span></div>
-            <span class="play">Play</span>
-          </div>
-        </a>
+            <a class="card" href="/trap-temple/">
+              <div class="thumb">
+                <img src="/img/trap-temple.jpg" width="640" height="360" alt="Trap Temple: an explorer in a sandstone temple with two doors" />
+              </div>
+              <div class="body">
+                <h3>Trap Temple</h3>
+                <p>A temple where nothing is what it seems. Fake doors, falling floors and sneaky spikes. Can you clear all 15 rooms?</p>
+                <div class="tags"><span>Platformer</span><span>15 levels</span><span>Phone &amp; PC</span></div>
+                <span class="play">Play</span>
+              </div>
+            </a>
 
-        <div class="card soon">
-          <div>
-            <h2>More games coming soon</h2>
-            <p>New games are added regularly. Bookmark this page!</p>
-          </div>
+            <div class="card soon">
+              <div>
+                <h3>More games coming soon</h3>
+                <p>New games are added regularly. Bookmark this page!</p>
+              </div>
+            </div>
         </div>
       </section>
 
