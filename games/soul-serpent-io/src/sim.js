@@ -21,7 +21,7 @@ const MAGNET_REACH = 60; // world px beyond the head's edge
 const MAGNET_SPEED = 260; // world px per second
 const BOOST_SPEED = 1.85; // times SPEED
 const BOOST_COST = 5; // mass per second
-const BOOST_MIN_MASS = 12; // below this a snake cannot boost
+export const BOOST_MIN_MASS = 12; // below this a snake cannot boost
 const BOOST_DROP = 2; // mass lost per food crumb left behind (the rest is gone)
 const DEATH_SHARE = 0.75; // share of a dead snake's mass left as food
 const DROP_LIFE = 45; // seconds a dropped crumb lasts
@@ -254,8 +254,11 @@ export function kill(world, snake, cause, killer = null) {
   world.events.push({ type: 'death', snake, cause, killer, x: snake.x, y: snake.y, mass: snake.mass });
 }
 
-/** Each body point keeps SPACING behind the one in front (a chain), and the chain is as long as the mass says. */
-function follow(snake) {
+/**
+ * Each body point keeps SPACING behind the one in front (a chain), and the chain is as long as the mass says.
+ * Also used by the online client, which gets only the heads and grows the bodies behind them the same way.
+ */
+export function follow(snake) {
   const pts = snake.points;
   pts[0].x = snake.x;
   pts[0].y = snake.y;

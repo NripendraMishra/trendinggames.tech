@@ -8,9 +8,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "check-sim": "node scripts/check-sim.js",
-    "check-room": "node scripts/check-room.js"
+    "check-room": "node scripts/check-room.js",
+    "check-net": "node scripts/check-net.js",
+    "server": "node server/index.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
   }
 }

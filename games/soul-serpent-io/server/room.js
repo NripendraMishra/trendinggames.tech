@@ -34,8 +34,7 @@ export function joinRoom(room, name) {
   if (bot.alive) kill(room.world, bot, 'left');
   bot.isHuman = true;
   bot.name = cleanName(name);
-  bot.kills = 0;
-  revive(bot, spawnPoint(room.world));
+  reborn(room, bot);
   return bot;
 }
 
@@ -49,8 +48,7 @@ export function leaveRoom(room, snake) {
 /** A dead player plays again: small, at a clear spot. */
 export function respawnPlayer(room, snake) {
   if (snake.alive || !snake.isHuman) return;
-  snake.kills = 0;
-  revive(snake, spawnPoint(room.world));
+  reborn(room, snake);
 }
 
 /** A player's controls from the network: angle in radians (or null = keep going), boost on or off. */
@@ -68,8 +66,7 @@ export function tickRoom(room, dt = DT) {
   for (const e of world.events) if (e.type === 'death' && brains.has(e.snake)) downAt.set(e.snake, world.time);
   for (const [bot, t] of downAt) {
     if (world.time - t < BOT_RESPAWN) continue;
-    bot.kills = 0;
-    revive(bot, spawnPoint(world));
+    reborn(room, bot);
     downAt.delete(bot);
   }
 }
@@ -81,6 +78,13 @@ export function leaderboard(room, count = 10) {
     .sort((a, b) => b.mass - a.mass)
     .slice(0, count)
     .map((s) => ({ id: s.id, name: s.name, mass: Math.round(s.mass) }));
+}
+
+/** Small again at a clear spot. life counts the lives, so the page knows to grow a fresh body (online protocol). */
+function reborn(room, snake) {
+  snake.kills = 0;
+  snake.life = (snake.life ?? 0) + 1;
+  revive(snake, spawnPoint(room.world));
 }
 
 function makeBot(room, snake) {
