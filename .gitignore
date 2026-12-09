@@ -6,3 +6,4 @@ dist/
 *.log
 site-dist/
 itch-dist/
+*.tgz
