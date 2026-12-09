@@ -1,0 +1,15 @@
+{
+  "name": "soul-serpent-io",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5182",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check-sim": "node scripts/check-sim.js"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}
