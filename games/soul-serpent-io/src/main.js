@@ -15,6 +15,7 @@ import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawS
 import { createFx, fxEvents, updateFx, drawFx, drawWords, shakeOffset } from './fx.js';
 import * as Sound from './sound.js';
 import * as Scare from './scare.js';
+import * as Track from './track.js';
 import { loadProgress, saveProgress, recordSolo } from './save.js';
 
 const canvas = document.getElementById('game');
@@ -73,6 +74,7 @@ function startMatch(players) {
   screen = 'play';
   if (HORROR) Scare.reset();
   aimCamera(1);
+  Track.matchStart(players);
 }
 
 function toMenu() {
@@ -175,6 +177,7 @@ function update(dt) {
   const scareNow = HORROR && playing && scareDue(wasOver, hadRound);
   if (scareNow) Scare.begin(game.mode === 'solo' || game.match.over);
   if (playing) matchSounds(world, wasOver, hadRound, scareNow);
+  if (playing && !wasOver && game.match.over) Track.matchEnd(game);
   if (HORROR) Scare.update(dt);
   // a new round is a new world: the camera jumps to it instead of gliding across
   aimCamera(game.world === world ? 1 - Math.exp(-dt / CAM_LAG) : 1);

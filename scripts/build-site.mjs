@@ -3,6 +3,8 @@
 //
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, img/   ← from site/ (+ generated sitemap)
+//   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
+//   snake-mela-io/                                           ← its classic page (dist/classic/), under its own name
 //   midnight-wicket/                                         ← games/midnight-wicket build (horror only, one page)
 //   kart-clash/                                              ← games/kart-clash build (+ horror/ version)
 //   pumpkin-patch-merge/                                     ← games/pumpkin-patch-merge build (+ horror/ version)
@@ -28,11 +30,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
 const HORROR_ONLY = ['midnight-wicket'];
+// horror games whose classic version has its own name and URL: built from the same game (its dist/classic/ page);
+// the horror text is under "horror" in game-info, the classic page has its own entry under its own name
+const TWINS = { 'soul-serpent-io': 'snake-mela-io' };
+const twinOf = (g) => TWINS[g] ?? Object.keys(TWINS).find((h) => TWINS[h] === g) ?? null;
+const SCARY = [...HORROR_ONLY, ...Object.keys(TWINS)]; // games at their own URL whose page is a horror page
 
 // only on the real domain — local previews of site-dist must not count as visits
 const GA_TAG = `    <script>
@@ -58,6 +65,17 @@ for (const game of GAMES) {
   console.log(`\n▶ building ${game}`);
   execSync('npm run build', { cwd: dir, stdio: 'inherit' });
   fs.cpSync(path.join(dir, 'dist'), path.join(OUT, game), { recursive: true });
+  if (TWINS[game]) moveTwin(game, TWINS[game]);
+}
+
+/** The classic page of a twin game moves from <game>/classic/ to /<twin>/, still loading the game's assets. */
+function moveTwin(game, twin) {
+  const from = path.join(OUT, game, 'classic', 'index.html');
+  const html = fs.readFileSync(from, 'utf8');
+  if (!html.includes('"../assets/')) throw new Error(`${from}: no ../assets/ links to point at /${game}/assets/`);
+  fs.mkdirSync(path.join(OUT, twin));
+  fs.writeFileSync(path.join(OUT, twin, 'index.html'), html.replaceAll('"../assets/', `"../${game}/assets/`));
+  fs.rmSync(path.join(OUT, game, 'classic'), { recursive: true });
 }
 
 // analytics on every page
@@ -74,6 +92,8 @@ for (const file of htmlFiles(OUT)) {
 
 // VideoGame structured data (JSON-LD) on every game page, built from the page's own title / description / image
 const INFO = {
+  'soul-serpent-io': { name: 'Soul Serpent .io', genre: ['Horror', 'Action', 'Snake'], playMode: ['SinglePlayer', 'MultiPlayer'] },
+  'snake-mela-io': { name: 'Snake Mela .io', genre: ['Action', 'Snake'], playMode: ['SinglePlayer', 'MultiPlayer'] },
   'midnight-wicket': { name: 'Midnight Wicket', genre: ['Horror', 'Sports', 'Cricket'] },
   'kart-clash': { name: 'Kart Clash .io', genre: ['Racing', 'Action'] },
   'pumpkin-patch-merge': { name: 'Pumpkin Patch Merge', genre: ['Puzzle'] },
@@ -88,7 +108,7 @@ const attr = (html, re, file) => {
   if (!m) throw new Error(`${re} not found in ${file}`);
   return m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 };
-const gamePages = [...GAMES.map((g) => [g, false]), ...HORROR.map((g) => [g, true])];
+const gamePages = [...GAMES.flatMap((g) => (TWINS[g] ? [[g, false], [TWINS[g], false]] : [[g, false]])), ...HORROR.map((g) => [g, true])];
 for (const [g, horror] of gamePages) {
   const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
   if (!fs.existsSync(file)) throw new Error(`no page ${file}`);
@@ -106,7 +126,7 @@ for (const [g, horror] of gamePages) {
     gamePlatform: ['Web browser', 'Mobile', 'PC'],
     applicationCategory: 'Game',
     operatingSystem: 'Any (web browser)',
-    playMode: 'SinglePlayer',
+    playMode: INFO[g].playMode ?? 'SinglePlayer',
     inLanguage: 'en',
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -114,6 +134,8 @@ for (const [g, horror] of gamePages) {
   };
   if (horror) data.isBasedOn = { '@type': 'VideoGame', name: INFO[g].name, url: `${SITE}/${g}/` };
   else if (HORROR.includes(g)) data.workExample = { '@type': 'VideoGame', name: `${INFO[g].name} Horror`, url: `${url}horror/` };
+  else if (TWINS[g]) data.isBasedOn = { '@type': 'VideoGame', name: INFO[TWINS[g]].name, url: `${SITE}/${TWINS[g]}/` };
+  else if (twinOf(g)) data.workExample = { '@type': 'VideoGame', name: INFO[twinOf(g)].name, url: `${SITE}/${twinOf(g)}/` };
   const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
   fs.writeFileSync(file, html.replace('</head>', `  <script type="application/ld+json">\n    ${json}\n    </script>\n  </head>`));
 }
@@ -128,9 +150,9 @@ for (const [g, horror] of gamePages) {
   const info = GAME_INFO[g];
   if (!info) throw new Error(`no text for ${g} in scripts/game-info.mjs`);
   const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
-  const isScary = horror || HORROR_ONLY.includes(g);
+  const isScary = horror || SCARY.includes(g);
   const page = { ...info, ...info[isScary ? 'horror' : 'normal'] };
-  const other = HORROR.includes(g) ? pageLink([g, !horror]) : null;
+  const other = HORROR.includes(g) ? pageLink([g, !horror]) : twinOf(g) ? pageLink([twinOf(g), false]) : null;
   if (other && !page.versions) throw new Error(`${g}${horror ? ' horror' : ''}: no "versions" text in game-info.mjs`);
   if (isScary && !page.effects) throw new Error(`${g} horror: no "effects" list in game-info.mjs`);
   const others = gamePages.filter(([o, h]) => o !== g || h !== horror).map(pageLink);
@@ -154,6 +176,7 @@ const lastmod = (...src) => {
 const urls = [
   ['/', ['site/index.html']],
   ...GAMES.map((g) => [`/${g}/`, [`games/${g}`]]),
+  ...Object.entries(TWINS).map(([g, twin]) => [`/${twin}/`, [`games/${g}`]]),
   ...HORROR.map((g) => [`/${g}/horror/`, [`games/${g}`]]),
   ['/horror-games/', ['site/horror-games', 'site/pages.css']],
   ['/addictive-games/', ['site/addictive-games', 'site/pages.css']],

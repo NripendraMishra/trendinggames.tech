@@ -1,9 +1,11 @@
 # TrendingGames.tech
 
 > Free online games that play instantly in the browser on phone and PC. No download, no sign-up.
-> Original puzzle, driving, kart, cricket and platformer games. Four of them also come in a horror version, and one (Midnight Wicket) is horror only.
+> Original snake .io, puzzle, driving, kart, cricket and platformer games. Five of them also come in a horror version, and one (Midnight Wicket) is horror only.
 
 ## Games
+- [Soul Serpent .io](https://trendinggames.tech/soul-serpent-io/): horror snake .io game, the horror version of Snake Mela .io. Skull-headed serpents eat souls in a graveyard at night (fog, lightning, a heartbeat when a rival is near). Solo: 3 minutes, one life, against 11 computer snakes, top 3 by length wins. Party: 2 to 4 players on one screen (keyboard, gamepads or one phone) plus 4 computer snakes, first to win 2 rounds. A jump scare when you die (and after each party round); may be too scary for young children.
+- [Snake Mela .io](https://trendinggames.tech/snake-mela-io/): snake .io game on a village fair ground (rangoli, stalls, bunting). Eat sweets, grow, and cut off the other snakes so they crash into you; boosting costs length. Solo 3-minute matches against 11 computer snakes, or a party mode for 2 to 4 players on one device. Not online multiplayer.
 - [Midnight Wicket](https://trendinggames.tech/midnight-wicket/): horror cricket batting game (horror only, no classic version). A 10-over run chase with 5 wickets against five ghost bowlers on a cremation ground at midnight; one timing tap per ball; each bowler has a trick (reverse swing, vanishing ball, ball that stops in the air, twin ball, clay hand). A scare for every wicket and a gory jump scare on a loss; may be too scary for young children.
 - [Kart Clash .io](https://trendinggames.tech/kart-clash/): kart battle arena game. 3-minute matches against 7 computer-controlled karts: ram, drift, boost and use power-ups (boost, shield, oil slick, shockwave); finish in the top 3 to win. 8 arenas, garage with paint jobs.
 - [Pumpkin Patch Merge](https://trendinggames.tech/pumpkin-patch-merge/): farm merge puzzle. Merge seeds up to prize pumpkins and fill orders before seed rain fills the patch; coins buy farm decorations that earn idle coins. 20 levels.
