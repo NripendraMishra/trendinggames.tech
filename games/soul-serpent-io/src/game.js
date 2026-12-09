@@ -17,7 +17,7 @@ const ROUND_BREAK = 3; // seconds the round result shows before the next round s
 /** players = 1 (solo, vs bots) or 2 to MAX_PLAYERS (party, on one device). */
 export function createGame(players, seed = 1) {
   const mode = players === 1 ? 'solo' : 'party';
-  const game = { mode, playerCount: players, seed, match: mode === 'solo' ? createSolo() : createParty(players), breakTime: 0 };
+  const game = { mode, playerCount: players, seed, match: mode === 'solo' ? createSolo() : createParty(players), breakTime: 0, roundBreak: ROUND_BREAK };
   buildRound(game);
   return game;
 }
@@ -70,7 +70,7 @@ export function updateGame(game, dt, controls) {
   else updateParty(match, players, dt);
   if (game.mode === 'party' && match.roundResult && !match.over) {
     game.breakTime += dt;
-    if (game.breakTime >= ROUND_BREAK) {
+    if (game.breakTime >= game.roundBreak) {
       nextRound(match);
       buildRound(game);
     }

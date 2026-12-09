@@ -2,7 +2,7 @@
 // and handing the sim's events to the feel (fx.js) and the sound (sound.js).
 // Behind the title and the setup a demo match runs, a bot at the player's controls (no sounds but the music).
 import './style.css';
-import { TXT } from './theme.js';
+import { TXT, HORROR } from './theme.js';
 import { DT, radiusOf } from './sim.js';
 import { SOLO_TIME } from './match.js';
 import { createGame, updateGame, MAX_PLAYERS } from './game.js';
@@ -13,6 +13,7 @@ import { drawHud, colorOf, HUD_TOP } from './hud.js';
 import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoundButton, drawSoloResult, drawPartyResult } from './ui.js';
 import { createFx, fxEvents, updateFx, drawFx, drawWords, shakeOffset } from './fx.js';
 import * as Sound from './sound.js';
+import * as Scare from './scare.js';
 import { loadProgress, saveProgress, recordSolo } from './save.js';
 
 const canvas = document.getElementById('game');
@@ -62,16 +63,19 @@ function showDemo() {
 
 function startMatch(players) {
   game = createGame(players, Date.now() % 100000);
+  if (HORROR) game.roundBreak += Scare.RESULT_AT; // the round card still shows its full time after the scare
   fx = createFx();
   Object.assign(input, { mouseDown: false });
   overFor = 0;
   lastSecond = null;
   screen = 'play';
+  if (HORROR) Scare.reset();
   aimCamera(1);
 }
 
 function toMenu() {
   screen = 'title';
+  if (HORROR) Scare.reset();
   showDemo();
 }
 
@@ -159,7 +163,10 @@ function update(dt) {
   updateGame(game, dt, controls);
   fxEvents(fx, world.events, game.players, playing);
   updateFx(fx, dt, game.players);
-  if (playing) matchSounds(world, wasOver, hadRound);
+  const scareNow = HORROR && playing && scareDue(wasOver, hadRound);
+  if (scareNow) Scare.begin(game.mode === 'solo' || game.match.over);
+  if (playing) matchSounds(world, wasOver, hadRound, scareNow);
+  if (HORROR) Scare.update(dt);
   // a new round is a new world: the camera jumps to it instead of gliding across
   aimCamera(game.world === world ? 1 - Math.exp(-dt / CAM_LAG) : 1);
   if (!playing) {
@@ -168,16 +175,24 @@ function update(dt) {
   }
   if (!game.match.over || screen === 'result') return;
   overFor += dt;
-  if (overFor >= RESULT_DELAY) finishMatch();
+  if (overFor >= (HORROR && Scare.isActive() ? Scare.RESULT_AT : RESULT_DELAY)) finishMatch(); // the LOST card waits for the scare
 }
 
-/** The sounds of a real match: events, the last seconds' ticks, round and match ends. */
-function matchSounds(world, wasOver, hadRound) {
+/** Horror: the jump scare comes when the solo player dies, and at the end of every party round (user choice B). */
+function scareDue(wasOver, hadRound) {
+  const { match } = game;
+  if (game.mode === 'solo') return !wasOver && match.over && match.outcome === 'lost';
+  return !hadRound && !!match.roundResult;
+}
+
+/** The sounds of a real match: events, the last seconds' ticks, round and match ends (none over a scare). */
+function matchSounds(world, wasOver, hadRound, scareNow) {
   const { match } = game;
   Sound.soundEvents(world.events, game.players, cam, world.time);
   const second = Math.ceil(match.timeLeft);
   if (game.mode === 'solo' && !match.over && second !== lastSecond && second <= TICK_FROM && second > 0) Sound.tick(second <= 3);
   lastSecond = second;
+  if (scareNow) return;
   if (!wasOver && match.over) Sound.matchEnd(game.mode === 'solo' ? match.outcome : 'party');
   else if (!hadRound && match.roundResult && !match.over) Sound.matchEnd('survived');
 }
@@ -213,7 +228,7 @@ function finishMatch() {
  * null outside a match (no heartbeat in the menus).
  */
 function dangerOf() {
-  if (screen !== 'play' && screen !== 'pause') return null;
+  if ((screen !== 'play' && screen !== 'pause') || game.match.over) return null;
   let danger = 0;
   for (const p of game.players) {
     if (!p.alive) continue;
@@ -242,7 +257,8 @@ function draw() {
   else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, hot) // player i has look i;
   else {
     drawHud(ctx, ui, game, (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z);
-    if (screen === 'play') buttons = [...drawPauseButton(ctx, ui, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
+    if (HORROR) Scare.draw(ctx, ui);
+    if (screen === 'play') buttons = HORROR && Scare.isActive() ? [] : [...drawPauseButton(ctx, ui, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
     else if (screen === 'pause') buttons = drawPause(ctx, ui, hot);
     else if (game.mode === 'solo') buttons = drawSoloResult(ctx, ui, result, hot);
     else buttons = drawPartyResult(ctx, ui, game.match, colorOf, hot);
@@ -277,6 +293,7 @@ if (import.meta.env.DEV) {
       return screen;
     },
     progress,
+    scare: HORROR ? Scare.state : null,
     press,
     freeze: (on = true) => (frozen = on),
     /** Runs the sim for t seconds at once (screenshots). */

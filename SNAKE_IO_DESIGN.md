@@ -38,7 +38,8 @@ Gameplay is the same in both; only look and sound change (rule from horror-versi
 - Camera frames every living player: zooms out as they spread, never past the whole arena.
 - Rounds of 2 minutes: the last player alive takes the round; time up = the longest living player.
   A tie at the top, or the last ones dying at once, is a draw (no point). **First to 2 round wins.**
-- Horror: the scare plays on the shared screen when a player dies (everyone gets a fright).
+- Horror: the scare plays on the shared screen at the end of every round, before the round's card (changed
+  2026-12-09, user option B: a scare per death would stop play up to 3 times a round and wear the fright out).
 - Solo balance (2026-12-09): bots trace the curved path they would really drive before turning; hunters chase only
   snakes 1.6× smaller, less often. User played and found solo balanced.
 

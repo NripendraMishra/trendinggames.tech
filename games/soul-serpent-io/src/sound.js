@@ -6,6 +6,7 @@
 // (haunt.js: wind, drone, whispers, a bell, thunder and a heartbeat). Browsers only allow audio after a user gesture, so the audio starts on the first key press or click.
 import { HORROR } from './theme.js';
 import { startHaunt } from './haunt.js';
+import * as ScareSound from './scare-sound.js';
 
 const VOLUME = 0.8;
 const COMBO_GAP = 0.4; // seconds: eats closer than this climb the scale
@@ -19,6 +20,8 @@ let musicBus = null;
 let noiseBuf = null;
 let boost = null;
 let haunt = null; // the graveyard's frame(), horror only
+let hushUntil = 0; // the music stays down until then (the jump scare)
+const HUSH = 2.6; // seconds of hush from the scare's start
 let muted = false;
 let combo = 0;
 let lastEat = -1;
@@ -168,7 +171,8 @@ function chime() {
 export function soundFrame({ boosting, paused, danger, flash }) {
   if (!ac) return;
   boost.gain.gain.setTargetAtTime(boosting ? 0.1 : 0, ac.currentTime, 0.06);
-  musicBus.gain.setTargetAtTime(paused ? 0.2 : 0.55, ac.currentTime, 0.2);
+  const music = ac.currentTime < hushUntil ? 0.04 : paused ? 0.2 : 0.55;
+  musicBus.gain.setTargetAtTime(music, ac.currentTime, ac.currentTime < hushUntil ? 0.05 : 0.4);
   if (haunt) haunt(danger ?? 0, danger !== null && !paused, flash);
 }
 
@@ -180,7 +184,7 @@ export function tick(last) {
 
 /** outcome = 'won' | 'lost' | 'survived' | 'party'. */
 export function matchEnd(outcome) {
-  if (!ac) return;
+  if (!ac || (HORROR && outcome === 'lost')) return; // horror's loss is the jump scare's sound
   const phrases = {
     won: [523, 659, 784, 1047],
     party: [523, 659, 784, 1047],
@@ -189,6 +193,13 @@ export function matchEnd(outcome) {
   };
   const notes = phrases[outcome];
   notes.forEach((f, i) => tone({ type: outcome === 'lost' ? 'sawtooth' : 'triangle', freq: f, at: i * 0.13, len: i === notes.length - 1 ? 0.5 : 0.16, vol: outcome === 'lost' ? 0.07 : 0.12 }));
+}
+
+/** Horror's jump scare (scare.js): part = 'swell' | 'hit' | 'sting'. The music hushes for it. */
+export function scare(part) {
+  if (!ac) return;
+  if (part === 'swell') hushUntil = ac.currentTime + HUSH;
+  ScareSound[part]({ ac, out: sfx, noiseBuf });
 }
 
 export function click() {

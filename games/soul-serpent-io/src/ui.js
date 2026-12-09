@@ -1,7 +1,8 @@
 // The screens, drawn in the canvas (CSS px) over the running arena: title, party setup, pause and results, plus the
 // pause button in the HUD. Buttons are plain rects { id, x, y, w, h }; every draw function returns the buttons it
 // drew and main.js hit-tests them. hot = the id of the button under the pointer.
-import { COL, TXT } from './theme.js';
+import { COL, TXT, HORROR } from './theme.js';
+import * as Scare from './scare.js';
 import { TOP_WIN } from './match.js';
 import { MAX_PLAYERS } from './game.js';
 import { PARTY_KEYS } from './input.js';
@@ -212,26 +213,21 @@ export function drawSoundButton(ctx, ui, muted, hot) {
 }
 
 // ---------- results ----------
-const DEATH_WORDS = {
-  body: 'You ran into another snake.',
-  head: 'A bigger snake hit you head on.',
-  wall: 'You hit the edge of the arena.',
-};
-
 /** r = { outcome, rank, of, length, kills, time, isNewBest, cause } (cause = how the snake died, if it did). */
 export function drawSoloResult(ctx, ui, r, hot) {
   dim(ctx, ui);
   const u = unit(ui);
   const cx = ui.w / 2;
   const w = Math.min(440, ui.w * 0.9);
-  const h = u * 21;
+  const h = u * (HORROR && r.outcome === 'lost' ? 21.8 : 21);
   const top = Math.max(12, (ui.h - h) / 2);
   panel(ctx, cx - w / 2, top, w, h);
   let y = top + u * 2.4;
   const title = r.outcome === 'lost' ? TXT.lost : r.outcome === 'won' ? `TOP ${TOP_WIN}!` : 'SURVIVED';
   bigTitle(ctx, title, cx, y, u * 2.6, r.outcome === 'lost' ? COL.bad : r.outcome === 'won' ? COL.good : COL.title);
-  y += u * 2.1;
-  const why = r.outcome === 'lost' ? DEATH_WORDS[r.cause] : r.outcome === 'won' ? 'You finished in the top 3. You win!' : `Alive at the end, but not in the top ${TOP_WIN}.`;
+  if (HORROR && r.outcome === 'lost') Scare.drips(ctx, title, cx, y, u * 2.6);
+  y += u * (HORROR && r.outcome === 'lost' ? 2.9 : 2.1); // room for the drips
+  const why = r.outcome === 'lost' ? TXT.deathWords[r.cause] : r.outcome === 'won' ? 'You finished in the top 3. You win!' : `Alive at the end, but not in the top ${TOP_WIN}.`;
   text(ctx, why, cx, y, u * 0.8, COL.panelText, 'center', 600);
   y += u * 1.9;
   const rows = [

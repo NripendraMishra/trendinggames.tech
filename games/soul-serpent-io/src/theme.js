@@ -77,6 +77,11 @@ const CLASSIC = {
     length: 'Length',
     saveKey: 'snakeMela.progress.v1',
     lost: 'OUT!',
+    deathWords: {
+      body: 'You ran into another snake.',
+      head: 'A bigger snake hit you head on.',
+      wall: 'You hit the edge of the arena.',
+    },
   },
 };
 
@@ -147,6 +152,11 @@ const HORROR_LOOK = {
     length: 'Length',
     saveKey: 'soulSerpent.progress.v1',
     lost: 'LOST',
+    deathWords: {
+      body: "Another serpent's coils took your soul.",
+      head: 'A bigger serpent swallowed you whole.',
+      wall: 'The iron fence of the dead caught you.',
+    },
   },
 };
 
