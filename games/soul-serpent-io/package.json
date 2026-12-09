@@ -7,7 +7,8 @@
     "dev": "vite --port 5182",
     "build": "vite build",
     "preview": "vite preview",
-    "check-sim": "node scripts/check-sim.js"
+    "check-sim": "node scripts/check-sim.js",
+    "check-room": "node scripts/check-room.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"
