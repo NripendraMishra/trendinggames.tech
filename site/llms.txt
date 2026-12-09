@@ -20,6 +20,12 @@ The horror version of a game has the same rules and levels as the classic one; o
 - [Sand Pour Horror](https://trendinggames.tech/sand-pour/horror/): a candlelit crypt with cursed sand; jump scare when out of moves.
 - [Tractor Haul Horror](https://trendinggames.tech/tractor-haul/horror/): a haunted farm at night with glowing jack-o'-lanterns; jump scare when the load is lost.
 
+## Collections
+- [Free horror games](https://trendinggames.tech/horror-games/): every scary game on the site (Midnight Wicket and the four horror versions), with when each jump scare comes.
+- [Free addictive games](https://trendinggames.tech/addictive-games/): quick, one-more-try games (short rounds, instant restart): Midnight Wicket, Kart Clash .io, Rickshaw Jam, Sand Pour, Pumpkin Patch Merge, Spice Belt, Tractor Haul, Trap Temple.
+- [Free car games](https://trendinggames.tech/car-games/): car, driving and kart games: Kart Clash .io (kart battle), Tractor Haul (tractor physics driving), Rickshaw Jam (parking jam puzzle), plus horror versions.
+- [Free puzzle games](https://trendinggames.tech/puzzle-games/): Sand Pour (sand colour sort), Rickshaw Jam (parking jam), Pumpkin Patch Merge (merge), Spice Belt (conveyor colour sorting).
+
 ## Facts
 - Every game is free, single-player and needs no account.
 - Every game plays on phones, tablets and computers (touch, or mouse and keyboard).

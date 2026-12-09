@@ -132,3 +132,69 @@ footer a:focus-visible {
   color: var(--text);
   text-decoration: underline;
 }
+/* the game list on the category pages (horror games, addictive games) */
+.page.wide {
+  max-width: 880px;
+}
+.page .games {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.games li {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 16px;
+  align-items: start;
+  margin: 0;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.games img {
+  display: block;
+  width: 100%;
+  height: auto; /* the height attribute would otherwise beat aspect-ratio */
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.games h3 {
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+.games h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+.games p {
+  margin: 0 0 6px;
+}
+.games .tags {
+  color: var(--muted);
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .games li {
+    grid-template-columns: 1fr;
+  }
+}
+.facts {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 15px;
+}
+.facts th,
+.facts td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.facts th {
+  color: var(--gold);
+}
