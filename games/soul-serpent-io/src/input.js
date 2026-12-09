@@ -1,7 +1,8 @@
 // Desktop controls. Solo: the snake heads toward the mouse pointer, or A/D and the arrow keys turn it (whichever
 // was used last wins); hold the left mouse button or Space to boost. Party (2 to 4 on one device): each player has
 // three keys (turn left, turn right, boost), and gamepad N also drives player N: the left stick points the way, the
-// d-pad turns, A or the right trigger boosts. (Touch comes in the phone step.)
+// d-pad turns, A or the right trigger boosts. Touch screens add the controls of touch.js on top.
+import * as Touch from './touch.js';
 
 // radians the wanted heading leads the snake by while a turn key is held; must stay under pi, or the
 // shortest turn to it would go the other way
@@ -23,12 +24,18 @@ const STICK_DEAD = 0.45; // a stick pushed less than this far does not steer
 const PAD = { boost: [0, 7], left: 14, right: 15 }; // standard gamepad buttons: A, right trigger; d-pad left / right
 
 export function createInput(canvas) {
-  const input = { pointer: null, keys: new Set(), mode: 'pointer', mouseDown: false };
+  const input = { pointer: null, keys: new Set(), mode: 'pointer', mouseDown: false, touch: Touch.createTouch() };
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 0) input.mouseDown = true;
+    if (e.pointerType === 'touch') Touch.down(input.touch, e.pointerId, e.clientX, e.clientY);
+    else if (e.button === 0) input.mouseDown = true;
   });
-  addEventListener('pointerup', () => (input.mouseDown = false));
+  addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'touch') Touch.up(input.touch, e.pointerId);
+    else input.mouseDown = false;
+  });
+  addEventListener('pointercancel', (e) => Touch.up(input.touch, e.pointerId));
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return Touch.move(input.touch, e.pointerId, e.clientX, e.clientY);
     input.pointer = { x: e.clientX, y: e.clientY };
     input.mode = 'pointer';
   });
@@ -42,15 +49,18 @@ export function createInput(canvas) {
   addEventListener('blur', () => {
     input.keys.clear();
     input.mouseDown = false;
+    Touch.release(input.touch);
   });
   return input;
 }
 
 /**
  * Solo controls: { angle, boost }. angle = the heading wanted, or null to keep going straight.
- * head = the snake head's position on screen, angle = its current heading.
+ * head = the snake head's position on screen, angle = its current heading; ui = the screen size (for touch).
  */
-export function soloControl(input, head, angle) {
+export function soloControl(input, head, angle, ui) {
+  const touched = Touch.soloTouch(input.touch, ui);
+  if (touched) return touched;
   const boost = input.mouseDown || input.keys.has('Space');
   if (input.mode === 'keys') return { angle: angle + turnOf(input, SOLO_LEFT, SOLO_RIGHT) * KEY_TURN, boost };
   if (!input.pointer) return { angle: null, boost };
@@ -60,11 +70,15 @@ export function soloControl(input, head, angle) {
   return { angle: Math.atan2(dy, dx), boost };
 }
 
-/** Party controls for player index 0 to 3: { angle, boost }, from that player's keys and gamepad. */
-export function partyControl(input, index, angle) {
+/**
+ * Party controls for player index 0 to 3 of count: { angle, boost }, from that player's keys, gamepad and
+ * touch zone.
+ */
+export function partyControl(input, index, count, angle, ui) {
   const k = PARTY_KEYS[index];
-  let turn = turnOf(input, [k.left], [k.right]);
-  let boost = input.keys.has(k.boost);
+  const touched = Touch.partyTouch(input.touch, index, count, ui);
+  let turn = turnOf(input, [k.left], [k.right]) || touched.turn;
+  let boost = input.keys.has(k.boost) || touched.boost;
   const pad = gamepadOf(index);
   if (pad) {
     boost ||= PAD.boost.some((b) => pad.buttons[b]?.pressed);

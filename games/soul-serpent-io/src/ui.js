@@ -75,7 +75,8 @@ function bigTitle(ctx, str, x, y, size, color = COL.title) {
 }
 
 // ---------- title ----------
-export function drawTitle(ctx, ui, progress, hot) {
+/** touchOn = a touch screen: the hints name the touch controls. */
+export function drawTitle(ctx, ui, progress, touchOn, hot) {
   dim(ctx, ui);
   const u = unit(ui);
   const cx = ui.w / 2;
@@ -93,14 +94,18 @@ export function drawTitle(ctx, ui, progress, hot) {
     text(ctx, `Best length ${progress.best}   ·   Played ${progress.played}   ·   Top ${TOP_WIN}: ${progress.top3}`, cx, y, u * 0.85, COL.panelText, 'center', 700);
     y += u * 1.6;
   }
+  if (touchOn) {
+    text(ctx, 'Drag anywhere to steer · hold BOOST to speed up', cx, y, u * 0.75, COL.hint, 'center', 600);
+    return buttons;
+  }
   text(ctx, 'Mouse steers · hold click or Space to boost · A D or ← → turn too', cx, y, u * 0.75, COL.hint, 'center', 600);
   text(ctx, 'Enter: play solo   ·   P: party   ·   M: sound on / off', cx, y + u * 1.3, u * 0.7, COL.hint, 'center', 500);
   return buttons;
 }
 
 // ---------- party setup ----------
-/** count = players picked (2 to MAX_PLAYERS); colorOf(i) = player i's colour. */
-export function drawPartySetup(ctx, ui, count, colorOf, hot) {
+/** count = players picked (2 to MAX_PLAYERS); colorOf(i) = player i's colour; touchOn = a touch screen. */
+export function drawPartySetup(ctx, ui, count, colorOf, touchOn, hot) {
   dim(ctx, ui);
   const u = unit(ui);
   const cx = ui.w / 2;
@@ -111,7 +116,8 @@ export function drawPartySetup(ctx, ui, count, colorOf, hot) {
   let y = top + u * 2;
   bigTitle(ctx, 'Party', cx, y, u * 2);
   y += u * 1.9;
-  text(ctx, `2 to ${MAX_PLAYERS} players on one keyboard, plus 4 bots. First to win 2 rounds wins.`, cx, y, u * 0.72, COL.soft, 'center', 600);
+  const device = touchOn ? 'phone' : 'keyboard';
+  text(ctx, `2 to ${MAX_PLAYERS} players on one ${device}, plus 4 bots. First to win 2 rounds wins.`, cx, y, u * 0.72, COL.soft, 'center', 600);
   y += u * 1.7;
   // how many players: one button each
   const buttons = [];
@@ -130,16 +136,21 @@ export function drawPartySetup(ctx, ui, count, colorOf, hot) {
     ctx.arc(cx - w * 0.3, y, u * 0.5, 0, Math.PI * 2);
     ctx.fill();
     text(ctx, `P${i + 1}`, cx - w * 0.22, y, u * 0.9, colorOf(i), 'left', 900);
-    text(ctx, keyWords(PARTY_KEYS[i]), cx - w * 0.1, y, u * 0.8, COL.panelText, 'left', 600);
+    text(ctx, touchOn ? zoneWords(i, count) : keyWords(PARTY_KEYS[i]), cx - w * 0.1, y, u * 0.8, COL.panelText, 'left', 600);
     y += u * 1.6;
   }
-  text(ctx, 'Gamepads work too: one per player, in order.', cx, y + u * 0.2, u * 0.7, COL.soft, 'center', 500);
+  const how = touchOn ? 'Touch the left or right of your part to turn, both to boost.' : 'Gamepads work too: one per player, in order.';
+  text(ctx, how, cx, y + u * 0.2, u * 0.7, COL.soft, 'center', 500);
   const col = buttonColumn(ctx, ui, [
     { id: 'start', label: 'Start', kind: 'main' },
     { id: 'back', label: 'Back', kind: 'soft' },
   ], top + h - u * 6.2, hot);
   return [...buttons, ...col];
 }
+
+// where each player's touch zone is (touch.js): halves for 2, corners for 3 and 4; P1 and P2 sit across
+const ZONE_WORDS = [['bottom half', 'top half'], ['bottom-left corner', 'top-right corner', 'bottom-right corner', 'top-left corner']];
+const zoneWords = (i, count) => ZONE_WORDS[count === 2 ? 0 : 1][i];
 
 const keyWords = (k) => `${k.label.split(',')[0]} turn,${k.label.split(',')[1]} boost`;
 

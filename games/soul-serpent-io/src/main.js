@@ -9,6 +9,7 @@ import { createGame, updateGame, MAX_PLAYERS } from './game.js';
 import { SKILLS, createBrain, thinkBot } from './bots.js';
 import { drawWorld, drawMood, lightning, toScreen, worldTransform } from './render.js';
 import { createInput, soloControl, partyControl } from './input.js';
+import * as Touch from './touch.js';
 import { drawHud, colorOf, HUD_TOP } from './hud.js';
 import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoundButton, drawSoloResult, drawPartyResult } from './ui.js';
 import { createFx, fxEvents, updateFx, drawFx, drawWords, shakeOffset } from './fx.js';
@@ -66,6 +67,7 @@ function startMatch(players) {
   if (HORROR) game.roundBreak += Scare.RESULT_AT; // the round card still shows its full time after the scare
   fx = createFx();
   Object.assign(input, { mouseDown: false });
+  Touch.release(input.touch);
   overFor = 0;
   lastSecond = null;
   screen = 'play';
@@ -87,10 +89,15 @@ function press(id) {
   else if (id.startsWith('n')) partySize = Number(id.slice(1));
   else if (id === 'start') startMatch(partySize);
   else if (id === 'back' || id === 'menu') toMenu();
-  else if (id === 'pause') screen = 'pause';
+  else if (id === 'pause') pause();
   else if (id === 'resume') screen = 'play';
   else if (id === 'restart' || id === 'again') startMatch(game.playerCount);
   else if (id === 'sound') toggleSound();
+}
+
+function pause() {
+  screen = 'pause';
+  Touch.release(input.touch); // fingers held as the game stops must not steer when it goes on
 }
 
 function toggleSound() {
@@ -117,7 +124,9 @@ addEventListener('keydown', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   const b = buttons.find((b) => hitButton(b, e.clientX, e.clientY));
-  if (b) press(b.id);
+  if (!b) return;
+  Touch.up(input.touch, e.pointerId); // a finger on a button does not steer
+  press(b.id);
 });
 canvas.addEventListener('pointermove', (e) => (pointer = { x: e.clientX, y: e.clientY }));
 
@@ -200,8 +209,8 @@ function matchSounds(world, wasOver, hadRound, scareNow) {
 function playerControls() {
   if (screen === 'result') return []; // the match is over: the snakes keep their last heading
   return game.players.map((p, i) => {
-    if (game.mode === 'party') return partyControl(input, i, p.angle);
-    return soloControl(input, toScreen(cam, ui.w, ui.h, p.x, p.y), p.angle);
+    if (game.mode === 'party') return partyControl(input, i, game.playerCount, p.angle, ui);
+    return soloControl(input, toScreen(cam, ui.w, ui.h, p.x, p.y), p.angle, ui);
   });
 }
 
@@ -253,10 +262,12 @@ function draw() {
   drawWords(ctx, fx, (x, y) => toScreen(view, ui.w, ui.h, x, y));
   drawMood(ctx, ui.w, ui.h, now);
   Sound.soundFrame({ boosting: screen === 'play' && game.players.some((p) => p.alive && p.boosting), paused: screen === 'pause', danger: dangerOf(), flash: lightning(now) });
-  if (screen === 'title') buttons = [...drawTitle(ctx, ui, progress, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
-  else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, hot) // player i has look i;
+  const touchOn = input.touch.on;
+  if (screen === 'title') buttons = [...drawTitle(ctx, ui, progress, touchOn, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
+  else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, touchOn, hot); // player i has look i
   else {
-    drawHud(ctx, ui, game, (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z);
+    if (screen === 'play' && !game.match.over) drawTouch();
+    drawHud(ctx, ui, game, (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z, touchOn);
     if (HORROR) Scare.draw(ctx, ui);
     if (screen === 'play') buttons = HORROR && Scare.isActive() ? [] : [...drawPauseButton(ctx, ui, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
     else if (screen === 'pause') buttons = drawPause(ctx, ui, hot);
@@ -265,6 +276,12 @@ function draw() {
   }
   hot = pointer ? buttons.find((b) => hitButton(b, pointer.x, pointer.y))?.id ?? null : null;
   canvas.style.cursor = hot ? 'pointer' : 'default';
+}
+
+/** The touch controls under the HUD while a match runs. */
+function drawTouch() {
+  if (game.mode === 'solo') Touch.drawSoloTouch(ctx, ui, input.touch, game.players[0].boosting);
+  else Touch.drawPartyTouch(ctx, ui, input.touch, game.playerCount, colorOf);
 }
 
 let last = performance.now();
