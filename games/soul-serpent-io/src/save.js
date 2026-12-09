@@ -1,14 +1,17 @@
 // What the browser remembers between visits: the best solo length, how many solo matches were played and how many
-// ended in the top 3 (party keeps no record), and whether the sound is off.
+// ended in the top 3 (party keeps no record), whether the sound is off, and the name last used online.
+
+export const NAME_MAX = 14; // the server cuts names to this too
 
 /** A clean progress from whatever was stored (anything broken or missing counts as 0). */
 export function readProgress(raw) {
-  const fresh = { best: 0, played: 0, top3: 0, muted: false };
+  const fresh = { best: 0, played: 0, top3: 0, muted: false, name: '' };
   try {
     const saved = JSON.parse(raw);
     if (!saved || typeof saved !== 'object') return fresh;
     const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
-    return { best: count(saved.best), played: count(saved.played), top3: count(saved.top3), muted: saved.muted === true };
+    const name = typeof saved.name === 'string' ? saved.name.slice(0, NAME_MAX) : '';
+    return { best: count(saved.best), played: count(saved.played), top3: count(saved.top3), muted: saved.muted === true, name };
   } catch {
     return fresh;
   }

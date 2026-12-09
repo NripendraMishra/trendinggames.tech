@@ -22,6 +22,10 @@ const foodValue = (world) => world.food.reduce((sum, f) => sum + (f.drop ? f.val
   check(room.world.snakes.length === ROOM_SIZE && humanCount(room) === 0 && room.brains.size === ROOM_SIZE, `a new room has ${ROOM_SIZE} bots and no players`);
   run(room, 20);
   check(room.world.snakes.every((s) => s.name), 'every bot has a player-like name');
+  const players = [joinRoom(room, 'p1'), joinRoom(room, 'p2')];
+  players.forEach((p) => leaveRoom(room, p)); // their slots get new bot names
+  const names = room.world.snakes.map((s) => s.name);
+  check(new Set(names).size === names.length, 'no two snakes in a room share a name');
 }
 
 // joining: the smallest living bot goes at once and its body turns into food; the player is alive and small

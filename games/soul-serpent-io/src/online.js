@@ -160,6 +160,7 @@ function died(mirror, [id, cause, killerId, x, y, mass], time) {
   if (killer) killer.kills++;
   const event = { type: 'death', snake, cause, killer, x, y, mass };
   if (snake === mirror.you) {
+    Object.assign(snake, { deathCause: cause, killerId }); // for the result card
     snake.alive = false; // at once: your snake stops where the server says you died
     mirror.now.push(event);
   } else mirror.later.push({ time, event });

@@ -1,5 +1,6 @@
-// The page: which screen shows (title, party setup, play, pause, result), input → controls, the camera, drawing,
-// and handing the sim's events to the feel (fx.js) and the sound (sound.js).
+// The page: which screen shows (title, party setup, online, play, pause, result), input → controls, the camera,
+// drawing, and handing the sim's events to the feel (fx.js) and the sound (sound.js). An online game is the copy of
+// a server room (connection.js), drawn and heard like an offline one.
 // Behind the title and the setup a demo match runs, a bot at the player's controls (no sounds but the music).
 import './style.css';
 import { TXT, HORROR } from './theme.js';
@@ -10,8 +11,13 @@ import { SKILLS, createBrain, thinkBot } from './bots.js';
 import { drawWorld, drawMood, lightning, toScreen, worldTransform } from './render.js';
 import { createInput, soloControl, partyControl } from './input.js';
 import * as Touch from './touch.js';
-import { drawHud, colorOf, HUD_TOP } from './hud.js';
+import { drawHud, drawOnlineHud, colorOf, HUD_TOP } from './hud.js';
 import { hitButton, drawTitle, drawPartySetup, drawPause, drawPauseButton, drawSoundButton, drawSoloResult, drawPartyResult } from './ui.js';
+import { drawOnlineSetup, drawConnecting, drawOnlineResult, drawNotice } from './ui.js';
+import * as Connection from './connection.js';
+import * as NameBox from './name-box.js';
+import { nameOf } from './online.js';
+import { rankOf } from './match.js';
 import { createFx, fxEvents, updateFx, drawFx, drawWords, shakeOffset } from './fx.js';
 import * as Sound from './sound.js';
 import * as Scare from './scare.js';
@@ -29,8 +35,11 @@ const FRAME_MARGIN = 260; // world px kept around the players in the party camer
 const CAM_LAG = 0.12; // seconds: the camera trails the head a little
 const RESULT_DELAY = 1.4; // seconds between the match ending and the result card (to see what happened)
 const DANGER_NEAR = 600; // world px: another snake's head closer than this to a player's speeds up the heartbeat
+const NOTICE_TIME = 4; // seconds a notice shows
 
-let screen = 'title'; // title | setup | play | pause | result
+let screen = 'title'; // title | setup | online (name) | connecting | play | pause | result
+let link = null; // the online link while connecting or playing online
+let notice = null; // { text, until }: a short message over the game
 let game = null;
 let demoBrain = null; // the bot driving the demo snake behind the menus
 let partySize = 2;
@@ -79,6 +88,7 @@ function showDemo() {
 }
 
 function startMatch(players) {
+  leaveOnline();
   game = createGame(players, Date.now() % 100000);
   if (HORROR) game.roundBreak += Scare.RESULT_AT; // the round card still shows its full time after the scare
   fx = createFx();
@@ -93,6 +103,7 @@ function startMatch(players) {
 }
 
 function toMenu() {
+  leaveOnline();
   screen = 'title';
   if (HORROR) Scare.reset();
   showDemo();
@@ -102,14 +113,108 @@ function toMenu() {
 function press(id) {
   if (id !== 'sound') Sound.click();
   if (id === 'solo') startMatch(1);
+  else if (id === 'online') screen = 'online';
+  else if (id === 'join') joinOnline();
   else if (id === 'party') screen = 'setup';
   else if (id.startsWith('n')) partySize = Number(id.slice(1));
   else if (id === 'start') startMatch(partySize);
   else if (id === 'back' || id === 'menu') toMenu();
-  else if (id === 'pause') pause();
+  else if (id === 'pause' && game.mode !== 'online') pause(); // an online room never stops
   else if (id === 'resume') screen = 'play';
+  else if (id === 'again' && game.mode === 'online') againOnline();
   else if (id === 'restart' || id === 'again') startMatch(game.playerCount);
   else if (id === 'sound') toggleSound();
+}
+
+// ---------- online ----------
+/** Play pressed with a name: the demo keeps running behind 'Finding a room…' until the room arrives. */
+function joinOnline() {
+  progress.name = NameBox.value();
+  saveProgress(TXT.saveKey, progress);
+  link = Connection.connect(progress.name);
+  screen = 'connecting';
+}
+
+/** Called every step while connecting: in a room → play it; no server → play solo instead, and say why. */
+function watchConnecting() {
+  if (link.status === 'playing') return startOnline();
+  if (link.status !== 'failed') return;
+  link = null;
+  startMatch(1);
+  showNotice('Online play is not available right now. Playing against bots.');
+}
+
+function startOnline() {
+  const { mirror } = link;
+  game = { mode: 'online', playerCount: 1, world: mirror.world, players: [mirror.you], match: onlineMatch() };
+  fx = createFx();
+  Object.assign(input, { mouseDown: false });
+  Touch.release(input.touch);
+  overFor = 0;
+  screen = 'play';
+  if (HORROR) Scare.reset();
+  aimCamera(1);
+}
+
+/** An online life: it ends when your snake dies (or the link breaks). waiting = asked to play again, not back yet. */
+const onlineMatch = () => ({ over: false, outcome: null, timeLeft: Infinity, isWaiting: false, bornAt: performance.now(), bestRank: null });
+
+function againOnline() {
+  if (link.status !== 'playing') return startMatch(1); // the link broke: Enter on that card plays solo
+  Connection.playAgain(link);
+  game.match = { ...onlineMatch(), isWaiting: true };
+  fx = createFx();
+  overFor = 0;
+  screen = 'play';
+  if (HORROR) Scare.reset();
+}
+
+function leaveOnline() {
+  if (link) Connection.disconnect(link);
+  link = null;
+}
+
+function showNotice(text) {
+  notice = { text, until: performance.now() / 1000 + NOTICE_TIME };
+}
+
+function updateOnline(dt) {
+  const { match, world } = game;
+  const you = game.players[0];
+  const control = screen === 'play' && you.alive ? soloControl(input, toScreen(cam, ui.w, ui.h, you.x, you.y), you.angle, ui) : { angle: null, boost: false };
+  Connection.step(link, dt, control);
+  if (match.isWaiting && you.alive) Object.assign(match, { isWaiting: false, bornAt: performance.now() });
+  const wasOver = match.over;
+  if (!match.over && !match.isWaiting && (!you.alive || link.status === 'lost')) Object.assign(match, { over: true, outcome: 'lost' });
+  if (you.alive && !match.over) match.bestRank = Math.min(match.bestRank ?? Infinity, rankOf(world, you));
+  fxEvents(fx, world.events, game.players, true);
+  updateFx(fx, dt, game.players);
+  const scareNow = HORROR && !wasOver && match.over && link.status !== 'lost';
+  if (scareNow) Scare.begin(true);
+  Sound.soundEvents(world.events, game.players, cam, world.time);
+  if (!wasOver && match.over && !scareNow) Sound.matchEnd('lost');
+  if (HORROR) Scare.update(dt);
+  aimCamera(1 - Math.exp(-dt / CAM_LAG));
+  if (!match.over || screen === 'result') return;
+  overFor += dt;
+  const wait = link.status === 'lost' ? 0 : HORROR && Scare.isActive() ? Scare.RESULT_AT : RESULT_DELAY;
+  if (overFor >= wait) finishOnline();
+}
+
+function finishOnline() {
+  screen = 'result';
+  const { match, world } = game;
+  const you = game.players[0];
+  result = {
+    isLinkLost: link.status === 'lost',
+    cause: you.deathCause,
+    killerName: you.killerId === undefined || you.killerId < 0 ? '' : nameOf(link.mirror, you.killerId),
+    length: Math.round(you.mass),
+    kills: you.kills,
+    bestRank: match.bestRank,
+    of: world.snakes.length,
+    time: (performance.now() - match.bornAt) / 1000,
+  };
 }
 
 function pause() {
@@ -124,13 +229,16 @@ function toggleSound() {
 }
 
 const KEYS = {
-  title: { Enter: 'solo', KeyP: 'party' },
+  title: { Enter: 'solo', KeyP: 'party', KeyO: 'online' },
+  online: { Enter: 'join', Escape: 'back' },
+  connecting: { Escape: 'back' },
   setup: { Enter: 'start', Escape: 'back', Digit2: 'n2', Digit3: 'n3', Digit4: 'n4' },
   play: { Escape: 'pause', KeyP: 'pause' },
   pause: { Escape: 'resume', KeyP: 'resume', Enter: 'resume' },
   result: { Enter: 'again', Escape: 'menu' },
 };
 addEventListener('keydown', (e) => {
+  if (NameBox.isTyping(e) && e.code !== 'Enter' && e.code !== 'Escape') return; // letters are the name, not keys
   if (e.code === 'KeyM' && !e.repeat) return toggleSound();
   const id = KEYS[screen][e.code];
   if (!id || e.repeat) return;
@@ -153,7 +261,7 @@ const soloZoom = (snake) => (Math.min(ui.w, ui.h) / 640) * (1 / (1 + (radiusOf(s
 
 /** k = how far the camera moves to its target this frame (1 = jump there). */
 function aimCamera(k) {
-  const target = game.mode === 'solo' ? soloView() : partyView();
+  const target = game.mode === 'party' ? partyView() : soloView();
   cam.x += (target.x - cam.x) * k;
   cam.y += (target.y - cam.y) * k;
   cam.z += (target.z - cam.z) * (k === 1 ? 1 : k * 0.3);
@@ -181,6 +289,8 @@ function partyView() {
 // ---------- update ----------
 function update(dt) {
   if (screen === 'pause') return;
+  if (screen === 'connecting') watchConnecting();
+  if (game.mode === 'online') return updateOnline(dt);
   const playing = screen === 'play' || screen === 'result';
   const controls = playing ? playerControls() : demoControls();
   const world = game.world;
@@ -281,8 +391,15 @@ function draw() {
   drawMood(ctx, ui.w, ui.h, now);
   Sound.soundFrame({ boosting: screen === 'play' && game.players.some((p) => p.alive && p.boosting), paused: screen === 'pause', danger: dangerOf(), flash: lightning(now) });
   const touchOn = input.touch.on;
+  if (screen !== 'online') NameBox.hide();
   if (screen === 'title') buttons = [...drawTitle(ctx, ui, progress, touchOn, hot), ...drawSoundButton(ctx, ui, progress.muted, hot)];
   else if (screen === 'setup') buttons = drawPartySetup(ctx, ui, partySize, colorOf, touchOn, hot); // player i has look i
+  else if (screen === 'online') {
+    const drawn = drawOnlineSetup(ctx, ui, hot);
+    NameBox.place(drawn.nameRect, progress.name);
+    buttons = drawn.buttons;
+  } else if (screen === 'connecting') buttons = drawConnecting(ctx, ui, hot);
+  else if (game.mode === 'online') buttons = drawOnlineScreen();
   else {
     if (screen === 'play' && !game.match.over) drawTouch();
     drawHud(ctx, ui, game, (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z, touchOn);
@@ -292,8 +409,23 @@ function draw() {
     else if (game.mode === 'solo') buttons = drawSoloResult(ctx, ui, result, hot);
     else buttons = drawPartyResult(ctx, ui, game.match, colorOf, hot);
   }
+  if (notice && now < notice.until) drawNotice(ctx, ui, notice.text);
   hot = pointer ? buttons.find((b) => hitButton(b, pointer.x, pointer.y))?.id ?? null : null;
   canvas.style.cursor = hot ? 'pointer' : 'default';
+}
+
+/** Online play and its result card; returns the buttons. */
+function drawOnlineScreen() {
+  const { mirror } = link ?? { mirror: null };
+  const you = game.players[0];
+  if (screen === 'play' && !game.match.over && you.alive) Touch.drawSoloTouch(ctx, ui, input.touch, you.boosting);
+  if (mirror) {
+    const board = mirror.top.map(([id, mass]) => ({ name: nameOf(mirror, id), mass, isYou: id === you.id }));
+    drawOnlineHud(ctx, ui, game.world, you, board, (id) => nameOf(mirror, id), (x, y) => toScreen(cam, ui.w, ui.h, x, y), cam.z);
+  }
+  if (HORROR) Scare.draw(ctx, ui);
+  if (screen === 'result') return drawOnlineResult(ctx, ui, result, hot);
+  return HORROR && Scare.isActive() ? [] : drawSoundButton(ctx, ui, progress.muted, hot);
 }
 
 /** The touch controls under the HUD while a match runs. */
@@ -326,6 +458,9 @@ if (import.meta.env.DEV) {
     },
     get screen() {
       return screen;
+    },
+    get link() {
+      return link;
     },
     progress,
     scare: HORROR ? Scare.state : null,

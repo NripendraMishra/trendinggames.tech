@@ -31,6 +31,34 @@ function drawSoloHud(ctx, ui, { match, players, world }) {
   text(ctx, clock(match.timeLeft), ui.w / 2, top + 24, 24, COL.hud, 'center', 800);
 }
 
+/**
+ * Online: your length, kills and rank on the left, the room's top players under the corner buttons on the right,
+ * and every other snake's name over its head (bots have names too, so a room never looks empty).
+ * board = [{ name, mass, isYou }] longest first.
+ */
+export function drawOnlineHud(ctx, ui, world, you, board, nameOf, toScreen, zoom) {
+  const { top, left, right } = ui.safe;
+  text(ctx, `${TXT.length}: ${Math.round(you.mass)}`, left + 14, top + 22, 17, COL.hud, 'left', 700);
+  const rank = you.alive ? `   Rank ${rankOf(world, you)} / ${world.snakes.length}` : '';
+  text(ctx, `Kills: ${you.kills}${rank}`, left + 14, top + 46, 15, COL.hud, 'left', 600);
+  const rows = ui.h < 520 ? 5 : 10;
+  const x = ui.w - right - 14;
+  let y = top + PAUSE_ROOM * 0.6;
+  text(ctx, 'Top', x, y, 14, COL.hud, 'right', 800);
+  board.slice(0, rows).forEach((e, i) => {
+    y += 19;
+    text(ctx, `${i + 1}. ${e.name}  ${e.mass}`, x, y, 13, e.isYou ? colorOf(0) : COL.hud, 'right', e.isYou ? 900 : 600);
+  });
+  ctx.globalAlpha = 0.8;
+  for (const s of world.snakes) {
+    if (s === you || !s.alive) continue;
+    const at = toScreen(s.x, s.y);
+    if (at.x < -60 || at.x > ui.w + 60 || at.y < -40 || at.y > ui.h + 40) continue;
+    text(ctx, nameOf(s.id), at.x, at.y - radiusOf(s.mass) * zoom - 12, 12, COL.hud, 'center', 700);
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** On a phone each player's numbers sit in their own touch zone, facing them (a shared top row would not fit). */
 function drawZoneScore(ctx, zone, str, color) {
   ctx.save();

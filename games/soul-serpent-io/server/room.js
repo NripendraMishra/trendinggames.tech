@@ -89,7 +89,10 @@ function reborn(room, snake) {
 
 function makeBot(room, snake) {
   snake.isHuman = false;
-  snake.name = BOT_NAMES[Math.floor(room.world.random() * BOT_NAMES.length)];
+  // a name nobody in the room has now (the list is longer than a room)
+  const taken = new Set(room.world.snakes.filter((s) => s !== snake).map((s) => s.name));
+  const free = BOT_NAMES.filter((n) => !taken.has(n));
+  snake.name = free[Math.floor(room.world.random() * free.length)];
   room.brains.set(snake, createBrain(SKILLS[SLOT_SKILLS[snake.id]], room.world.random));
 }
 

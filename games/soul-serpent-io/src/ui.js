@@ -86,7 +86,8 @@ export function drawTitle(ctx, ui, progress, touchOn, hot) {
   text(ctx, TXT.tagline, cx, y, u * 0.95, COL.panelText, 'center', 600);
   y += u * 2.4;
   const buttons = buttonColumn(ctx, ui, [
-    { id: 'solo', label: 'Play Solo', kind: 'main' },
+    { id: 'online', label: 'Play Online', kind: 'main' },
+    { id: 'solo', label: 'Play Solo', kind: 'soft' },
     { id: 'party', label: `Party: 2–${MAX_PLAYERS} players`, kind: 'soft' },
   ], y, hot);
   y = buttons.at(-1).y + buttons.at(-1).h + u * 1.8;
@@ -99,8 +100,95 @@ export function drawTitle(ctx, ui, progress, touchOn, hot) {
     return buttons;
   }
   text(ctx, 'Mouse steers · hold click or Space to boost · A D or ← → turn too', cx, y, u * 0.75, COL.hint, 'center', 600);
-  text(ctx, 'Enter: play solo   ·   P: party   ·   M: sound on / off', cx, y + u * 1.3, u * 0.7, COL.hint, 'center', 500);
+  text(ctx, 'O: online   ·   Enter: solo   ·   P: party   ·   M: sound on / off', cx, y + u * 1.3, u * 0.7, COL.hint, 'center', 500);
   return buttons;
+}
+
+// ---------- online ----------
+/** The online start: a name and Play. Returns { buttons, nameRect } (the name box goes over nameRect). */
+export function drawOnlineSetup(ctx, ui, hot) {
+  dim(ctx, ui);
+  const u = unit(ui);
+  const cx = ui.w / 2;
+  const w = Math.min(460, ui.w * 0.92);
+  const h = u * 17;
+  const top = Math.max(12, Math.min(ui.h * 0.12, (ui.h - h) / 2));
+  panel(ctx, cx - w / 2, top, w, h);
+  let y = top + u * 2.2;
+  bigTitle(ctx, 'Play Online', cx, y, u * 2);
+  y += u * 1.9;
+  text(ctx, 'Real players from anywhere. Bots fill the room until they come.', cx, y, u * 0.7, COL.soft, 'center', 600);
+  y += u * 1.6;
+  text(ctx, 'Your name, as others see it', cx, y, u * 0.75, COL.panelText, 'center', 700);
+  y += u * 0.9;
+  const nh = Math.round(Math.max(40, Math.min(52, u * 2.2)));
+  const nameRect = { x: cx - Math.min(300, w * 0.8) / 2, y, w: Math.min(300, w * 0.8), h: nh };
+  y += nh + u * 1.2;
+  const buttons = buttonColumn(ctx, ui, [
+    { id: 'join', label: 'Play', kind: 'main' },
+    { id: 'back', label: 'Back', kind: 'soft' },
+  ], y, hot);
+  return { buttons, nameRect };
+}
+
+/** While the page gets into a room. */
+export function drawConnecting(ctx, ui, hot) {
+  dim(ctx, ui);
+  const u = unit(ui);
+  const dots = '.'.repeat(1 + (Math.floor(performance.now() / 400) % 3));
+  bigTitle(ctx, `Finding a room${dots}`, ui.w / 2, ui.h * 0.38, u * 1.7);
+  return buttonColumn(ctx, ui, [{ id: 'back', label: 'Back', kind: 'soft' }], ui.h * 0.38 + u * 2.4, hot);
+}
+
+/**
+ * The online result. r = { isLinkLost, cause, killerName, length, kills, bestRank, of, time }:
+ * either your snake died (play again in the same room), or the link to the server broke (play solo instead).
+ */
+export function drawOnlineResult(ctx, ui, r, hot) {
+  dim(ctx, ui);
+  const u = unit(ui);
+  const cx = ui.w / 2;
+  const w = Math.min(440, ui.w * 0.9);
+  const isDeath = !r.isLinkLost;
+  const h = u * (isDeath && HORROR ? 21.8 : 21);
+  const top = Math.max(12, (ui.h - h) / 2);
+  panel(ctx, cx - w / 2, top, w, h);
+  let y = top + u * 2.4;
+  const title = isDeath ? TXT.lost : 'DISCONNECTED';
+  bigTitle(ctx, title, cx, y, u * (isDeath ? 2.6 : 2), COL.bad);
+  if (HORROR && isDeath) Scare.drips(ctx, title, cx, y, u * 2.6);
+  y += u * (HORROR && isDeath ? 2.9 : 2.1);
+  const why = !isDeath ? 'The link to the server broke.' : r.killerName ? `${r.killerName} got you.` : TXT.deathWords[r.cause] ?? '';
+  text(ctx, why, cx, y, u * 0.8, COL.panelText, 'center', 600);
+  y += u * 1.9;
+  const rows = [
+    ['Length', `${r.length}`],
+    ['Best rank', r.bestRank ? `${r.bestRank} of ${r.of}` : '–'],
+    ['Kills', `${r.kills}`],
+    ['Time', `${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`],
+  ];
+  for (const [k, v] of rows) {
+    text(ctx, k, cx - w * 0.32, y, u * 0.85, COL.soft, 'left', 600);
+    text(ctx, v, cx + w * 0.32, y, u * 0.95, COL.panelText, 'right', 800);
+    y += u * 1.5;
+  }
+  return buttonColumn(ctx, ui, [
+    isDeath ? { id: 'again', label: 'Play again', kind: 'main' } : { id: 'solo', label: 'Play Solo', kind: 'main' },
+    { id: 'menu', label: 'Menu', kind: 'soft' },
+  ], y + u * 0.6, hot);
+}
+
+/** A short message over the bottom of the screen (e.g. why the game went offline). */
+export function drawNotice(ctx, ui, str) {
+  const u = unit(ui);
+  const y = ui.h - ui.safe.bottom - u * 5;
+  ctx.font = `700 ${Math.round(u * 0.8)}px ${FONT}`;
+  const w = Math.min(ui.w - 24, ctx.measureText(str).width + u * 2);
+  ctx.fillStyle = COL.panel;
+  ctx.beginPath();
+  ctx.roundRect(ui.w / 2 - w / 2, y - u * 1.1, w, u * 2.2, 12);
+  ctx.fill();
+  text(ctx, str, ui.w / 2, y, u * 0.8, COL.panelText, 'center', 700);
 }
 
 // ---------- party setup ----------
