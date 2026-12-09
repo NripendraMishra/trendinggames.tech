@@ -38,7 +38,7 @@ export function release(t) {
   t.fingers.clear();
 }
 
-export const boostButton = (ui) => ({ x: ui.w - BOOST_R - EDGE, y: ui.h - BOOST_R - EDGE, r: BOOST_R });
+export const boostButton = (ui) => ({ x: ui.w - ui.safe.right - BOOST_R - EDGE, y: ui.h - ui.safe.bottom - BOOST_R - EDGE, r: BOOST_R });
 
 const onButton = (b, x, y) => Math.hypot(x - b.x, y - b.y) <= b.r * 1.2; // a little bigger than drawn: easy to hit
 
@@ -66,12 +66,17 @@ const CORNERS = [
   { col: 0, row: 0 },
 ];
 
-/** Player index's zone: { x, y, w, h, flip } (flip = turned to face the far side of the phone). */
+/**
+ * Player index's zone: { x, y, w, h, flip, inset } (flip = turned to face the far side of the phone; inset = the
+ * safe-area inset at the zone's near edge, so its labels stay clear of a notch or home bar).
+ */
 export function zoneOf(index, count, ui) {
   const halfH = ui.h / 2;
-  if (count === 2) return { x: 0, y: index === 0 ? halfH : 0, w: ui.w, h: halfH, flip: index === 1 };
-  const c = CORNERS[index];
-  return { x: c.col * (ui.w / 2), y: c.row * halfH, w: ui.w / 2, h: halfH, flip: c.row === 0 };
+  const zone =
+    count === 2
+      ? { x: 0, y: index === 0 ? halfH : 0, w: ui.w, h: halfH, flip: index === 1 }
+      : { x: CORNERS[index].col * (ui.w / 2), y: CORNERS[index].row * halfH, w: ui.w / 2, h: halfH, flip: CORNERS[index].row === 0 };
+  return { ...zone, inset: zone.flip ? ui.safe.top : ui.safe.bottom };
 }
 
 const inZone = (z, f) => f.x >= z.x && f.x < z.x + z.w && f.y >= z.y && f.y < z.y + z.h;
@@ -134,7 +139,7 @@ export function faceZone(ctx, zone) {
 }
 
 /** Where a zone's label row sits, up from its near edge (the HUD puts the player's numbers just above it). */
-export const zoneLabelY = (zone) => -zone.h * 0.15;
+export const zoneLabelY = (zone) => -zone.h * 0.15 - zone.inset;
 
 /** The party zones: their borders and, in each, the player's name and the two turn sides (lit while touched). */
 export function drawPartyTouch(ctx, ui, t, count, colorOf) {

@@ -20,7 +20,7 @@ import { loadProgress, saveProgress, recordSolo } from './save.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const ui = { w: 0, h: 0, dpr: 1 };
+const ui = { w: 0, h: 0, dpr: 1, safe: { top: 0, right: 0, bottom: 0, left: 0 } }; // safe = notch / home bar insets
 const input = createInput(canvas);
 const progress = loadProgress(TXT.saveKey);
 Sound.setMuted(progress.muted);
@@ -51,6 +51,21 @@ function resize() {
   ui.h = innerHeight;
   canvas.width = Math.round(ui.w * ui.dpr);
   canvas.height = Math.round(ui.h * ui.dpr);
+  ui.safe = safeInsets();
+}
+
+/** Safe-area insets in CSS px (notch, rounded corners, home bar), read through a hidden probe element. */
+let probe = null;
+function safeInsets() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const cs = getComputedStyle(probe);
+  const px = (v) => parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
 }
 addEventListener('resize', resize);
 resize();

@@ -171,7 +171,7 @@ const CORNER = 36; // px of the round buttons at the top right
 /** The small pause button at the top right of the HUD, left of the sound button. */
 export function drawPauseButton(ctx, ui, hot) {
   const s = CORNER;
-  const b = { id: 'pause', x: ui.w - s * 2 - 18, y: 8, w: s, h: s };
+  const b = { id: 'pause', x: ui.w - ui.safe.right - s * 2 - 18, y: ui.safe.top + 8, w: s, h: s };
   ctx.fillStyle = COL.buttonSoft;
   ctx.globalAlpha = hot === 'pause' ? 1 : 0.8;
   ctx.beginPath();
@@ -187,7 +187,7 @@ export function drawPauseButton(ctx, ui, hot) {
 /** The sound on / off button in the top right corner. */
 export function drawSoundButton(ctx, ui, muted, hot) {
   const s = CORNER;
-  const b = { id: 'sound', x: ui.w - s - 10, y: 8, w: s, h: s };
+  const b = { id: 'sound', x: ui.w - ui.safe.right - s - 10, y: ui.safe.top + 8, w: s, h: s };
   ctx.fillStyle = COL.buttonSoft;
   ctx.globalAlpha = hot === 'sound' ? 1 : 0.8;
   ctx.beginPath();

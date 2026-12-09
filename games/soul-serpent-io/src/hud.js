@@ -23,11 +23,12 @@ export function drawHud(ctx, ui, game, toScreen, zoom, touchOn) {
 
 function drawSoloHud(ctx, ui, { match, players, world }) {
   const p = players[0];
+  const { top, left } = ui.safe;
   // two short lines, so they stay clear of the clock on a narrow phone
-  text(ctx, `${TXT.length}: ${Math.round(p.mass)}`, 14, 22, 17, COL.hud, 'left', 700);
+  text(ctx, `${TXT.length}: ${Math.round(p.mass)}`, left + 14, top + 22, 17, COL.hud, 'left', 700);
   const rank = p.alive ? `   Rank ${rankOf(world, p)} / ${world.snakes.length}` : '';
-  text(ctx, `Kills: ${p.kills}${rank}`, 14, 46, 15, COL.hud, 'left', 600);
-  text(ctx, clock(match.timeLeft), ui.w / 2, 24, 24, COL.hud, 'center', 800);
+  text(ctx, `Kills: ${p.kills}${rank}`, left + 14, top + 46, 15, COL.hud, 'left', 600);
+  text(ctx, clock(match.timeLeft), ui.w / 2, top + 24, 24, COL.hud, 'center', 800);
 }
 
 /** On a phone each player's numbers sit in their own touch zone, facing them (a shared top row would not fit). */
@@ -40,14 +41,15 @@ function drawZoneScore(ctx, zone, str, color) {
 
 function drawPartyHud(ctx, ui, { match, players }, toScreen, zoom, touchOn) {
   const n = players.length;
-  const width = ui.w - PAUSE_ROOM;
+  const { top, left, right } = ui.safe;
+  const width = ui.w - PAUSE_ROOM - left - right;
   // on a phone the top of the screen belongs to the far players' zones: the clock sits on the line between zones
-  text(ctx, `Round ${match.round}   ${clock(match.timeLeft)}`, ui.w / 2, touchOn ? ui.h / 2 : 18, 20, COL.hud, 'center', 800);
+  text(ctx, `Round ${match.round}   ${clock(match.timeLeft)}`, ui.w / 2, touchOn ? ui.h / 2 : top + 18, 20, COL.hud, 'center', 800);
   players.forEach((p, i) => {
     const color = colorOf(p.look);
     const length = p.alive ? Math.round(p.mass) : 'out';
     if (touchOn) drawZoneScore(ctx, zoneOf(i, n, ui), `${length}   ·   wins ${match.wins[i]}`, color);
-    else text(ctx, `P${p.player} (${PARTY_KEYS[i].label})  ${length}   wins ${match.wins[i]}`, (width * (i + 0.5)) / n, 44, 15, color, 'center', 700);
+    else text(ctx, `P${p.player} (${PARTY_KEYS[i].label})  ${length}   wins ${match.wins[i]}`, left + (width * (i + 0.5)) / n, top + 44, 15, color, 'center', 700);
     if (!p.alive) return;
     const s = toScreen(p.x, p.y);
     text(ctx, `P${p.player}`, s.x, s.y - radiusOf(p.mass) * zoom - 16, 15, color, 'center', 900);
