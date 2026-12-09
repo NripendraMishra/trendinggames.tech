@@ -1,7 +1,7 @@
 // Drawing the world: ground, arena edge, food and snakes. Reads the sim's state, never changes it.
 // The camera is { x, y, z }: the world point at the screen centre and the zoom (screen px per world px).
 import { COL } from './theme.js';
-import { ARENA_RADIUS, radiusOf } from './sim.js';
+import { radiusOf } from './sim.js';
 
 const DOT_GAP = 60; // world px between the ground's dots
 
@@ -18,17 +18,17 @@ export function drawWorld(ctx, world, cam, w, h, dpr) {
   ctx.fillStyle = COL.outside;
   ctx.fillRect(0, 0, w, h);
   worldTransform(ctx, cam, w, h, dpr);
-  drawGround(ctx, cam, w, h);
+  drawGround(ctx, world.radius, cam, w, h);
   drawFood(ctx, world);
   // the player's snake (id 0) last, so it is always on top
   for (let i = world.snakes.length - 1; i >= 0; i--) if (world.snakes[i].alive) drawSnake(ctx, world.snakes[i]);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-function drawGround(ctx, cam, w, h) {
+function drawGround(ctx, radius, cam, w, h) {
   ctx.fillStyle = COL.ground;
   ctx.beginPath();
-  ctx.arc(0, 0, ARENA_RADIUS, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
   // dots only where the screen shows, clipped to the arena
   const halfW = w / 2 / cam.z;
@@ -38,7 +38,7 @@ function drawGround(ctx, cam, w, h) {
   ctx.fillStyle = COL.groundDot;
   for (let y = y0; y < cam.y + halfH + DOT_GAP; y += DOT_GAP) {
     for (let x = x0; x < cam.x + halfW + DOT_GAP; x += DOT_GAP) {
-      if (x * x + y * y > (ARENA_RADIUS - 10) ** 2) continue;
+      if (x * x + y * y > (radius - 10) ** 2) continue;
       ctx.beginPath();
       ctx.arc(x + ((y / DOT_GAP) % 2 ? DOT_GAP / 2 : 0), y, 4, 0, Math.PI * 2);
       ctx.fill();
@@ -47,7 +47,7 @@ function drawGround(ctx, cam, w, h) {
   ctx.strokeStyle = COL.edge;
   ctx.lineWidth = 18;
   ctx.beginPath();
-  ctx.arc(0, 0, ARENA_RADIUS, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
 }
 

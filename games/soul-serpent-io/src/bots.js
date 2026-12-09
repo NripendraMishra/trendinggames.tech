@@ -1,19 +1,22 @@
-// The bot snakes' brains, with no DOM. A bot looks a little ahead along a fan of headings, drops the ones that
-// run into a body, a bigger head or the wall, and of the rest takes the one closest to its goal: food, or (when
-// it is bigger and bold) a spot just in front of a smaller snake's head, with boost, to cut it off.
-import { ARENA_RADIUS, radiusOf, turnRadiusOf, steerTo, setBoost, bodyNear } from './sim.js';
+// The bot snakes' brains, with no DOM. For a fan of headings a bot traces the curved path it would really drive
+// (turning at its own turn rate) a little way ahead, and sees how far each stays clear of bodies, bigger heads and
+// the wall. Of the clear ones it takes the one closest to its goal: food, or (when it is bigger and bold) a spot just
+// in front of a smaller snake's head, with boost, to cut it off. With no clear path it takes the one clear longest.
+import { radiusOf, turnRadiusOf, turnRateOf, speedOf, steerTo, setBoost, bodyNear } from './sim.js';
 
 /** Three kinds of bot, mixed in every match: slow to react and timid → quick and bold. */
 export const SKILLS = [
   { name: 'easy', react: 0.3, look: 120, bold: 0, miss: 0.25 },
-  { name: 'normal', react: 0.16, look: 170, bold: 0.35, miss: 0.08 },
-  { name: 'hard', react: 0.08, look: 230, bold: 0.75, miss: 0 },
+  { name: 'normal', react: 0.16, look: 170, bold: 0.12, miss: 0.08 },
+  { name: 'hard', react: 0.08, look: 230, bold: 0.35, miss: 0 },
 ];
 
 const FAN = [0, -0.35, 0.35, -0.75, 0.75, -1.2, 1.2, -1.7, 1.7, -2.4, 2.4]; // heading offsets tried, best first
 const FOOD_RANGE = 420; // world px a bot looks for food in
 const HUNT_RANGE = 320; // world px a bold bot looks for smaller heads in
 const CUT_AHEAD = 90; // world px in front of the prey's head that a hunter aims for
+const PROBE_STEP = 0.05; // seconds of driving between two checks along a traced path
+const PREY_SIZE = 1.6; // a hunter goes only after snakes this many times smaller than itself
 
 export function createBrain(skill, random) {
   return { skill, wait: random() * skill.react, goal: null, hunting: null };
@@ -39,24 +42,32 @@ export function thinkBot(world, snake, brain, dt) {
   let bestScore = -Infinity;
   for (const offset of FAN) {
     const angle = snake.angle + offset;
-    const safe = careless || clear(world, snake, angle, look);
-    const score = (safe ? 1000 : 0) - Math.abs(wrap(goalAngle - angle));
+    const room = careless ? 1 : clearance(world, snake, angle, look);
+    // a fully clear path always beats a blocked one; among blocked ones, the one clear longest
+    const score = (room === 1 ? 1000 : room * 900) - Math.abs(wrap(goalAngle - angle));
     if (score > bestScore) [best, bestScore] = [angle, score];
   }
   steerTo(snake, best);
   setBoost(snake, !!brain.hunting && bestScore > 990 && snake.mass > 30);
 }
 
-/** Is the way along this heading free of bodies, bigger heads and the wall, as far as the bot looks? */
-function clear(world, snake, angle, look) {
+/**
+ * How far (0 to 1 of look) the path the snake would drive, turning towards this heading at its own turn rate,
+ * stays free of bodies, bigger heads and the wall. 1 = clear all the way.
+ */
+function clearance(world, snake, angle, look) {
   const r = radiusOf(snake.mass);
-  for (const k of [0.15, 0.3, 0.5, 0.75, 1]) {
-    const x = snake.x + Math.cos(angle) * look * k;
-    const y = snake.y + Math.sin(angle) * look * k;
-    if (Math.hypot(x, y) > ARENA_RADIUS - r * 2) return false;
-    if (bodyNear(world, snake, x, y, r * 1.6)) return false;
+  const speed = speedOf(snake);
+  const turn = turnRateOf(snake) * PROBE_STEP;
+  const steps = Math.max(3, Math.ceil(look / (speed * PROBE_STEP)));
+  let { x, y, angle: a } = snake;
+  for (let i = 1; i <= steps; i++) {
+    a += Math.max(-turn, Math.min(turn, wrap(angle - a)));
+    x += Math.cos(a) * speed * PROBE_STEP;
+    y += Math.sin(a) * speed * PROBE_STEP;
+    if (Math.hypot(x, y) > world.radius - r * 2 || bodyNear(world, snake, x, y, r * 1.6)) return (i - 1) / steps;
   }
-  return true;
+  return 1;
 }
 
 /** The best food within range: most value for the distance. */
@@ -81,7 +92,7 @@ function prey(world, snake, skill) {
   let best = null;
   let bestD = HUNT_RANGE;
   for (const s of world.snakes) {
-    if (s === snake || !s.alive || s.mass * 1.2 > snake.mass) continue;
+    if (s === snake || !s.alive || s.mass * PREY_SIZE > snake.mass) continue;
     const d = Math.hypot(s.x - snake.x, s.y - snake.y);
     if (d < bestD) [best, bestD] = [s, d];
   }

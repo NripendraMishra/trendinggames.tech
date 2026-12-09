@@ -1,7 +1,10 @@
 // Headless checks of the rules: growing, body spacing, the arena; deaths (body, wall, head to head, own body safe),
-// food left by the dead, boost; and a 3-minute bots-only match. Run: npm run check-sim
+// food left by the dead, boost; a 3-minute bots-only match; the match rules (solo, 2 Player rounds) and whole
+// games of both modes with bots at the controls. Run: npm run check-sim
 import { DT, ARENA_RADIUS, FOOD_COUNT, createWorld, addSnake, steerTo, setBoost, step, lengthOf, revive, spawnPoint } from '../src/sim.js';
 import { SKILLS, createBrain, thinkBot } from '../src/bots.js';
+import { createSolo, updateSolo, createParty, updateParty, nextRound, rankOf, SOLO_TIME, ROUND_TIME } from '../src/match.js';
+import { createGame, updateGame } from '../src/game.js';
 
 let failed = 0;
 const check = (ok, what) => {
@@ -154,6 +157,130 @@ check(world.food.length === FOOD_COUNT, 'eaten food is replaced');
   check(bySkill[0] / 4 >= bySkill[2] / 4, 'easy bots die at least as often as hard ones');
   check(maxMass > 150, 'some bot grows big');
   check(ms < 2, 'one step of a full match takes under 2 ms');
+}
+
+// solo rules: dying ends the match as lost; alive at the end, the rank decides won / survived
+{
+  const w = createWorld(12);
+  const p = addSnake(w, { x: 0, y: 0, mass: 50 });
+  const others = [20, 80, 90, 30].map((mass, i) => addSnake(w, { x: 300 * (i + 1), y: 500, mass }));
+  const m = createSolo();
+  updateSolo(m, w, p, DT);
+  check(!m.over && m.timeLeft < SOLO_TIME, 'solo: the clock runs while the player lives');
+  check(rankOf(w, p) === 3, 'rank counts the living snakes longer than the player');
+  updateSolo(m, w, p, SOLO_TIME);
+  check(m.over && m.outcome === 'won' && m.rank === 3, 'solo: alive at the end in the top 3 wins');
+  const m2 = createSolo();
+  others[0].mass = 200;
+  updateSolo(m2, w, p, SOLO_TIME + 1);
+  check(m2.outcome === 'survived' && m2.rank === 4, 'solo: alive at the end but rank 4 = survived');
+  const m3 = createSolo();
+  p.alive = false;
+  updateSolo(m3, w, p, DT);
+  check(m3.over && m3.outcome === 'lost', 'solo: the player dies = lost at once');
+}
+
+// party rules: the last player alive takes the round, time goes to the longest, first to 2 wins
+{
+  const a = { alive: true, mass: 40 };
+  const b = { alive: true, mass: 30 };
+  const d = createParty(2);
+  b.alive = false;
+  updateParty(d, [a, b], DT);
+  check(d.roundResult?.winner === 0 && d.wins[0] === 1 && !d.over, 'party of 2: P2 dies, P1 takes the round');
+  nextRound(d);
+  b.alive = true;
+  updateParty(d, [a, b], ROUND_TIME);
+  check(d.roundResult?.winner === 0 && d.roundResult.why === 'time' && d.over && d.winner === 0, 'party: time up, the longest wins; 2 rounds win the match');
+  const d2 = createParty(2);
+  a.alive = b.alive = false;
+  updateParty(d2, [a, b], DT);
+  check(d2.roundResult?.winner === null && d2.wins.join() === '0,0', 'party: the last two die at once = a draw, nobody scores');
+  const d3 = createParty(2);
+  a.alive = b.alive = true;
+  b.mass = 40.2; // shows as 40, same as P1
+  updateParty(d3, [a, b], ROUND_TIME);
+  check(d3.roundResult?.winner === null, 'party: time up with a tie at the top = a draw');
+}
+{
+  const ps = [40, 50, 30, 20].map((mass) => ({ alive: true, mass }));
+  const d = createParty(4);
+  ps[0].alive = false;
+  ps[3].alive = false;
+  updateParty(d, ps, DT);
+  check(!d.roundResult, 'party of 4: the round goes on while 2 are still alive');
+  ps[1].alive = false;
+  updateParty(d, ps, DT);
+  check(d.roundResult?.winner === 2 && d.wins.join() === '0,0,1,0', 'party of 4: the last one alive (P3) takes the round');
+  const d2 = createParty(3);
+  const qs = [60, 50, 90].map((mass) => ({ alive: true, mass }));
+  qs[2].alive = false; // the longest is dead and does not count
+  updateParty(d2, qs, ROUND_TIME);
+  check(d2.roundResult?.winner === 0, 'party of 3: time up, the longest LIVING player wins');
+}
+
+/** A bot brain at a player's controls, for whole-game runs. */
+function botControls(game, brains) {
+  return game.players.map((p) => {
+    if (!p.alive) return null;
+    let br = brains.get(p);
+    if (!br) brains.set(p, (br = createBrain(SKILLS[1], game.world.random)));
+    thinkBot(game.world, p, br, DT);
+    return { angle: p.want, boost: p.boost };
+  });
+}
+
+// whole solo games with a normal bot playing: they end, and how they end (balance, for the report)
+{
+  const outcomes = { lost: 0, survived: 0, won: 0 };
+  const lifeAtLoss = [];
+  let errors = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    try {
+      const g = createGame(1, seed);
+      const brains = new Map();
+      for (let i = 0; i < (SOLO_TIME + 1) / DT && !g.match.over; i++) updateGame(g, DT, botControls(g, brains));
+      outcomes[g.match.outcome]++;
+      if (g.match.outcome === 'lost') lifeAtLoss.push(SOLO_TIME - g.match.timeLeft);
+    } catch (e) {
+      errors++;
+      console.log(e);
+    }
+  }
+  const avg = lifeAtLoss.length ? lifeAtLoss.reduce((t, x) => t + x, 0) / lifeAtLoss.length : 0;
+  console.log(`solo, normal bot as player, 20 games: ${JSON.stringify(outcomes)}, lost after ${avg.toFixed(0)} s on average`);
+  check(errors === 0 && outcomes.lost + outcomes.survived + outcomes.won === 20, 'solo: 20 whole games end without errors');
+}
+
+// whole party games of 2, 3 and 4 with bots at every player's controls: someone wins, rounds restart cleanly
+for (const n of [2, 3, 4]) {
+  let errors = 0;
+  let ended = 0;
+  let rounds = 0;
+  let maxRound = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    try {
+      const g = createGame(n, seed);
+      const brains = new Map();
+      let lastWorld = g.world;
+      for (let i = 0; i < 1200 / DT && !g.match.over; i++) {
+        updateGame(g, DT, botControls(g, brains));
+        if (g.world !== lastWorld) {
+          lastWorld = g.world;
+          brains.clear();
+          if (!g.players.every((p) => p.alive) || g.world.snakes.length !== n + 4) throw new Error('bad new round');
+        }
+      }
+      if (g.match.over) ended++;
+      rounds += g.match.round;
+      maxRound = Math.max(maxRound, g.match.round);
+    } catch (e) {
+      errors++;
+      console.log(e);
+    }
+  }
+  console.log(`party of ${n}, bots at the controls, 12 games: ${ended} ended, ${(rounds / 12).toFixed(1)} rounds on average, longest ${maxRound}`);
+  check(errors === 0 && ended === 12, `party of ${n}: 12 whole games end with a winner, new rounds start with everyone alive`);
 }
 
 process.exit(failed ? 1 : 0);

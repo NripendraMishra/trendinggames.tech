@@ -44,15 +44,20 @@ export function createRandom(seed = 1) {
 
 /** Body length in world px for a snake of this mass. */
 export const lengthOf = (mass) => START_LENGTH + mass * LENGTH_PER_MASS;
+/** World px per second, now. */
+export const speedOf = (snake) => SPEED * (snake.boosting ? BOOST_SPEED : 1);
+/** Radians per second at full turn: big snakes turn more slowly. */
+export const turnRateOf = (snake) => TURN_RATE / (1 + snake.mass * TURN_SLOWDOWN);
 /** Turn radius in world px: how wide a circle the snake drives at full turn (wider when big or boosting). */
-export const turnRadiusOf = (snake) => (SPEED * (snake.boosting ? BOOST_SPEED : 1) * (1 + snake.mass * TURN_SLOWDOWN)) / TURN_RATE;
+export const turnRadiusOf = (snake) => speedOf(snake) / turnRateOf(snake);
 /** Body radius in world px: grows slowly with mass. */
 export const radiusOf = (mass) => 9 + Math.sqrt(mass) * 0.9;
 
-export function createWorld(seed = 1) {
+/** radius = the arena's size in world px; foodCount = how much food lies about (kept topped up). */
+export function createWorld(seed = 1, { radius = ARENA_RADIUS, foodCount = FOOD_COUNT } = {}) {
   // events: what happened in the last step (deaths), for the view and the match; cleared every step
-  const world = { random: createRandom(seed), time: 0, snakes: [], food: [], events: [] };
-  for (let i = 0; i < FOOD_COUNT; i++) world.food.push(newFood(world));
+  const world = { random: createRandom(seed), radius, time: 0, snakes: [], food: [], events: [] };
+  for (let i = 0; i < foodCount; i++) world.food.push(newFood(world));
   return world;
 }
 
@@ -78,7 +83,7 @@ export function spawnPoint(world, tries = 24) {
   let bestGap = -1;
   for (let i = 0; i < tries; i++) {
     const a = rnd() * Math.PI * 2;
-    const d = Math.sqrt(rnd()) * ARENA_RADIUS * 0.8;
+    const d = Math.sqrt(rnd()) * world.radius * 0.8;
     const x = Math.cos(a) * d;
     const y = Math.sin(a) * d;
     let gap = Infinity;
@@ -112,10 +117,10 @@ export function step(world, dt = DT) {
 
 function move(world, snake, dt) {
   snake.boosting = snake.boost && snake.mass > BOOST_MIN_MASS;
-  const rate = TURN_RATE / (1 + snake.mass * TURN_SLOWDOWN);
+  const rate = turnRateOf(snake);
   const turn = wrapAngle(snake.want - snake.angle);
   snake.angle = wrapAngle(snake.angle + Math.max(-rate * dt, Math.min(rate * dt, turn)));
-  const speed = SPEED * (snake.boosting ? BOOST_SPEED : 1);
+  const speed = speedOf(snake);
   snake.x += Math.cos(snake.angle) * speed * dt;
   snake.y += Math.sin(snake.angle) * speed * dt;
   if (snake.boosting) {
@@ -138,7 +143,7 @@ function collide(world) {
   for (const s of world.snakes) {
     if (!s.alive) continue;
     const r = radiusOf(s.mass);
-    if (Math.hypot(s.x, s.y) > ARENA_RADIUS - r * HIT_HEAD) {
+    if (Math.hypot(s.x, s.y) > world.radius - r * HIT_HEAD) {
       dead.set(s, { cause: 'wall', killer: null });
       continue;
     }
@@ -300,7 +305,7 @@ function ageDrops(world) {
 /** A crumb left by a boosting or dead snake: worth value, sized by it. */
 function drop(world, x, y, value) {
   const d = Math.hypot(x, y);
-  const max = ARENA_RADIUS - 30;
+  const max = world.radius - 30;
   if (d > max) [x, y] = [(x * max) / d, (y * max) / d];
   return { x, y, value, r: Math.min(14, 4 + Math.sqrt(value) * 2.2), hue: Math.floor(world.random() * 6), phase: world.random() * 6.28, drop: true, until: world.time + DROP_LIFE };
 }
@@ -308,7 +313,7 @@ function drop(world, x, y, value) {
 function newFood(world) {
   const rnd = world.random;
   const a = rnd() * Math.PI * 2;
-  const d = Math.sqrt(rnd()) * (ARENA_RADIUS - 40); // sqrt: even spread over the disc
+  const d = Math.sqrt(rnd()) * (world.radius - 40); // sqrt: even spread over the disc
   const value = rnd() < 0.85 ? 1 : 3;
   return { x: Math.cos(a) * d, y: Math.sin(a) * d, value, r: value === 1 ? 5 : 8, hue: Math.floor(rnd() * 6), phase: rnd() * Math.PI * 2 };
 }
