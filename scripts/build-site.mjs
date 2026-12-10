@@ -137,7 +137,11 @@ for (const [g, horror] of gamePages) {
   else if (TWINS[g]) data.isBasedOn = { '@type': 'VideoGame', name: INFO[TWINS[g]].name, url: `${SITE}/${TWINS[g]}/` };
   else if (twinOf(g)) data.workExample = { '@type': 'VideoGame', name: INFO[twinOf(g)].name, url: `${SITE}/${twinOf(g)}/` };
   const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
-  fs.writeFileSync(file, html.replace('</head>', `  <script type="application/ld+json">\n    ${json}\n    </script>\n  </head>`));
+  // max-image-preview:large lets Google show a big picture of the game in search results and Discover
+  fs.writeFileSync(
+    file,
+    html.replace('</head>', `  <meta name="robots" content="max-image-preview:large" />\n  <script type="application/ld+json">\n    ${json}\n    </script>\n  </head>`),
+  );
 }
 
 // the text section under each game (how to play, FAQ, links to the other games)
@@ -146,6 +150,9 @@ const pageLink = ([g, horror]) => ({
   url: `/${g}/${horror ? 'horror/' : ''}`,
   img: `/img/${g}${horror ? '-horror' : ''}.jpg`,
 });
+// a game's own picture on its page reuses the homepage card's alt text (one place to write it)
+const homeHtml = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+const coverOf = (link) => ({ img: link.img, alt: attr(homeHtml, new RegExp(`src="${link.img}"[^>]*alt="([^"]+)"`), 'homepage') });
 for (const [g, horror] of gamePages) {
   const info = GAME_INFO[g];
   if (!info) throw new Error(`no text for ${g} in scripts/game-info.mjs`);
@@ -159,7 +166,7 @@ for (const [g, horror] of gamePages) {
   for (const o of others) if (!fs.existsSync(path.join(OUT, o.img))) throw new Error(`no thumbnail ${o.img}`);
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</body>')) throw new Error(`no </body> in ${file}`);
-  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others, other, isScary)}  </body>`));
+  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others, other, isScary, coverOf(pageLink([g, horror])))}  </body>`));
 }
 
 // sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)

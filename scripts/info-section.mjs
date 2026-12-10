@@ -27,6 +27,7 @@ const CSS = `
       .tg-info ol, .tg-info ul:not(.tg-more) { margin: 0; padding-left: 22px; }
       .tg-info li { margin: 4px 0; }
       .tg-info a { color: #ffd36e; }
+      .tg-cover { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 16 / 9; margin: 4px 0 16px; border-radius: 12px; }
       .tg-play { display: inline-block; margin-top: 8px; padding: 10px 24px; border-radius: 10px; background: #ffd36e;
         color: #2a1d14 !important; font-weight: 800; text-decoration: none; }
       .tg-keys { border-collapse: collapse; }
@@ -98,8 +99,9 @@ function versionsHtml(page, other, horror) {
  * page: { h1, intro: [paragraphs], faq, howTo, controls, versions?, effects? (horror) }
  * others: [{ name, url, img }] — the other game pages to link to
  * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this a horror page
+ * cover: { img, alt } — this game's own picture, shown under the h1 so search engines pick it as the page's thumbnail
  */
-export function body(page, others, other, horror) {
+export function body(page, others, other, horror, cover) {
   const keys = page.controls.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
   const faq = page.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('');
   const more = others
@@ -108,6 +110,7 @@ export function body(page, others, other, horror) {
   return `    <section class="tg-info" aria-labelledby="tg-title">
       <div class="tg-wrap">
         <h1 id="tg-title">${esc(page.h1)}</h1>
+        <img class="tg-cover" src="${cover.img}" width="640" height="360" loading="lazy" alt="${esc(cover.alt)}" />
         ${page.intro.map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
         <a class="tg-play" href="#">▶ Play now</a>
         <h2>How to play</h2>
