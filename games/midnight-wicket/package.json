@@ -7,9 +7,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check-match": "node scripts/check-match.js"
+    "check-match": "node scripts/check-match.js",
+    "check-duel": "node scripts/check-duel.js",
+    "check-room": "node scripts/check-room.js",
+    "server": "node server/main.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
   }
 }
