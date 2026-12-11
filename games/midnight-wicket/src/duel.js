@@ -68,6 +68,14 @@ export function recordBall(duel, result) {
   else endByRuns(duel);
 }
 
+/** Would this ball's result end the duel? (A page asks before counting it: the last wicket gets the finale or the
+ *  result card, not a short death scare.) */
+export function endsDuel(duel, result) {
+  const copy = structuredClone(duel);
+  recordBall(copy, result);
+  return copy.status === 'over';
+}
+
 /** A player left (or dropped) mid-duel: the one who stays wins (design Q3). */
 export function leave(duel, player) {
   if (duel.status !== 'play') return;

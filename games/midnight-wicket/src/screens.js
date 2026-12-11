@@ -18,6 +18,10 @@ export function drawTitle(ctx, width, height, progress, items, keys) {
     const record = `${fill(TXT.best, { n: progress.best })}  ·  ${fill(TXT.record, progress)}`;
     text(ctx, record, width / 2, height * 0.2 + unit * 31, unit * 3.4, COL.text);
   }
+  if (progress.duelPlayed > 0) {
+    const y = height * 0.2 + unit * (progress.played > 0 ? 36 : 31);
+    text(ctx, fill(TXT.duel.record, progress), width / 2, y, unit * 3, COL.textDim);
+  }
   // a third button (the itch.io build's link) moves the column up, so it never covers the controls line
   const keysY = height - unit * 5;
   const buttonsTop = Math.min(height * 0.62, keysY - unit * 4 - columnHeight(unit, items.length));
@@ -66,7 +70,7 @@ export function drawResult(ctx, width, height, match, result, progress, items) {
 }
 
 /** Darkens the whole canvas, the strips outside the safe area too. */
-function veil(ctx, alpha) {
+export function veil(ctx, alpha) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = `rgba(0,0,0,${alpha})`;
@@ -78,12 +82,12 @@ const BUTTON_HEIGHT = 9; // in units
 const BUTTON_GAP = 2.5;
 
 /** How tall a column of count buttons is. */
-function columnHeight(unit, count) {
+export function columnHeight(unit, count) {
   return unit * (count * BUTTON_HEIGHT + (count - 1) * BUTTON_GAP);
 }
 
 /** A column of buttons, centred, starting at top. */
-function drawButtons(ctx, width, top, unit, items) {
+export function drawButtons(ctx, width, top, unit, items) {
   const w = Math.min(width * 0.7, unit * 46);
   const h = unit * BUTTON_HEIGHT;
   const gap = unit * BUTTON_GAP;

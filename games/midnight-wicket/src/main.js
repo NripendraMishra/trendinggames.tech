@@ -6,15 +6,18 @@ import { drawForeground, drawGrade } from './scenery.js';
 import { drawBatsman } from './batsman.js';
 import { drawBowler } from './bowler.js';
 import { drawBall, drawPitchHand } from './ball.js';
-import { drawHud, callFor, updateCalls, pauseIconRect } from './hud.js';
+import { drawHud, drawCalls, pauseIconRect } from './hud.js';
 import { drawTitle, drawPause, drawResult } from './screens.js';
 import { loadProgress, saveProgress, recordMatch } from './save.js';
 import { initAudio, setMuted, sfx } from './sound.js';
-import { startAmbience, updateAmbience, ghostVoice } from './ambience.js';
-import { createScares, onResult, startFinale, updateScares, isFinaleDone, isHolding, fireOf, fateOf, hidesBowler } from './scares.js';
+import { startAmbience, updateAmbience } from './ambience.js';
+import { onResult, startFinale, updateScares, isFinaleDone, isHolding, fireOf, fateOf, hidesBowler } from './scares.js';
 import { drawScareBehind, drawScareFront, drawScareScreen } from './scare-draw.js';
 import { playScareCue } from './scare-sound.js';
-import { createFeel, feelResult, updateFeel, simRate, kickOffset, drawFeel } from './feel.js';
+import { simRate, kickOffset, drawFeel } from './feel.js';
+import { createStage, readBallEvents, updateStage } from './stage.js';
+import { createTwoPlayer, updateTwoPlayer, isDuelTense, runDuelAction, duelTap, duelKey, joinWithCode, closeDuel } from './two-player.js';
+import { drawDuel } from './duel-screens.js';
 import { DT, swing } from './sim.js';
 import { createMatch, stepMatch, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
 import { IS_ITCH, FORMAT, openFullGame } from './itch.js';
@@ -28,16 +31,14 @@ let last = performance.now();
 let acc = 0; // sim time not yet stepped
 let frozenAt = null; // DEV: a fixed time for repeatable screenshots
 let isHeld = false; // DEV: stop the sim (screenshots of one moment)
-let state = 'title'; // title | play | paused | finale (the losing scare) | end
+let state = 'title'; // title | play | paused | finale (the losing scare) | end | duel (2 Player, see two-player.js)
 let progress = loadProgress();
 let result = null; // { isNewBest } of the match just finished
 let menu = []; // the buttons on screen now, with their places
 let match = createMatch(FORMAT, Date.now() % 100000);
-let calls = [];
-let bowledAt = null; // the time the stumps were hit, for the falling bails
+let stage = createStage(); // the solo match's sounds, calls, feel and scares
 let hasSwung = false; // the hint stays until the first swing
-let feel = createFeel();
-let scares = createScares();
+let duel = null; // the 2 Player mode, while it is open
 let isTouch = window.matchMedia('(pointer: coarse)').matches; // phones show tap words instead of keys
 setMuted(progress.muted);
 
@@ -77,10 +78,7 @@ function sway(t) {
 
 function newMatch(seed = Date.now() % 100000) {
   match = createMatch(FORMAT, seed);
-  calls = [];
-  bowledAt = null;
-  feel = createFeel();
-  scares = createScares();
+  stage = createStage();
 }
 
 const ACTIONS = {
@@ -95,6 +93,10 @@ const ACTIONS = {
     state = 'title';
   },
   fullGame: () => openFullGame(),
+  twoPlayer: () => {
+    duel = createTwoPlayer(progress);
+    state = 'duel';
+  },
   toggleSound: () => {
     progress.muted = !progress.muted;
     setMuted(progress.muted);
@@ -108,16 +110,18 @@ function startPlay() {
 }
 
 function runAction(name) {
-  ACTIONS[name]();
+  if (name.startsWith('duel:')) runDuelAction(duel, name.slice('duel:'.length));
+  else ACTIONS[name]();
   sfx.click(); // after the action, so turning the sound on is heard
 }
 
 const fullGameItem = IS_ITCH ? [{ label: TXT.fullGame, action: 'fullGame' }] : []; // itch.io build only
+const twoPlayerItem = IS_ITCH ? [] : [{ label: TXT.twoPlayer, action: 'twoPlayer' }]; // online: our site only (design)
 const soundItem = () => ({ label: progress.muted ? TXT.soundOff : TXT.soundOn, action: 'toggleSound' });
 
 /** The buttons of the screen on show; the first is the main one (Space / Enter). */
 function menuItems() {
-  if (state === 'title') return [{ label: TXT.play, action: 'play' }, ...fullGameItem, soundItem()];
+  if (state === 'title') return [{ label: TXT.play, action: 'play' }, ...twoPlayerItem, ...fullGameItem, soundItem()];
   if (state === 'paused') {
     return [
       { label: TXT.resume, action: 'resume' },
@@ -138,6 +142,7 @@ function menuItems() {
 
 /** The chase on a knife edge: the last wicket in hand, or the last two overs with runs still needed. */
 function isTense() {
+  if (state === 'duel') return isDuelTense(duel);
   const isLastWicket = match.innings.wickets === match.format.wickets - 1;
   return isLastWicket || (ballsLeft(match) <= 2 * BALLS_PER_OVER && runsNeeded(match) > 0);
 }
@@ -172,6 +177,7 @@ function onTap(screenX, screenY) {
   }
   const button = menu.find((b) => inside(b, x, y));
   if (button) runAction(button.action);
+  else if (state === 'duel') duelTap(duel);
 }
 
 function onKey(e) {
@@ -182,6 +188,7 @@ function onKey(e) {
     else if (state === 'paused') runAction('resume');
     return;
   }
+  if (state === 'duel' && duelKey(duel, e.code, e.key)) return e.preventDefault();
   if (e.code === 'KeyM') return runAction('toggleSound');
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault();
@@ -193,37 +200,15 @@ function onKey(e) {
   }
 }
 
-/** What happened in the sim since the last frame: sounds, calls on screen, the feel, and the bails flying when
- *  bowled. */
-function readEvents() {
-  const { innings } = match;
-  for (const event of innings.events) {
-    if (event.type === 'runup') {
-      sfx.runup();
-      ghostVoice(innings.bowling.bowler.id);
-    }
-    else if (event.type === 'swing') sfx.swing();
-    else if (event.type === 'bounce') sfx.bounce();
-    else if (event.type === 'result') {
-      sfx.result(event.kind);
-      feelResult(feel, event);
-      onResult(scares, event, match);
-      calls = [callFor(event)]; // one call at a time: a new ball replaces the last call
-      if (event.kind === 'bowled') bowledAt = time;
-    }
-  }
-  innings.events.length = 0;
-  if (innings.phase === 'wait') bowledAt = null; // new ball, stumps back up
-}
-
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   time += dt;
   // after a wicket or an angry ghost, the next ball waits until the scare is over
+  const { scares } = stage;
   const isWaitingForScare = isHolding(scares) && match.innings.phase === 'wait';
   if (state === 'play' && !isHeld && !isWaitingForScare) {
-    acc += dt * simRate(feel);
+    acc += dt * simRate(stage.feel);
     while (acc >= DT) {
       stepMatch(match);
       acc -= DT;
@@ -238,54 +223,67 @@ function frame(now) {
     for (const cue of updateScares(scares, dt)) playScareCue(cue);
   }
   if (state === 'finale' && isFinaleDone(scares)) finishMatch();
-  readEvents();
-  if (state !== 'paused') {
-    calls = updateCalls(calls, dt);
-    updateFeel(feel, dt);
-  }
+  readBallEvents(stage, match.innings, time, (event) => onResult(scares, event, match));
+  if (state !== 'paused') updateStage(stage, dt);
+  if (state === 'duel') updateDuel(dt);
   startAmbience();
-  updateAmbience(dt, state === 'play' && isTense());
+  updateAmbience(dt, (state === 'play' || state === 'duel') && isTense());
   draw(frozenAt ?? time);
   requestAnimationFrame(frame);
 }
 
+/** The 2 Player mode's frame; its Back button returns to the title. */
+function updateDuel(dt) {
+  updateTwoPlayer(duel, dt, time);
+  if (duel.screen !== 'exit') return;
+  closeDuel(duel);
+  duel = null;
+  state = 'title';
+}
+
 function draw(t) {
   const { width, height } = screen;
+  // the ball on screen and its show: the solo match, or the 2 Player duel
+  const shown = state === 'duel' ? { innings: duel.shown, stage: duel.stage } : { innings: match.innings, stage };
+  const { feel, scares, calls, bowledAt } = shown.stage;
+  const scene = { innings: shown.innings }; // what the scare drawings read
   const drift = sway(t);
   const kick = kickOffset(feel);
   const view = createView(width, height, { x: drift.x + kick.x, y: drift.y + kick.y });
   ctx.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0);
   const fire = fireOf(scares);
   drawField(ctx, view, t, fire);
-  const { innings } = match;
+  const { innings } = shown;
   if (!hidesBowler(scares)) drawBowler(ctx, view, innings, t);
   drawPitchHand(ctx, view, innings);
   // the ball is drawn before the batsman while it is in front of him, after him once it is past
   const ballIsBehindBatsman = innings.ball && innings.ball.z < 1.0;
   if (!ballIsBehindBatsman) drawBall(ctx, view, innings);
-  drawScareBehind(ctx, view, scares, match, t);
+  drawScareBehind(ctx, view, scares, scene, t);
   drawBatsman(ctx, view, t, innings.swingClock, fateOf(scares));
   drawNearStumps(ctx, view, bowledAt === null ? null : time - bowledAt);
-  drawScareFront(ctx, view, scares, match, t);
+  drawScareFront(ctx, view, scares, scene, t);
   if (ballIsBehindBatsman) drawBall(ctx, view, innings);
   drawForeground(ctx, view, t, fire);
   drawGrade(ctx, view);
   drawFeel(ctx, width, height, feel);
   const area = safeArea();
   ctx.translate(area.x, area.y);
-  if (state !== 'title' && state !== 'finale') {
+  if (state !== 'title' && state !== 'finale' && state !== 'duel') {
     const hint = state === 'play' && !hasSwung ? (isTouch ? TXT.touchHint : TXT.tapHint) : null;
     const shownCalls = state === 'paused' ? [] : calls; // a call would show through the pause menu
     drawHud(ctx, area.width, area.height, match, shownCalls, { hint, pauseIcon: state === 'play' });
   }
+  if (state === 'duel' && duel.screen === 'play') drawCalls(ctx, area.width, area.height, calls);
   ctx.translate(-area.x, -area.y);
-  drawScareScreen(ctx, view, scares, match, t); // over the score too: a scare fills the screen
+  drawScareScreen(ctx, view, scares, scene, t); // over the score too: a scare fills the screen
   ctx.translate(area.x, area.y);
   const items = menuItems();
   const keys = isTouch ? TXT.touchKeys : TXT.keys;
   if (state === 'title') menu = drawTitle(ctx, area.width, area.height, progress, items, keys);
   else if (state === 'paused') menu = drawPause(ctx, area.width, area.height, items);
   else if (state === 'end') menu = drawResult(ctx, area.width, area.height, match, result, progress, items);
+  else if (state === 'duel') menu = drawDuel(ctx, area.width, area.height, duel, { isTouch });
   else menu = [];
 }
 
@@ -300,6 +298,14 @@ window.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
+// a friend's link (?room=CODE) opens the 2 Player duel straight away; the code leaves the address bar, so a reload
+// does not join again
+const roomCode = new URLSearchParams(location.search).get('room');
+if (roomCode && !IS_ITCH) {
+  ACTIONS.twoPlayer();
+  joinWithCode(duel, roomCode);
+  history.replaceState(null, '', location.pathname);
+}
 resize();
 requestAnimationFrame(frame);
 
@@ -321,18 +327,21 @@ if (import.meta.env.DEV) {
       return menu;
     },
     get feel() {
-      return feel;
+      return stage.feel;
     },
     get scares() {
-      return scares;
+      return stage.scares;
+    },
+    get duel() {
+      return duel;
     },
     /** Starts any scare at once (screenshots): hands | swoop | dark | lift | angry | finale. */
     scare: (kind) => {
       if (kind === 'finale') {
         state = 'finale';
-        startFinale(scares);
+        startFinale(stage.scares);
       } else {
-        scares.active = { kind, age: 0, cue: 0 };
+        stage.scares.active = { kind, age: 0, cue: 0 };
       }
     },
     /** A new match, straight into play. */

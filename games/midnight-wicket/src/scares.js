@@ -31,13 +31,18 @@ function start(scares, kind, delay = 0) {
 /** A 'result' event from the sim. The last wicket starts no death: the finale follows once the match is lost. */
 export function onResult(scares, event, match) {
   const { innings, format } = match;
-  if (event.isOut && innings.wickets < format.wickets) start(scares, DEATHS[(innings.wickets - 1) % DEATHS.length]);
+  if (event.isOut && innings.wickets < format.wickets) startDeath(scares, innings.wickets);
   scares.sixStreak = event.kind === 'six' ? scares.sixStreak + 1 : 0;
   const isWinningHit = innings.runs >= match.target;
   if (scares.sixStreak >= SIXES_TO_ANGER && !isWinningHit) {
     start(scares, 'angry', ANGER_DELAY);
     scares.sixStreak = 0;
   }
+}
+
+/** The short death for wicket number n (1-based) of an innings: a different one each time. */
+export function startDeath(scares, wicket) {
+  start(scares, DEATHS[(wicket - 1) % DEATHS.length]);
 }
 
 export function startFinale(scares) {

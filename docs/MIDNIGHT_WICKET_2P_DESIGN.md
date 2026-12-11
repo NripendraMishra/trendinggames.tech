@@ -83,6 +83,10 @@ The server is tiny (a room = 2 players + a match state, a few messages per ball)
 3. Server: rooms, matching (Q1/Q2), the message protocol, `npm run check-room` test.
 4. Online client: send/receive, both screens in step, lag + disconnect handling, `check-net` test with two pages.
 5. Match flow + screens: mode button, matching screen, bowler's pick screen, innings break, result, rematch, scares.
+   Done 2026-12-11: `two-player.js` (screens + input, no drawing), `duel-screens.js` (drawing), `stage.js` (the ball's
+   sounds / calls / feel, shared with solo), `local-room.js` + `duel-bot.js` (the computer ghost runs server/rooms.js in
+   the page), `npm run check-ghost`. Friend link = `/midnight-wicket/?room=CODE`. Bowler keys: 1–5 ghost, F/G/S length,
+   Space bowl; 10 s then the page bowls what is picked. Duels vs the computer ghost are not saved in 2P played / won.
 6. Mobile / touch (last, as always): pick screen and length taps on phones.
 7. Site: page text, FAQ, GA events (level_name "online-2p"), card on /2-player-games/, itch button.
 8. Deploy: only when the user asks (server first, then the site).

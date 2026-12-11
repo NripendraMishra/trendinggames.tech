@@ -41,6 +41,12 @@ export function drawHud(ctx, width, height, match, calls, show) {
     ctx.textAlign = 'center';
     text(ctx, show.hint, width / 2, height - unit * 7, unit * 3.2, COL.textDim);
   }
+  drawCalls(ctx, width, height, calls);
+}
+
+/** The call of the last ball ("SIX!"), popping in and fading. */
+export function drawCalls(ctx, width, height, calls) {
+  const unit = Math.min(width, height) / 100;
   for (const call of calls) drawCall(ctx, width, height, unit, call);
 }
 
@@ -51,7 +57,7 @@ export function pauseIconRect(width, height) {
   return { x: width - unit * 3 - size, y: unit * 3, w: size, h: size };
 }
 
-function drawPauseIcon(ctx, icon) {
+export function drawPauseIcon(ctx, icon) {
   ctx.fillStyle = COL.button;
   ctx.strokeStyle = COL.buttonEdge;
   ctx.lineWidth = 1.5;

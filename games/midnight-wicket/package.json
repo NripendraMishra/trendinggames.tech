@@ -11,6 +11,7 @@
     "check-duel": "node scripts/check-duel.js",
     "check-room": "node scripts/check-room.js",
     "check-net": "node scripts/check-net.js",
+    "check-ghost": "node scripts/check-ghost.js",
     "server": "node server/main.js"
   },
   "devDependencies": {
