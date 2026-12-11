@@ -54,6 +54,24 @@ export function swing(innings) {
   innings.events.push({ type: 'swing' });
 }
 
+/**
+ * How this ball's swing is told to the other side: null = no swing, 'early' = a swing in the run-up, otherwise the
+ * flight second the bat reaches the ball. presetSwing(innings, code) gives a replay of the same ball the same swing.
+ */
+export function swingCode(innings) {
+  if (innings.swingAt === null) return null;
+  return innings.swingAt === -Infinity ? 'early' : innings.swingAt;
+}
+
+/** Replays a swing told by swingCode: call it after every step; it puts the swing in at the step the tap came. */
+export function presetSwing(innings, code) {
+  if (code === null || innings.swingAt !== null) return;
+  const isEarly = code === 'early';
+  if (isEarly ? innings.phase !== 'runup' : innings.phase !== 'flight') return;
+  innings.swingAt = isEarly ? -Infinity : code;
+  innings.swingClock = 0;
+}
+
 /** Moves the innings on by DT seconds. */
 export function step(innings) {
   innings.t += DT;
@@ -132,21 +150,37 @@ function startRunup(innings) {
   innings.events.push({ type: 'runup' });
 }
 
+// Where the ball pitches (metres from the batsman's stumps), how often it is on the stumps, the timing window
+// (× WINDOW), and which shots can be caught: below catchBelow shot quality, a catchChance share is caught.
+// Solo bowls 'any'. In 2 Player the bowler picks one of the others (design Q4, option C, as in real cricket):
+// full = a yorker or a half-volley: on the stumps more often, but a wide window, so a good swing goes for six;
+// short = a bouncer: a narrow window, and a slightly mistimed shot can be a top edge caught; good = in between.
+export const LENGTHS = {
+  any: { from: 3.5, to: 8, onStumps: 0.7, window: 1, catchBelow: 0.25, catchChance: 0.4 },
+  full: { from: 3.5, to: 5, onStumps: 0.75, window: 1.4, catchBelow: 0.25, catchChance: 0.3 },
+  good: { from: 5, to: 6.5, onStumps: 0.7, window: 0.95, catchBelow: 0.25, catchChance: 0.4 },
+  short: { from: 6.5, to: 8, onStumps: 0.55, window: 0.92, catchBelow: 0.45, catchChance: 0.5 },
+};
+// (values from a sweep, 2026-12-11: no length is far the best for a casual or a good batter: npm run check-duel)
+
 function makeDelivery(random, bowling) {
   const trick = bowling.bowler.trick;
+  const length = LENGTHS[bowling.length ?? 'any'];
   const params = TRICKS[trick].prepare(random, bowling.power);
   const jitter = params.paceJitter ?? 0;
   const speed = (bowling.pace + random() * 3.5) * (1 + (random() - 0.5) * 2 * jitter);
-  const bounceZ = 3.5 + random() * 4.5;
+  const bounceZ = length.from + random() * (length.to - length.from);
   const roll = random();
+  const legSideUpTo = length.onStumps + (1 - length.onStumps) / 2;
   // most balls are on the stumps (a miss there is bowled); the rest go down the leg side or wide of off
-  const lineX = roll < 0.7 ? -0.1 + random() * 0.22 : roll < 0.85 ? -0.45 + random() * 0.2 : 0.25 + random() * 0.35;
+  const lineX = roll < length.onStumps ? -0.1 + random() * 0.22 : roll < legSideUpTo ? -0.45 + random() * 0.2 : 0.25 + random() * 0.35;
   // fall speed at release so that the ball lands at bounceZ
   const bounceT = (RELEASE.z - bounceZ) / speed;
   const fallSpeed = (GRAVITY * bounceT * bounceT / 2 - RELEASE.y) / bounceT;
   const after = speed * PITCH_GRIP;
   return {
     speed, bounceZ, lineX, fallSpeed, trick, params, bounceT,
+    window: WINDOW * length.window, catchBelow: length.catchBelow, catchChance: length.catchChance,
     contactT: bounceT + (bounceZ - CONTACT_Z) / after,
     stumpsT: bounceT + bounceZ / after,
   };
@@ -156,7 +190,7 @@ function stepFlight(innings) {
   const times = timesOf(innings.delivery);
   if (innings.t >= times.bounce && innings.t - DT < times.bounce) innings.events.push({ type: 'bounce' });
   const reachedBat = innings.swingAt !== null && innings.swingAt !== -Infinity && innings.t >= innings.swingAt;
-  if (reachedBat && Math.abs(innings.swingAt - times.contact) <= WINDOW) {
+  if (reachedBat && Math.abs(innings.swingAt - times.contact) <= innings.delivery.window) {
     hit(innings, innings.swingAt - times.contact);
     return;
   }
@@ -165,21 +199,21 @@ function stepFlight(innings) {
 
 /** The bat meets the ball. offset = seconds early (< 0) or late (> 0) against a perfect swing. */
 function hit(innings, offset) {
-  const quality = 1 - Math.abs(offset) / WINDOW;
-  const kind = shotKind(quality, innings.rng);
+  const { window } = innings.delivery;
+  const quality = 1 - Math.abs(offset) / window;
+  const kind = shotKind(quality, innings.rng, innings.delivery);
   const from = ballAt(innings.delivery, innings.t);
   // early = pulled round to the leg side (screen left), late = steered to the off side (screen right)
-  const angle = kind === 'caught' || kind === 'edge' ? Math.PI * (0.85 + innings.rng() * 0.25) * Math.sign(offset || 1) : (offset / WINDOW) * 1.15;
+  const angle = kind === 'caught' || kind === 'edge' ? Math.PI * (0.85 + innings.rng() * 0.25) * Math.sign(offset || 1) : (offset / window) * 1.15;
   innings.ball = { ...from, ...launch(kind, angle), isDead: false };
   decide(innings, kind);
 }
 
-function shotKind(quality, random) {
+function shotKind(quality, random, { catchBelow, catchChance }) {
   if (quality >= 0.86) return 'six';
   if (quality >= 0.66) return 'four';
-  if (quality >= 0.45) return 'two';
-  if (quality >= 0.25) return 'one';
-  return random() < 0.4 ? 'caught' : 'edge';
+  const kind = quality >= 0.45 ? 'two' : quality >= 0.25 ? 'one' : 'edge';
+  return quality < catchBelow && random() < catchChance ? 'caught' : kind;
 }
 
 /** Start velocity for each kind of shot, so the ball's journey matches what was decided. */

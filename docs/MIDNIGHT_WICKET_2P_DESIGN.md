@@ -77,8 +77,10 @@ The server is tiny (a room = 2 players + a match state, a few messages per ball)
 
 ## 7. Build steps
 1. ✅ This design note (all open questions decided).
-2. Server: rooms, matching (Q1/Q2), the message protocol, `npm run check-room` test.
-3. Bowler choice + length in the sim (`createDelivery(seed, trick, length)`), bot balance test.
+2. Bowler choice + length in the sim, per-ball seeds, `duel.js` (the 2-player match rules, no DOM), `npm run check-duel`
+   (length balance + the server and the page always agree on a ball). (Swapped with the server step, user 2026-12-11:
+   the server needs this to decide each ball.)
+3. Server: rooms, matching (Q1/Q2), the message protocol, `npm run check-room` test.
 4. Online client: send/receive, both screens in step, lag + disconnect handling, `check-net` test with two pages.
 5. Match flow + screens: mode button, matching screen, bowler's pick screen, innings break, result, rematch, scares.
 6. Mobile / touch (last, as always): pick screen and length taps on phones.
