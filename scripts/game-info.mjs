@@ -104,6 +104,7 @@ export const GAME_INFO = {
       'Tap far too early or too late and you edge it, or get caught behind. Miss a ball that is heading for the stumps and you are bowled.',
       'A new ghost bowls every over, each with his own trick: late reverse swing, a ball that vanishes in mid-air, a ball that stops dead and then carries on, a twin ball that lies to you, and a clay hand that grabs the ball off the pitch. After over 5 they come back with stronger tricks.',
       'Reach the target to survive the night. Lose all 5 wickets or run out of overs and the dead take you.',
+      '2 Player online: one of you bats and the other bowls the ghosts, each on your own phone or computer. Before every ball the bowler picks a ghost and a length: full is on the stumps, short is a bouncer that can be caught. Each innings is 3 overs and 3 wickets, then you swap, and the higher score wins. Play a random opponent with Quick match, or send a friend your room link or 4-letter code.',
     ],
     controls: [
       ['Touch', 'tap anywhere to swing'],
@@ -111,12 +112,15 @@ export const GAME_INFO = {
       ['Space or Enter', 'swing'],
       ['P or Esc', 'pause'],
       ['M', 'sound on / off'],
+      ['1 – 5, then F, G or S', '2 Player bowler: pick a ghost and a length (full, good, short)'],
+      ['Space', '2 Player bowler: bowl'],
     ],
     horror: {
       h1: 'Midnight Wicket – Free Horror Cricket Game',
       intro: [
         'Midnight Wicket is a free horror cricket game you play in your browser, on phone or PC. It is midnight on a cremation ground, the pyres are burning, and five ghost bowlers have set you a target. Chase it in 10 overs, one tap per ball, before the dead take you. No download, no sign-up.',
         'It is a one-tap cricket batting game with a scary twist: the ghosts cheat. The ball vanishes, stops in the air, splits in two or is grabbed by a hand from the pitch, so you have to read each bowler and time every shot. A match takes about ten minutes, and every wicket you lose is a scare of its own.',
+        'Or play 2 Player online with a friend: one bats, the other bowls the ghosts and picks every trick.',
       ],
       effects: [
         'A cremation ground at midnight: burning pyres, smoke and embers, a full moon, old trees hung with cloth, a temple, crows and fog.',
@@ -133,6 +137,9 @@ export const GAME_INFO = {
         ['How scary is it?', 'Quite. It has a dark cremation-ground setting, creepy sounds, a scare for every wicket and a gory jump scare with blood when you lose. It is not for young children.'],
         ['How long is a match?', 'A match is 10 overs of 6 balls, so about ten minutes. There are no levels: every match is a new chase with a new target.'],
         ['Is my score saved?', 'Yes. Your highest score and how many matches you survived are saved in your browser on this device.'],
+        ['Can I play Midnight Wicket with a friend?', 'Yes. Press 2 Player online and then Play a friend, and send your friend the link or the 4-letter room code. Each of you plays on your own phone or computer: one bats, one bowls, and after 3 overs you swap.'],
+        ['What if nobody is online?', 'Quick match finds a random opponent. If nobody comes within 20 seconds, you can play the computer ghost instead, or invite a friend.'],
+        ['What happens if a player leaves a 2 Player match?', 'The player who stays wins, and the one who left loses the match.'],
       ],
     },
   },

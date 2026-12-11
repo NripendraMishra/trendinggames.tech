@@ -138,6 +138,7 @@ export const TXT = {
   mock: "DON'T MOCK THE DEAD",
   shot: { six: 'SIX!', four: 'FOUR!', two: '2 runs', one: '1 run', edge: 'Edged...', dot: 'Dot ball', bowled: 'BOWLED!', caught: 'CAUGHT!' },
   twoPlayer: '2 Player online',
+  twoPlayerSite: '2 Player online, free ↗', // itch.io build: opens the 2 Player mode on the website
   duel: {
     // the 2 Player menu and matching
     title: '2 PLAYER',

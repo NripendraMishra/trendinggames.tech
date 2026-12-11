@@ -93,6 +93,12 @@ The server is tiny (a room = 2 players + a match state, a few messages per ball)
    "Share link" opens the phone's share sheet (copy elsewhere); long words shrink to fit (`fitText`); the leave menu
    hides the middle card. Checked in Chrome at 390×844 and 844×390.
 7. Site: page text, FAQ, GA events (level_name "online-2p"), card on /2-player-games/, itch button.
+   Done 2026-12-11: GA `level_start` / `level_end` with level_name "online-2p", opponent player | computer, reason
+   runs | tie | left | lost | quit, runs + opponent_runs; `online_unavailable` reason full | no_server. Game page: a
+   how-to line, the bowler keys, an intro line, 3 FAQ answers, new meta description. /2-player-games/: card, ItemList,
+   table row, FAQ. Homepage card + lists, llms.txt. itch build: "2 Player online, free ↗" on title + result opens
+   `/midnight-wicket/?play=2p&utm_…` (campaign midnight-wicket-2p), which opens the 2 Player menu; the page drops
+   `play` / `room` from the address bar and keeps the utm words. The itch zip must be uploaded again in step 8.
 8. Deploy: only when the user asks (server first, then the site).
 
 Tech: Vite + Canvas 2D as now; `ws` package on the server; dev port 5180; the sim stays DOM-free so the server can run it.

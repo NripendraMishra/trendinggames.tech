@@ -20,7 +20,7 @@ import { createTwoPlayer, updateTwoPlayer, isDuelTense, runDuelAction, duelTap, 
 import { drawDuel } from './duel-screens.js';
 import { DT, swing } from './sim.js';
 import { createMatch, stepMatch, ballsLeft, runsNeeded, BALLS_PER_OVER } from './match.js';
-import { IS_ITCH, FORMAT, openFullGame } from './itch.js';
+import { IS_ITCH, FORMAT, openFullGame, openTwoPlayer } from './itch.js';
 import * as Track from './track.js';
 
 const canvas = document.getElementById('game');
@@ -93,6 +93,7 @@ const ACTIONS = {
     state = 'title';
   },
   fullGame: () => openFullGame(),
+  twoPlayerSite: () => openTwoPlayer(),
   twoPlayer: () => {
     duel = createTwoPlayer(progress);
     state = 'duel';
@@ -116,7 +117,8 @@ function runAction(name) {
 }
 
 const fullGameItem = IS_ITCH ? [{ label: TXT.fullGame, action: 'fullGame' }] : []; // itch.io build only
-const twoPlayerItem = IS_ITCH ? [] : [{ label: TXT.twoPlayer, action: 'twoPlayer' }]; // online: our site only (design)
+// 2 Player is online on our site only (design); the itch build's button opens it there
+const twoPlayerItem = IS_ITCH ? [{ label: TXT.twoPlayerSite, action: 'twoPlayerSite' }] : [{ label: TXT.twoPlayer, action: 'twoPlayer' }];
 const soundItem = () => ({ label: progress.muted ? TXT.soundOff : TXT.soundOn, action: 'toggleSound' });
 
 /** The buttons of the screen on show; the first is the main one (Space / Enter). */
@@ -134,6 +136,7 @@ function menuItems() {
     return [
       { label: TXT.playAgain, action: 'newMatch' },
       ...fullGameItem,
+      ...(IS_ITCH ? twoPlayerItem : []),
       { label: TXT.toTitle, action: 'toTitle' },
     ];
   }
@@ -303,13 +306,16 @@ window.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
-// a friend's link (?room=CODE) opens the 2 Player duel straight away; the code leaves the address bar, so a reload
-// does not join again
-const roomCode = new URLSearchParams(location.search).get('room');
-if (roomCode && !IS_ITCH) {
+// a friend's link (?room=CODE) opens the 2 Player duel straight away, and the itch build's button (?play=2p) the
+// 2 Player menu; both leave the address bar, so a reload does not join again (any utm_ words stay for GA)
+const query = new URLSearchParams(location.search);
+const roomCode = query.get('room');
+if (!IS_ITCH && (roomCode || query.get('play') === '2p')) {
   ACTIONS.twoPlayer();
-  joinWithCode(duel, roomCode);
-  history.replaceState(null, '', location.pathname);
+  if (roomCode) joinWithCode(duel, roomCode);
+  query.delete('room');
+  query.delete('play');
+  history.replaceState(null, '', query.size ? `${location.pathname}?${query}` : location.pathname);
 }
 resize();
 requestAnimationFrame(frame);

@@ -17,6 +17,7 @@ import { BALLS_PER_OVER } from './match.js';
 import { recordDuel, saveProgress } from './save.js';
 import { sfx } from './sound.js';
 import { TXT } from './theme.js';
+import * as Track from './track.js';
 
 const GHOST_OFFER_AFTER = 20; // seconds alone in a quick match before the computer ghost is offered (design Q2)
 const W = TXT.duel;
@@ -287,6 +288,7 @@ function pickInTime(tp, dt) {
 
 function leaveDuel(tp) {
   const isMidDuel = tp.od?.phase === 'playing';
+  if (isMidDuel) Track.duelEnd(opponentOf(tp), false, 'quit', runsOf(tp.od));
   if (isMidDuel && !tp.isComputer) {
     recordDuel(tp.progress, false);
     saveProgress(tp.progress);
@@ -312,8 +314,11 @@ function onDuelEvent(tp, event) {
   const { od } = tp;
   if (event.type === 'waiting') tp.screen = 'waiting';
   else if (event.type === 'nocode') showNotice(tp, W.nocode);
-  else if (event.type === 'full') showNotice(tp, W.full);
-  else if (event.type === 'start') {
+  else if (event.type === 'full') {
+    Track.duelUnavailable('full');
+    showNotice(tp, W.full);
+  } else if (event.type === 'start') {
+    Track.duelStart(opponentOf(tp));
     Object.assign(tp, {
       screen: 'play',
       stage: createStage(),
@@ -331,6 +336,7 @@ function onDuelEvent(tp, event) {
 }
 
 function endDuel(tp, outcome) {
+  Track.duelEnd(opponentOf(tp), outcome.hasWon, outcome.reason, runsOf(tp.od));
   tp.outcome = outcome;
   tp.isLeaveAsked = false;
   if (!tp.isComputer) {
@@ -350,5 +356,19 @@ function endDuel(tp, outcome) {
 /** The socket closed: mid-duel that is a lost duel (design Q3); while waiting, the server could not be reached. */
 function connectionLost(tp) {
   if (tp.screen === 'play') endDuel(tp, { hasWon: false, isTie: false, reason: 'lost' });
-  else if (tp.screen === 'waiting') showNotice(tp, W.noServer);
+  else if (tp.screen === 'waiting') {
+    Track.duelUnavailable('no_server');
+    showNotice(tp, W.noServer);
+  }
+}
+
+function opponentOf(tp) {
+  return tp.isComputer ? 'computer' : 'player';
+}
+
+/** [your runs, the opponent's runs] so far. */
+function runsOf(od) {
+  const runs = [0, 0];
+  for (const innings of od.duel?.innings ?? []) runs[innings.batter === od.you ? 0 : 1] += innings.runs;
+  return runs;
 }
