@@ -274,7 +274,12 @@ function draw(t) {
     const shownCalls = state === 'paused' ? [] : calls; // a call would show through the pause menu
     drawHud(ctx, area.width, area.height, match, shownCalls, { hint, pauseIcon: state === 'play' });
   }
-  if (state === 'duel' && duel.screen === 'play') drawCalls(ctx, area.width, area.height, calls);
+  // the duel's score and pick screen sit under a scare, like the solo score; its menus and result sit over it
+  const isDuelPlay = state === 'duel' && duel.screen === 'play';
+  if (isDuelPlay) {
+    drawCalls(ctx, area.width, area.height, calls);
+    menu = drawDuel(ctx, area.width, area.height, duel, { isTouch });
+  }
   ctx.translate(-area.x, -area.y);
   drawScareScreen(ctx, view, scares, scene, t); // over the score too: a scare fills the screen
   ctx.translate(area.x, area.y);
@@ -283,8 +288,8 @@ function draw(t) {
   if (state === 'title') menu = drawTitle(ctx, area.width, area.height, progress, items, keys);
   else if (state === 'paused') menu = drawPause(ctx, area.width, area.height, items);
   else if (state === 'end') menu = drawResult(ctx, area.width, area.height, match, result, progress, items);
-  else if (state === 'duel') menu = drawDuel(ctx, area.width, area.height, duel, { isTouch });
-  else menu = [];
+  else if (state === 'duel' && !isDuelPlay) menu = drawDuel(ctx, area.width, area.height, duel, { isTouch });
+  else if (!isDuelPlay) menu = [];
 }
 
 window.addEventListener('resize', resize);

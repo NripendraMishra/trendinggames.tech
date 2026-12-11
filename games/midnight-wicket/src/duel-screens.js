@@ -97,9 +97,10 @@ function drawPlay(ctx, width, height, unit, tp, items, show) {
     text(ctx, W.toss, width / 2, height * 0.3, unit * 4, COL.textDim);
     text(ctx, tp.toss === 'bat' ? W.batFirst : W.bowlFirst, width / 2, height * 0.3 + unit * 8, unit * 8, COL.text);
   } else if (tp.breakTarget) {
-    text(ctx, W.inningsBreak, width / 2, height * 0.24, unit * 4, COL.textDim);
-    text(ctx, fill(W.targetIs, { n: tp.breakTarget }), width / 2, height * 0.24 + unit * 9, unit * 10, COL.boundary);
-    text(ctx, isBatting(od) ? W.nowBat : W.nowBowl, width / 2, height * 0.24 + unit * 18, unit * 4.2, COL.text);
+    const y = unit * 18; // under the score, clear of the bowler's pick screen below
+    text(ctx, W.inningsBreak, width / 2, y, unit * 4, COL.textDim);
+    text(ctx, fill(W.targetIs, { n: tp.breakTarget }), width / 2, y + unit * 9, unit * 10, COL.boundary);
+    text(ctx, isBatting(od) ? W.nowBat : W.nowBowl, width / 2, y + unit * 18, unit * 4.2, COL.text);
   } else if (od.ball) {
     drawBowlerCard(ctx, width, height, unit, tp);
   } else if (isBatting(od)) {

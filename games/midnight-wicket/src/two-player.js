@@ -100,7 +100,7 @@ export function duelItems(tp) {
   if (screen === 'result') {
     const canRematch = od.phase === 'over' && !od.isOpponentGone;
     const rematch = canRematch ? [item(tp.hasAskedAgain ? W.rematchWait : W.rematch, 'rematch')] : [];
-    return [...rematch, item(TXT.toTitle, 'menu')];
+    return [...rematch, item(W.toMenu, 'menu')];
   }
   return [];
 }
