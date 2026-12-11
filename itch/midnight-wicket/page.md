@@ -15,7 +15,7 @@ in the description. Not marked as adult content (user decision 2026-12-08: viole
 |---|---|
 | Title | Midnight Wicket |
 | Project URL | midnight-wicket |
-| Short description | Bat at midnight on a cremation ground against ghost bowlers. Chase the target before they take you. |
+| Short description | Horror cricket: one tap to bat against ghost bowlers who cheat. Every wicket brings a scare. |
 | Classification | Games |
 | Kind of project | HTML |
 | Release status | Released |
@@ -24,9 +24,9 @@ in the description. Not marked as adult content (user decision 2026-12-08: viole
 | Embed options | Embed in page, 960 x 540 |
 | Frame options | Mobile friendly: on (orientation: default). Fullscreen button: on. Scrollbars: off |
 | Genre | Sports |
-| Tags | horror, cricket, sports, jump-scare, one-button, short, singleplayer, spooky, india, atmospheric |
+| Tags | atmospheric, cricket, horror, india, jumpscare, one-button, short, singleplayer, spooky, arcade (not 'sports': it is the genre) |
 | AI generation disclosure | Yes: Graphics, Sounds, Text & Dialog, Code ticked |
-| Cover image | cover.png (630 x 500) |
+| Cover image | cover.png (630 x 500). Since 2026-12-11: the ghost bowler close and low (threat), a burning ball, a "HORROR CRICKET" band; the first cover had a 0.33% CTR |
 | Screenshots | shot-runup.jpg, shot-six.jpg, shot-twin.jpg, shot-stall.jpg, shot-title.jpg |
 | Visibility | Draft until the site is deployed with Midnight Wicket |
 
