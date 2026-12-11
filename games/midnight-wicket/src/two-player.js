@@ -12,7 +12,7 @@ import { simRate } from './feel.js';
 import { createInnings } from './sim.js';
 import { endsDuel, currentInnings, targetOf, DUEL, TRICK_NAMES, LENGTH_NAMES } from './duel.js';
 import { botChoice } from './duel-bot.js';
-import { PICK_TIME, CODE_LENGTH, cleanCode } from './protocol.js';
+import { PICK_TIME, CODE_LENGTH, CODE_LETTERS, cleanCode } from './protocol.js';
 import { BALLS_PER_OVER } from './match.js';
 import { recordDuel, saveProgress } from './save.js';
 import { sfx } from './sound.js';
@@ -44,6 +44,11 @@ export function createTwoPlayer(progress) {
     breakTarget: null, // the innings break card's target, until the next ball
     outcome: null, // { hasWon, isTie, reason }
   };
+}
+
+/** The letter pad of the code screen on a phone: the code's letters, then Del. */
+export function letterPad() {
+  return [...[...CODE_LETTERS].map((letter) => ({ label: letter, action: `duel:letter:${letter}` })), { label: W.del, action: 'duel:delete' }];
 }
 
 /** The shareable link that opens this page and joins the room. */
@@ -91,7 +96,10 @@ export function duelItems(tp) {
   if (screen === 'menu') return [item(W.quick, 'quick'), item(W.friend, 'friend'), item(W.join, 'code'), item(W.back, 'exit')];
   if (screen === 'code') return [item(W.joinNow, 'joinNow'), item(W.back, 'menu')];
   if (screen === 'notice') return [item(W.ghost, 'ghost'), item(W.back, 'menu')];
-  if (screen === 'waiting' && od?.code) return [item(tp.isCopied ? W.copied : W.copy, 'copy'), item(W.cancel, 'cancel')];
+  if (screen === 'waiting' && od?.code) {
+    const send = canShareLink() ? W.share : tp.isCopied ? W.copied : W.copy;
+    return [item(send, 'copy'), item(W.cancel, 'cancel')];
+  }
   if (screen === 'waiting') {
     const ghost = tp.waitedFor >= GHOST_OFFER_AFTER ? [item(W.ghost, 'ghost')] : [];
     return [...ghost, item(W.invite, 'invite'), item(W.cancel, 'cancel')];
@@ -122,10 +130,12 @@ export function runDuelAction(tp, action) {
   if (name === 'quick') return startOnline(tp, quickMatch);
   if (name === 'friend') return startOnline(tp, createRoom);
   if (name === 'code') return Object.assign(tp, { screen: 'code', codeText: '' });
+  if (name === 'letter') return typeLetter(tp, value); // the letter pad on a phone
+  if (name === 'delete') return deleteLetter(tp);
   if (name === 'joinNow') return joinWithCode(tp, tp.codeText);
   if (name === 'ghost') return startComputer(tp);
   if (name === 'invite') return inviteInstead(tp);
-  if (name === 'copy') return copyLink(tp);
+  if (name === 'copy') return sendLink(tp);
   if (name === 'cancel' || name === 'menu') return toMenu(tp);
   if (name === 'exit') return (tp.screen = 'exit');
   if (name === 'trick') tp.choice.trick = value;
@@ -210,6 +220,19 @@ function inviteInstead(tp) {
   tp.isCopied = false;
 }
 
+/** A phone with a share sheet (WhatsApp and the rest) shares the link; anything else copies it. */
+function canShareLink() {
+  return Boolean(globalThis.navigator?.share) && Boolean(globalThis.matchMedia?.('(pointer: coarse)').matches);
+}
+
+function sendLink(tp) {
+  if (!canShareLink()) return copyLink(tp);
+  const { code } = tp.od;
+  navigator.share({ title: TXT.title, text: W.shareText.replace('{code}', code), url: roomLink(code) }).catch((error) => {
+    if (error.name !== 'AbortError') copyLink(tp); // closing the share sheet is not a failure
+  });
+}
+
 function copyLink(tp) {
   const link = roomLink(tp.od.code);
   navigator.clipboard?.writeText(link).then(
@@ -235,10 +258,18 @@ function showNotice(tp, words) {
 function codeKey(tp, code, key) {
   if (code === 'Escape') toMenu(tp);
   else if (code === 'Enter') joinWithCode(tp, tp.codeText);
-  else if (code === 'Backspace') tp.codeText = tp.codeText.slice(0, -1);
-  else if (/^[a-z]$/i.test(key) && tp.codeText.length < CODE_LENGTH) tp.codeText += key.toUpperCase();
+  else if (code === 'Backspace') deleteLetter(tp);
+  else if (/^[a-z]$/i.test(key)) typeLetter(tp, key.toUpperCase());
   else return false;
   return true;
+}
+
+function typeLetter(tp, letter) {
+  if (tp.codeText.length < CODE_LENGTH) tp.codeText += letter;
+}
+
+function deleteLetter(tp) {
+  tp.codeText = tp.codeText.slice(0, -1);
 }
 
 function sendPick(tp) {

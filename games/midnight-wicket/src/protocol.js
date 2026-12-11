@@ -32,7 +32,7 @@ export const WICKET_GAP = 3; // more, after a wicket (the short death scare, des
 export const BREAK_GAP = 4; // more, after the first innings (the "Target: N" card)
 export const SWING_TIMEOUT = 12; // a batter's page silent this long after a ball: no swing
 
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read out to a friend
+export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read out to a friend
 export const CODE_LENGTH = 4;
 
 /** A room code: CODE_LENGTH letters. random = a () => [0, 1) function. */

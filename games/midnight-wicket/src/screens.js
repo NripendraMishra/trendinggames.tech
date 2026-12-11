@@ -1,7 +1,7 @@
 // The menu screens drawn over the ground: title, pause and the result of a match. Each one draws its words and
 // its buttons and returns the buttons with their places, so main.js can tell which one was tapped. Drawing only.
 import { COL, TXT } from './theme.js';
-import { text, fill } from './hud.js';
+import { text, fitText, fill } from './hud.js';
 import { runsNeeded, ballsLeft } from './match.js';
 
 /** items = [{ label, action }], the first is the main one. keys = the controls line at the bottom. */
@@ -100,7 +100,7 @@ export function drawButtons(ctx, width, top, unit, items) {
     ctx.roundRect(button.x, button.y, w, h, h * 0.22);
     ctx.fill();
     ctx.stroke();
-    text(ctx, item.label, width / 2, button.y + h / 2, unit * 4, COL.text);
+    fitText(ctx, item.label, width / 2, button.y + h / 2, unit * 4, COL.text, w * 0.9);
     return button;
   });
 }

@@ -2,9 +2,9 @@
 // (score, toss card, innings break, the bowler's pick screen, the leave menu) and the result. Drawing only: each
 // draws the words and buttons of tp (two-player.js) and returns the buttons with their places for main.js.
 import { COL, TXT } from './theme.js';
-import { text, fill, pauseIconRect, drawPauseIcon } from './hud.js';
+import { text, fitText, fill, pauseIconRect, drawPauseIcon } from './hud.js';
 import { veil, drawButtons, columnHeight } from './screens.js';
-import { roomLink, duelItems, pickItems } from './two-player.js';
+import { roomLink, duelItems, pickItems, letterPad } from './two-player.js';
 import { isBatting, isBowling } from './online-duel.js';
 import { currentInnings, targetOf, DUEL } from './duel.js';
 import { BOWLERS } from './bowlers.js';
@@ -21,7 +21,7 @@ export function drawDuel(ctx, width, height, tp, show) {
   ctx.textBaseline = 'middle';
   let buttons = [];
   if (tp.screen === 'menu') buttons = drawMenu(ctx, width, height, unit, tp, items);
-  else if (tp.screen === 'code') buttons = drawCode(ctx, width, height, unit, tp, items);
+  else if (tp.screen === 'code') buttons = drawCode(ctx, width, height, unit, tp, items, show);
   else if (tp.screen === 'waiting') buttons = drawWaiting(ctx, width, height, unit, tp, items);
   else if (tp.screen === 'notice') buttons = drawNotice(ctx, width, height, unit, tp, items);
   else if (tp.screen === 'play') buttons = drawPlay(ctx, width, height, unit, tp, items, show);
@@ -39,26 +39,51 @@ function drawMenu(ctx, width, height, unit, tp, items) {
   y += unit * 10;
   text(ctx, W.title, width / 2, y, unit * 12, COL.blood);
   y += unit * 10;
-  text(ctx, W.tagline, width / 2, y, unit * 3.2, COL.textDim);
+  fitText(ctx, W.tagline, width / 2, y, unit * 3.2, COL.textDim, width * 0.94);
   if (tp.progress.duelPlayed > 0) text(ctx, fill(W.record, tp.progress), width / 2, y + unit * 6, unit * 3.4, COL.text);
   return column(ctx, width, height, unit, items, height * 0.55);
 }
 
-function drawCode(ctx, width, height, unit, tp, items) {
+/** The code boxes; on a phone (no keys to type) the letter pad under them. */
+function drawCode(ctx, width, height, unit, tp, items, show) {
   veil(ctx, 0.6);
-  text(ctx, W.enterCode, width / 2, height * 0.22, unit * 6, COL.text);
+  const titleY = show.isTouch ? height * 0.14 : height * 0.22;
+  fitText(ctx, W.enterCode, width / 2, titleY, unit * 6, COL.text, width * 0.94);
   const box = unit * 12;
   const gap = unit * 3;
   const left = width / 2 - (CODE_LENGTH * box + (CODE_LENGTH - 1) * gap) / 2;
-  const top = height * 0.32;
+  const top = show.isTouch ? titleY + unit * 6 : height * 0.32;
   for (let i = 0; i < CODE_LENGTH; i++) {
     const x = left + i * (box + gap);
     const isNext = i === tp.codeText.length;
     roundBox(ctx, { x, y: top, w: box, h: box }, COL.button, isNext ? COL.text : COL.buttonEdge);
     text(ctx, tp.codeText[i] ?? '', x + box / 2, top + box / 2, unit * 8, COL.text);
   }
-  text(ctx, W.codeKeys, width / 2, top + box + unit * 6, unit * 2.8, COL.textDim);
-  return column(ctx, width, height, unit, items, top + box + unit * 12);
+  if (!show.isTouch) {
+    text(ctx, W.codeKeys, width / 2, top + box + unit * 6, unit * 2.8, COL.textDim);
+    return column(ctx, width, height, unit, items, top + box + unit * 12);
+  }
+  const pad = drawLetterPad(ctx, width, height, unit, top + box + unit * 4);
+  return [...pad.keys, ...column(ctx, width, height, unit, items, pad.bottom + unit * 4)];
+}
+
+/** The 24 keys in rows: 6 to a row on a tall phone, 12 on a wide one. Returns the keys and the pad's bottom. */
+function drawLetterPad(ctx, width, height, unit, top) {
+  const keys = letterPad();
+  const perRow = width < height ? 6 : 12;
+  const gap = unit * 1.5;
+  const padW = Math.min(width * 0.94, unit * (perRow === 6 ? 90 : 150));
+  const keyW = (padW - gap * (perRow - 1)) / perRow;
+  const keyH = unit * (perRow === 6 ? 11 : 10);
+  const left = (width - padW) / 2;
+  const placed = keys.map((key, i) => {
+    const place = { x: left + (i % perRow) * (keyW + gap), y: top + Math.floor(i / perRow) * (keyH + gap), w: keyW, h: keyH };
+    roundBox(ctx, place, COL.button, COL.buttonEdge);
+    fitText(ctx, key.label, place.x + keyW / 2, place.y + keyH / 2, unit * 4.6, COL.text, keyW * 0.85);
+    return { ...key, ...place };
+  });
+  const rows = Math.ceil(keys.length / perRow);
+  return { keys: placed, bottom: top + rows * keyH + (rows - 1) * gap };
 }
 
 function drawWaiting(ctx, width, height, unit, tp, items) {
@@ -67,8 +92,8 @@ function drawWaiting(ctx, width, height, unit, tp, items) {
   if (code) {
     text(ctx, W.roomCode, width / 2, height * 0.14, unit * 4, COL.textDim);
     text(ctx, code.split('').join(' '), width / 2, height * 0.14 + unit * 11, unit * 13, COL.boundary);
-    text(ctx, W.sendLink, width / 2, height * 0.14 + unit * 22, unit * 3.2, COL.textDim);
-    text(ctx, roomLink(code), width / 2, height * 0.14 + unit * 28, unit * 3.2, COL.text);
+    fitText(ctx, W.sendLink, width / 2, height * 0.14 + unit * 22, unit * 3.2, COL.textDim, width * 0.94);
+    fitText(ctx, roomLink(code), width / 2, height * 0.14 + unit * 28, unit * 3.2, COL.text, width * 0.94);
     text(ctx, W.friendWait, width / 2, height * 0.14 + unit * 36, unit * 3.6, COL.text);
     return column(ctx, width, height, unit, items, height * 0.14 + unit * 44);
   }
@@ -93,6 +118,23 @@ function drawPlay(ctx, width, height, unit, tp, items, show) {
   const buttons = [{ ...icon, action: 'duel:leaveAsk' }];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  if (!tp.isLeaveAsked) drawMiddleCard(ctx, width, height, unit, tp); // the leave menu's words go there
+  if (isBatting(od) && od.ball && !tp.hasSwung) {
+    text(ctx, show.isTouch ? TXT.touchHint : TXT.tapHint, width / 2, height - unit * 7, unit * 3.2, COL.textDim);
+  }
+  const pick = pickItems(tp);
+  if (pick) buttons.push(...drawPick(ctx, width, height, unit, pick, show));
+  if (tp.isLeaveAsked) {
+    veil(ctx, 0.6);
+    text(ctx, W.leaveTitle, width / 2, height * 0.3, unit * 7, COL.text);
+    return column(ctx, width, height, unit, items, height * 0.42);
+  }
+  return buttons;
+}
+
+/** The card in the middle of the duel: the toss, the innings break, who bowls, or the bowler still choosing. */
+function drawMiddleCard(ctx, width, height, unit, tp) {
+  const { od } = tp;
   if (tp.toss) {
     text(ctx, W.toss, width / 2, height * 0.3, unit * 4, COL.textDim);
     text(ctx, tp.toss === 'bat' ? W.batFirst : W.bowlFirst, width / 2, height * 0.3 + unit * 8, unit * 8, COL.text);
@@ -106,17 +148,6 @@ function drawPlay(ctx, width, height, unit, tp, items, show) {
   } else if (isBatting(od)) {
     text(ctx, W.choosing, width / 2, height * 0.3, unit * 4, COL.textDim);
   }
-  if (isBatting(od) && od.ball && !tp.hasSwung) {
-    text(ctx, show.isTouch ? TXT.touchHint : TXT.tapHint, width / 2, height - unit * 7, unit * 3.2, COL.textDim);
-  }
-  const pick = pickItems(tp);
-  if (pick) buttons.push(...drawPick(ctx, width, height, unit, pick, show));
-  if (tp.isLeaveAsked) {
-    veil(ctx, 0.6);
-    text(ctx, W.leaveTitle, width / 2, height * 0.3, unit * 7, COL.text);
-    return column(ctx, width, height, unit, items, height * 0.42);
-  }
-  return buttons;
 }
 
 /** The score of the innings on show, counting the ball on screen once its result is seen. right = the right edge of
@@ -155,17 +186,21 @@ function drawBowlerCard(ctx, width, height, unit, tp) {
   text(ctx, `${bowler.name}, ${bowler.title}${length}`, width / 2, top, unit * 5, bowler.look.eyes);
 }
 
-/** The bowler's pick screen along the bottom: five ghost cards, three lengths, the Bowl button. */
+/** The bowler's pick screen along the bottom: five ghost cards (one row, or 3 + 2 on a tall phone, where one row
+ *  leaves the cards too narrow for their words), three lengths, the Bowl button. */
 function drawPick(ctx, width, height, unit, pick, show) {
   const gap = unit * 1.5;
   const panelW = Math.min(width * 0.94, unit * 150);
   const left = (width - panelW) / 2;
-  const cardW = (panelW - gap * 4) / 5;
+  const perRow = width < height ? 3 : 5;
+  const cardRows = Math.ceil(pick.tricks.length / perRow);
+  const cardW = (panelW - gap * (perRow - 1)) / perRow;
   const cardH = unit * 15;
+  const cardsH = cardRows * cardH + (cardRows - 1) * gap;
   const lengthH = unit * 10;
   const bowlH = unit * 9;
   const keysH = show.isTouch ? 0 : unit * 5;
-  const top = height - unit * 3 - keysH - bowlH - gap - lengthH - gap - cardH - unit * 7;
+  const top = height - unit * 3 - keysH - bowlH - gap - lengthH - gap - cardsH - unit * 7;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, top - unit * 2, width, height - top + unit * 2);
   text(ctx, W.pickTitle, width / 2, top + unit * 2.5, unit * 3.6, COL.text);
@@ -173,20 +208,24 @@ function drawPick(ctx, width, height, unit, pick, show) {
   let y = top + unit * 7;
   pick.tricks.forEach((item, i) => {
     const bowler = BOWLERS.find((b) => b.trick === item.trick);
-    const box = { x: left + i * (cardW + gap), y, w: cardW, h: cardH };
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, pick.tricks.length - row * perRow); // the last row is centred
+    const rowLeft = left + (panelW - (inRow * cardW + (inRow - 1) * gap)) / 2;
+    const box = { x: rowLeft + (i % perRow) * (cardW + gap), y: y + row * (cardH + gap), w: cardW, h: cardH };
     roundBox(ctx, box, item.isPicked ? COL.buttonPrimary : COL.button, item.isPicked ? COL.text : COL.buttonEdge);
-    drawEyes(ctx, box.x + cardW / 2, y + cardH * 0.24, unit, bowler.look.eyes);
-    text(ctx, `${i + 1}. ${bowler.name}`, box.x + cardW / 2, y + cardH * 0.52, unit * 3.4, COL.text);
-    text(ctx, W.tricks[item.trick], box.x + cardW / 2, y + cardH * 0.78, unit * 2.5, COL.textDim);
+    drawEyes(ctx, box.x + cardW / 2, box.y + cardH * 0.24, unit, bowler.look.eyes);
+    const middle = box.x + cardW / 2;
+    fitText(ctx, `${i + 1}. ${bowler.name}`, middle, box.y + cardH * 0.52, unit * 3.4, COL.text, cardW * 0.9);
+    fitText(ctx, W.tricks[item.trick], middle, box.y + cardH * 0.78, unit * 2.5, COL.textDim, cardW * 0.9);
     buttons.push({ ...box, action: item.action });
   });
-  y += cardH + gap;
+  y += cardsH + gap;
   const lengthW = (panelW - gap * 2) / 3;
   pick.lengths.forEach((item, i) => {
     const box = { x: left + i * (lengthW + gap), y, w: lengthW, h: lengthH };
     roundBox(ctx, box, item.isPicked ? COL.buttonPrimary : COL.button, item.isPicked ? COL.text : COL.buttonEdge);
     text(ctx, W.lengths[item.length], box.x + lengthW / 2, y + lengthH * 0.36, unit * 3.8, COL.text);
-    text(ctx, W.lengthTips[item.length], box.x + lengthW / 2, y + lengthH * 0.74, unit * 2.4, COL.textDim);
+    fitText(ctx, W.lengthTips[item.length], box.x + lengthW / 2, y + lengthH * 0.74, unit * 2.4, COL.textDim, lengthW * 0.9);
     buttons.push({ ...box, action: item.action });
   });
   y += lengthH + gap;

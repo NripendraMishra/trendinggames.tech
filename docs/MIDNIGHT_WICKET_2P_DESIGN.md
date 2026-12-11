@@ -88,6 +88,10 @@ The server is tiny (a room = 2 players + a match state, a few messages per ball)
    the page), `npm run check-ghost`. Friend link = `/midnight-wicket/?room=CODE`. Bowler keys: 1–5 ghost, F/G/S length,
    Space bowl; 10 s then the page bowls what is picked. Duels vs the computer ghost are not saved in 2P played / won.
 6. Mobile / touch (last, as always): pick screen and length taps on phones.
+   Done 2026-12-11: on a tall phone the 5 ghost cards go 3 + 2; the code screen has its own letter pad on touch
+   (the code's 23 letters + Del; user chose this over the phone keyboard, which a canvas cannot open reliably);
+   "Share link" opens the phone's share sheet (copy elsewhere); long words shrink to fit (`fitText`); the leave menu
+   hides the middle card. Checked in Chrome at 390×844 and 844×390.
 7. Site: page text, FAQ, GA events (level_name "online-2p"), card on /2-player-games/, itch button.
 8. Deploy: only when the user asks (server first, then the site).
 

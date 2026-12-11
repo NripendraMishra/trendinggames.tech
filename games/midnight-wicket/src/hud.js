@@ -102,9 +102,20 @@ function drawCall(ctx, width, height, unit, call) {
 }
 
 export function text(ctx, words, x, y, size, color) {
-  ctx.font = `800 ${Math.round(size)}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+  ctx.font = fontOf(size);
   ctx.fillStyle = COL.textShadow;
   ctx.fillText(words, x + size * 0.05, y + size * 0.06);
   ctx.fillStyle = color;
   ctx.fillText(words, x, y);
+}
+
+/** text(), made smaller when the words would be wider than maxWidth (long words on a narrow phone). */
+export function fitText(ctx, words, x, y, size, color, maxWidth) {
+  ctx.font = fontOf(size);
+  const width = ctx.measureText(words).width;
+  text(ctx, words, x, y, width > maxWidth ? size * (maxWidth / width) : size, color);
+}
+
+function fontOf(size) {
+  return `800 ${Math.round(size)}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
 }
