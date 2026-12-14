@@ -19,6 +19,9 @@ const CSS = `
         font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; user-select: text; -webkit-user-select: text;
         border-top: 1px solid rgba(255, 243, 220, 0.1); }
       .tg-wrap { max-width: 820px; margin: 0 auto; padding: 36px 20px 40px; }
+      .tg-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 14px; color: rgba(255, 243, 220, 0.66); }
+      .tg-crumb a { text-decoration: none; }
+      .tg-crumb a:hover, .tg-crumb a:focus-visible { text-decoration: underline; }
       .tg-info h1 { margin: 0 0 12px; font-size: clamp(26px, 4.4vw, 38px); line-height: 1.2; }
       .tg-info h2 { margin: 34px 0 10px; font-size: 23px; }
       .tg-info h3 { margin: 18px 0 4px; font-size: 17px; }
@@ -30,9 +33,11 @@ const CSS = `
       .tg-cover { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 16 / 9; margin: 4px 0 16px; border-radius: 12px; }
       .tg-play { display: inline-block; margin-top: 8px; padding: 10px 24px; border-radius: 10px; background: #ffd36e;
         color: #2a1d14 !important; font-weight: 800; text-decoration: none; }
-      .tg-keys { border-collapse: collapse; }
-      .tg-keys td { padding: 5px 16px 5px 0; vertical-align: top; color: rgba(255, 243, 220, 0.78); }
-      .tg-keys td:first-child { color: #fff3dc; font-weight: 700; white-space: nowrap; }
+      .tg-keys, .tg-facts { border-collapse: collapse; }
+      .tg-facts { width: 100%; margin-top: 6px; }
+      .tg-keys td, .tg-facts td, .tg-facts th { padding: 6px 16px 6px 0; vertical-align: top; color: rgba(255, 243, 220, 0.78); }
+      .tg-facts td, .tg-facts th { border-bottom: 1px solid rgba(255, 243, 220, 0.1); text-align: left; }
+      .tg-keys td:first-child, .tg-facts th { color: #fff3dc; font-weight: 700; white-space: nowrap; }
       .tg-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
       .tg-more a { display: block; overflow: hidden; border: 1px solid rgba(255, 243, 220, 0.1); border-radius: 12px;
         background: #2a1f18; color: #fff3dc; font-weight: 700; font-size: 15px; text-decoration: none; }
@@ -41,13 +46,13 @@ const CSS = `
       .tg-more span { display: block; padding: 8px 10px; }
       .tg-foot { margin-top: 34px; font-size: 14px; }
       .tg-foot a { display: inline-block; color: rgba(255, 243, 220, 0.66); margin-right: 16px; }
-      /* phones: a swipe on the game never scrolls the page (touch-action: none), so a small button leads to the text.
-         Bottom-left, raised 40px: bottom-centre holds some games' own hint line. */
-      .tg-hint { display: none; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left, 0px));
-        bottom: calc(40px + env(safe-area-inset-bottom, 0px)); padding: 7px 14px; border-radius: 999px;
+      /* a small pill leads to the text below without stealing canvas input; fades out as soon as play starts or user scrolls.
+         Bottom-left, raised 40px on touch devices: bottom-centre holds some games' own hint line. */
+      .tg-hint { display: block; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left, 0px));
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 7px 14px; border-radius: 999px;
         border: 1px solid rgba(255, 211, 110, 0.55); background: rgba(28, 20, 16, 0.82); color: #ffd36e;
         font: 700 14px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-decoration: none; transition: opacity 0.25s; }
-      @media (pointer: coarse) { .tg-hint { display: block; } }
+      @media (pointer: coarse) { .tg-hint { bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } }
       .tg-hint.tg-off { opacity: 0; pointer-events: none; }
       html[data-theme='horror'] .tg-hint { border-color: rgba(255, 122, 77, 0.55); background: rgba(11, 7, 8, 0.85); color: #ff7a4d; }
       html[data-theme='horror'] .tg-info { background: #0b0708; }
@@ -96,23 +101,30 @@ function versionsHtml(page, other, horror) {
 
 /**
  * The visible section under the game.
- * page: { h1, intro: [paragraphs], faq, howTo, controls, versions?, effects? (horror) }
+ * page: { h1, intro: [paragraphs], facts?: [[label, value]], faq, howTo, controls, versions?, effects? (horror) }
  * others: [{ name, url, img }] — the other game pages to link to
  * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this a horror page
  * cover: { img, alt } — this game's own picture, shown under the h1 so search engines pick it as the page's thumbnail
+ * crumb: { name, category: { name, url } } — visible breadcrumb matching BreadcrumbList JSON-LD
  */
-export function body(page, others, other, horror, cover) {
+export function body(page, others, other, horror, cover, crumb) {
   const keys = page.controls.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+  const factsHtml = page.facts?.length
+    ? `\n        <h2>Quick facts</h2>\n        <table class="tg-facts"><tbody>${page.facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`
+    : '';
   const faq = page.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('');
   const more = others
     .map((o) => `<li><a href="${o.url}"><img src="${o.img}" width="320" height="180" loading="lazy" alt="${esc(o.name)}" /><span>${esc(o.name)}</span></a></li>`)
     .join('');
+  const crumbHtml = crumb
+    ? `\n        <nav class="tg-crumb" aria-label="Breadcrumb"><a href="/">Games</a><span aria-hidden="true">›</span><a href="${esc(crumb.category.url)}">${esc(crumb.category.name)}</a><span aria-hidden="true">›</span><span aria-current="page">${esc(crumb.name)}</span></nav>`
+    : '';
   return `    <section class="tg-info" aria-labelledby="tg-title">
-      <div class="tg-wrap">
+      <div class="tg-wrap">${crumbHtml}
         <h1 id="tg-title">${esc(page.h1)}</h1>
-        <img class="tg-cover" src="${cover.img}" width="640" height="360" loading="lazy" alt="${esc(cover.alt)}" />
+        <img class="tg-cover" src="${cover.img}" width="1200" height="675" loading="lazy" alt="${esc(cover.alt)}" />
         ${page.intro.map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
-        <a class="tg-play" href="#">▶ Play now</a>
+        <a class="tg-play" href="#">▶ Play now</a>${factsHtml}
         <h2>How to play</h2>
         <ol>${list(page.howTo)}</ol>
         <h2>Controls</h2>
@@ -121,20 +133,27 @@ export function body(page, others, other, horror, cover) {
         ${faq}
         <h2>More free games</h2>
         <ul class="tg-more">${more}</ul>
-        <p class="tg-foot"><a href="/">All games</a><a href="/horror-games/">Horror games</a><a href="/addictive-games/">Addictive games</a><a href="/car-games/">Car games</a><a href="/puzzle-games/">Puzzle games</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a><a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+        <p class="tg-foot"><a href="/">All games</a><a href="/horror-games/">Horror games</a><a href="/io-games/">.io games</a><a href="/snake-games/">Snake games</a><a href="/2-player-games/">2 player games</a><a href="/multiplayer-games/">Multiplayer games</a><a href="/cricket-games/">Cricket games</a><a href="/puzzle-games/">Puzzle games</a><a href="/relaxing-games/">Relaxing games</a><a href="/car-games/">Car games</a><a href="/addictive-games/">Addictive games</a><a href="/games-to-play-when-bored/">Games when bored</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a><a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
       </div>
     </section>
     <a class="tg-hint" href="#tg-title">↓ How to play</a>${HINT_SCRIPT}
 `;
 }
 
-// The phone button: gone once the player touches the game (it would sit over play) and while the page is scrolled.
+// Hide the floating pill once the player interacts with the game (pointer or keyboard) or scrolls down.
 const HINT_SCRIPT = `
     <script>
       (function () {
         var hint = document.querySelector('.tg-hint'), playing = false;
         function update() { hint.classList.toggle('tg-off', playing || scrollY > 40); }
         document.getElementById('game').addEventListener('pointerdown', function () { playing = true; update(); });
+        addEventListener('keydown', function (e) {
+          if (e.target && e.target.closest && e.target.closest('.tg-info')) return;
+          if ([' ', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].indexOf(e.key) >= 0) {
+            playing = true;
+            update();
+          }
+        });
         addEventListener('scroll', update, { passive: true });
         hint.addEventListener('click', function (e) {
           e.preventDefault();

@@ -29,14 +29,37 @@ The horror version of a game has the same rules and levels as the classic one; o
 - [Free .io games](https://trendinggames.tech/io-games/): snake .io and kart .io games: Snake Mela .io and Soul Serpent .io (online with real players), Kart Clash .io (kart battle), plus its horror version.
 - [Free 2 player games](https://trendinggames.tech/2-player-games/): games for 2 to 4 players on one keyboard, with gamepads or on one phone, or online with friends: Snake Mela .io and Soul Serpent .io; and Midnight Wicket, horror cricket for 2 players online (one bats, one bowls).
 - [Free puzzle games](https://trendinggames.tech/puzzle-games/): Sand Pour (sand colour sort), Rickshaw Jam (parking jam), Pumpkin Patch Merge (merge), Spice Belt (conveyor colour sorting).
+- [Free snake games](https://trendinggames.tech/snake-games/): Snake Mela .io and Soul Serpent .io (online 12-snake rooms, 3-minute solo, and 2–4 player party mode).
+- [Free cricket games](https://trendinggames.tech/cricket-games/): Midnight Wicket (10-over solo chase and 2 Player online bat-vs-bowl cricket).
+- [Games to play when bored](https://trendinggames.tech/games-to-play-when-bored/): quick HTML5 browser games for short breaks on Chromebook, phone, or PC.
+- [Free multiplayer games](https://trendinggames.tech/multiplayer-games/): online 12-snake rooms, 2 Player online cricket, and 2–4 player same-screen party mode.
+- [Free relaxing games](https://trendinggames.tech/relaxing-games/): calm, scare-free browser puzzles — Sand Pour (ASMR sand sort), Pumpkin Patch Merge (cozy farm merge), and Rickshaw Jam (no-timer traffic puzzle).
 
 ## Facts
-- Every game is free, single-player and needs no account.
-- Every game plays on phones, tablets and computers (touch, or mouse and keyboard).
-- Progress (levels, stars, coins) is saved in the player's browser on that device.
-- Every game page has a How to play section, the controls and an FAQ under the game.
+- Every game is free, runs directly in modern web browsers on phone, tablet, and desktop, and needs no download or sign-up.
+- Solo play is available in every game; online multiplayer and local 2 to 4 player modes are available in Snake Mela .io, Soul Serpent .io, and Midnight Wicket (2 Player online cricket).
+- Progress (levels, stars, coins, high scores, and 2P match stats) is saved locally in the player's browser on that device.
+- Every game page has a How to play section, controls table, and FAQ under the game (`VideoGame`, `FAQPage`, and `BreadcrumbList` JSON-LD).
 
-## About
+## Genres & Discovery Context
+- **Snake .io / Slither-style Arena**: [Snake Mela .io](https://trendinggames.tech/snake-mela-io/) (classic fair) and [Soul Serpent .io](https://trendinggames.tech/soul-serpent-io/) (horror graveyard), with online 12-snake rooms and 2–4 player same-screen party mode.
+- **Cricket / Sports**: [Midnight Wicket](https://trendinggames.tech/midnight-wicket/) — one-tap cricket batting against cheating ghost bowlers, plus 2 Player online (bat vs bowl).
+- **Color Sort / Sand Sort**: [Sand Pour](https://trendinggames.tech/sand-pour/) (pouring sand physics) and [Spice Belt](https://trendinggames.tech/spice-belt/) (fast conveyor-belt sorting).
+- **Parking Jam / Car Escape**: [Rickshaw Jam](https://trendinggames.tech/rickshaw-jam/) (30 levels of clearing jammed auto-rickshaws).
+- **Troll / Trap Platformer**: [Trap Temple](https://trendinggames.tech/trap-temple/) (15 rooms of fake doors, falling floors, and hidden spikes).
+- **Merge & Physics Driving**: [Pumpkin Patch Merge](https://trendinggames.tech/pumpkin-patch-merge/) (farm merge-2 + idle decorations) and [Tractor Haul](https://trendinggames.tech/tractor-haul/) (2D hill-climb physics driving with loose cargo).
+
+## Languages
+- [English (default)](https://trendinggames.tech/)
+- [Português](https://trendinggames.tech/pt/): jogos online grátis sem baixar, jogos .io, 2 jogadores, terror e puzzles.
+- [Español](https://trendinggames.tech/es/): juegos gratis sin descargar, juegos .io, 2 jugadores, terror, carros y puzzles.
+- [Bahasa Indonesia](https://trendinggames.tech/id/): game online gratis tanpa download, game cacing .io, horor, dan main berdua.
+
+## Publisher, Technical Resources & About
+- Publisher: TrendingGames.tech (`kraftsmenimpact@gmail.com`)
+- [Full game reference for LLMs](https://trendinggames.tech/llms-full.txt): complete rules, controls, and FAQs for every game.
+- [XML Sitemap](https://trendinggames.tech/sitemap.xml): canonical list of all indexable URLs.
+- [itch.io — Tractor Haul Horror](https://kraftsmen-impact.itch.io/tractor-haul-horror): HTML5 release on itch.io.
 - [About](https://trendinggames.tech/about/)
 - [Privacy](https://trendinggames.tech/privacy/)
 - [Contact](https://trendinggames.tech/contact/)

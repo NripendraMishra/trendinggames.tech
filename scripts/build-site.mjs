@@ -2,7 +2,7 @@
 //   node scripts/build-site.mjs
 //
 // site-dist/
-//   index.html, favicon.svg, robots.txt, sitemap.xml, img/   ← from site/ (+ generated sitemap)
+//   index.html, favicon.svg, robots.txt, sitemap.xml, llms.txt, llms-full.txt, img/   ← from site/ (+ generated files)
 //   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
 //   snake-mela-io/                                           ← its classic page (dist/classic/), under its own name
 //   midnight-wicket/                                         ← games/midnight-wicket build (horror only, one page)
@@ -13,7 +13,7 @@
 //   trap-temple/                                             ← games/trap-temple build
 //   rickshaw-jam/                                            ← games/rickshaw-jam build
 // The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
-// Game pages also get VideoGame JSON-LD here; sitemap.xml lists every page except 404.html.
+// Game pages also get VideoGame + BreadcrumbList JSON-LD here; sitemap.xml lists every page except 404.html; llms-full.txt is built from game-info.mjs.
 // Every game page also gets its text from scripts/game-info.mjs as a section under the game (+ FAQPage JSON-LD).
 //
 // nginx: serve the styled 404 page for missing URLs (inside the server { } block of the site):
@@ -90,23 +90,92 @@ for (const file of htmlFiles(OUT)) {
   fs.writeFileSync(file, html.replace('</head>', `${GA_TAG}  </head>`));
 }
 
-// VideoGame structured data (JSON-LD) on every game page, built from the page's own title / description / image
+// VideoGame + BreadcrumbList structured data (JSON-LD) on every game page, built from the page's own title / description / image
 const INFO = {
-  'soul-serpent-io': { name: 'Soul Serpent .io', genre: ['Horror', 'Action', 'Snake'], playMode: ['SinglePlayer', 'MultiPlayer'] },
-  'snake-mela-io': { name: 'Snake Mela .io', genre: ['Action', 'Snake'], playMode: ['SinglePlayer', 'MultiPlayer'] },
-  'midnight-wicket': { name: 'Midnight Wicket', genre: ['Horror', 'Sports', 'Cricket'] },
-  'kart-clash': { name: 'Kart Clash .io', genre: ['Racing', 'Action'] },
-  'pumpkin-patch-merge': { name: 'Pumpkin Patch Merge', genre: ['Puzzle'] },
-  'sand-pour': { name: 'Sand Pour', genre: ['Puzzle'] },
-  'spice-belt': { name: 'Spice Belt', genre: ['Puzzle'] },
-  'tractor-haul': { name: 'Tractor Haul', genre: ['Driving'] },
-  'trap-temple': { name: 'Trap Temple', genre: ['Platformer'] },
-  'rickshaw-jam': { name: 'Rickshaw Jam', genre: ['Puzzle'] },
+  'soul-serpent-io': {
+    name: 'Soul Serpent .io',
+    genre: ['Horror', 'Action', 'Snake', 'Multiplayer'],
+    playMode: ['SinglePlayer', 'MultiPlayer'],
+    category: { name: 'Horror Games', url: '/horror-games/' },
+    keywords: 'horror snake game, snake io online, multiplayer snake game, 2 player snake game, free browser game',
+  },
+  'snake-mela-io': {
+    name: 'Snake Mela .io',
+    genre: ['Action', 'Snake', 'Multiplayer'],
+    playMode: ['SinglePlayer', 'MultiPlayer'],
+    category: { name: 'Snake Games', url: '/snake-games/' },
+    keywords: 'snake io game, free snake game online, multiplayer snake game, 2 player keyboard game, games like slither io',
+  },
+  'midnight-wicket': {
+    name: 'Midnight Wicket',
+    genre: ['Horror', 'Sports', 'Cricket'],
+    playMode: ['SinglePlayer', 'MultiPlayer'],
+    category: { name: 'Cricket Games', url: '/cricket-games/' },
+    keywords: 'cricket game online free, horror cricket game, 2 player cricket game online, one tap batting game, free browser cricket',
+  },
+  'kart-clash': {
+    name: 'Kart Clash .io',
+    genre: ['Racing', 'Action', 'Battle'],
+    category: { name: '.io Games', url: '/io-games/' },
+    keywords: 'kart racing games online, kart battle io, bumper car game, drift racing browser game, free car game',
+  },
+  'pumpkin-patch-merge': {
+    name: 'Pumpkin Patch Merge',
+    genre: ['Puzzle', 'Merge', 'Casual'],
+    category: { name: 'Puzzle Games', url: '/puzzle-games/' },
+    keywords: 'merge games free online, farm merge puzzle, idle merge game, pumpkin merge game, no download puzzle',
+  },
+  'sand-pour': {
+    name: 'Sand Pour',
+    genre: ['Puzzle', 'Color Sort', 'Casual'],
+    category: { name: 'Puzzle Games', url: '/puzzle-games/' },
+    keywords: 'sand sort puzzle, color sort game online, colour sort game, water sort alternative, relaxing asmr puzzle',
+  },
+  'spice-belt': {
+    name: 'Spice Belt',
+    genre: ['Puzzle', 'Sorting', 'Arcade'],
+    category: { name: 'Puzzle Games', url: '/puzzle-games/' },
+    keywords: 'color sorting game online, conveyor belt sorting puzzle, fast reaction puzzle, spice sorting game',
+  },
+  'tractor-haul': {
+    name: 'Tractor Haul',
+    genre: ['Driving', 'Physics', 'Racing'],
+    category: { name: 'Car Games', url: '/car-games/' },
+    keywords: 'tractor driving game online, tractor trolley game, 2d hill climb physics game, cargo driving browser game',
+  },
+  'trap-temple': {
+    name: 'Trap Temple',
+    genre: ['Platformer', 'Action', 'Puzzle'],
+    category: { name: 'Addictive Games', url: '/addictive-games/' },
+    keywords: 'troll platformer online, trap platformer game, hard rage platformer, puzzle platformer no download',
+  },
+  'rickshaw-jam': {
+    name: 'Rickshaw Jam',
+    genre: ['Puzzle', 'Logic', 'Traffic'],
+    category: { name: 'Puzzle Games', url: '/puzzle-games/' },
+    keywords: 'parking jam game online, traffic jam puzzle, car escape puzzle free, auto rickshaw tuk tuk game',
+  },
 };
+const sourceDir = (g) => Object.keys(TWINS).find((h) => TWINS[h] === g) ?? g;
+const categoryOf = (g, horror) => (horror ? { name: 'Horror Games', url: '/horror-games/' } : INFO[g].category);
 const attr = (html, re, file) => {
   const m = html.match(re);
   if (!m) throw new Error(`${re} not found in ${file}`);
   return m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+};
+const d = new Date();
+const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // local date
+const lastmod = (...src) => {
+  try {
+    const dates = src.map((s) => execSync(`git log -1 --format=%cs -- "${s}"`, { cwd: ROOT, encoding: 'utf8' }).trim()).filter(Boolean);
+    return dates.sort().pop() || today;
+  } catch {
+    return today;
+  }
+};
+const jsonLdScript = (obj) => {
+  const json = JSON.stringify(obj, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
+  return `  <script type="application/ld+json">\n    ${json}\n    </script>`;
 };
 const gamePages = [...GAMES.flatMap((g) => (TWINS[g] ? [[g, false], [TWINS[g], false]] : [[g, false]])), ...HORROR.map((g) => [g, true])];
 for (const [g, horror] of gamePages) {
@@ -114,20 +183,24 @@ for (const [g, horror] of gamePages) {
   if (!fs.existsSync(file)) throw new Error(`no page ${file}`);
   const html = fs.readFileSync(file, 'utf8');
   const url = `${SITE}/${g}/${horror ? 'horror/' : ''}`;
+  const displayName = INFO[g].name + (horror ? ' Horror' : '');
+  const category = categoryOf(g, horror);
   if (attr(html, /rel="canonical" href="([^"]+)"/, file) !== url) throw new Error(`canonical of ${file} is not ${url}`);
   const data = {
     '@context': 'https://schema.org',
     '@type': 'VideoGame',
-    name: INFO[g].name + (horror ? ' Horror' : ''),
+    name: displayName,
     url,
     description: attr(html, /name="description" content="([^"]+)"/, file),
     image: attr(html, /property="og:image" content="([^"]+)"/, file),
     genre: horror ? ['Horror', ...INFO[g].genre] : INFO[g].genre,
+    keywords: horror ? `${INFO[g].keywords}, scary horror game, jump scare` : INFO[g].keywords,
     gamePlatform: ['Web browser', 'Mobile', 'PC'],
     applicationCategory: 'Game',
     operatingSystem: 'Any (web browser)',
     playMode: INFO[g].playMode ?? 'SinglePlayer',
     inLanguage: 'en',
+    dateModified: lastmod(`games/${sourceDir(g)}`),
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     publisher: { '@type': 'Organization', name: 'TrendingGames.tech', url: `${SITE}/` },
@@ -136,11 +209,22 @@ for (const [g, horror] of gamePages) {
   else if (HORROR.includes(g)) data.workExample = { '@type': 'VideoGame', name: `${INFO[g].name} Horror`, url: `${url}horror/` };
   else if (TWINS[g]) data.isBasedOn = { '@type': 'VideoGame', name: INFO[TWINS[g]].name, url: `${SITE}/${TWINS[g]}/` };
   else if (twinOf(g)) data.workExample = { '@type': 'VideoGame', name: INFO[twinOf(g)].name, url: `${SITE}/${twinOf(g)}/` };
-  const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
+  const breadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Games', item: `${SITE}/` },
+      { '@type': 'ListItem', position: 2, name: category.name, item: `${SITE}${category.url}` },
+      { '@type': 'ListItem', position: 3, name: displayName, item: url },
+    ],
+  };
   // max-image-preview:large lets Google show a big picture of the game in search results and Discover
   fs.writeFileSync(
     file,
-    html.replace('</head>', `  <meta name="robots" content="max-image-preview:large" />\n  <script type="application/ld+json">\n    ${json}\n    </script>\n  </head>`),
+    html.replace(
+      '</head>',
+      `  <meta name="robots" content="max-image-preview:large" />\n  <link rel="alternate" type="text/plain" title="LLM Context" href="/llms.txt" />\n${jsonLdScript(data)}\n${jsonLdScript(breadcrumb)}\n  </head>`,
+    ),
   );
 }
 
@@ -166,20 +250,60 @@ for (const [g, horror] of gamePages) {
   for (const o of others) if (!fs.existsSync(path.join(OUT, o.img))) throw new Error(`no thumbnail ${o.img}`);
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</body>')) throw new Error(`no </body> in ${file}`);
-  fs.writeFileSync(file, html.replace('</head>', `${InfoSection.head(page)}  </head>`).replace('</body>', `${InfoSection.body(page, others, other, isScary, coverOf(pageLink([g, horror])))}  </body>`));
+  const crumb = { name: INFO[g].name + (horror ? ' Horror' : ''), category: categoryOf(g, horror) };
+  fs.writeFileSync(
+    file,
+    html
+      .replace('</head>', `${InfoSection.head(page)}  </head>`)
+      .replace('</body>', `${InfoSection.body(page, others, other, isScary, coverOf(pageLink([g, horror])), crumb)}  </body>`),
+  );
 }
 
-// sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)
-const d = new Date();
-const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // local date
-const lastmod = (...src) => {
-  try {
-    const dates = src.map((s) => execSync(`git log -1 --format=%cs -- "${s}"`, { cwd: ROOT, encoding: 'utf8' }).trim()).filter(Boolean);
-    return dates.sort().pop() || today;
-  } catch {
-    return today;
+// llms-full.txt: complete markdown knowledge base built directly from GAME_INFO & INFO so it never drifts
+const fullGameDocs = gamePages.map(([g, horror]) => {
+  const info = GAME_INFO[g];
+  const isScary = horror || SCARY.includes(g);
+  const page = { ...info, ...info[isScary ? 'horror' : 'normal'] };
+  const name = INFO[g].name + (horror ? ' Horror' : '');
+  const url = `${SITE}/${g}/${horror ? 'horror/' : ''}`;
+  const genres = (horror ? ['Horror', ...INFO[g].genre] : INFO[g].genre).join(', ');
+  const modes = [].concat(INFO[g].playMode ?? 'SinglePlayer').join(', ');
+  const lines = [
+    `## ${name}`,
+    `- URL: ${url}`,
+    `- Genre: ${genres}`,
+    `- Modes: ${modes}`,
+    `- Platforms: Web browser (phone, tablet, PC — touch, mouse, keyboard${g.includes('serpent') || g.includes('mela') ? ', gamepad' : ''})`,
+    '',
+    ...page.intro,
+  ];
+  if (page.facts?.length) {
+    lines.push('', '### Quick facts', ...page.facts.map(([k, v]) => `- **${k}:** ${v}`));
   }
-};
+  lines.push(
+    '',
+    '### How to play',
+    ...page.howTo.map((step, i) => `${i + 1}. ${step}`),
+    '',
+    '### Controls',
+    ...page.controls.map(([k, v]) => `- **${k}:** ${v}`),
+  );
+  if (isScary && page.effects) {
+    lines.push('', '### What makes it scary', ...page.effects.map((e) => `- ${e}`));
+  }
+  if (page.versions) {
+    lines.push('', '### Classic and horror versions', page.versions);
+  }
+  lines.push('', '### FAQ', ...page.faq.flatMap(([q, a]) => [`- **${q}** ${a}`]));
+  return lines.join('\n');
+});
+const llmsSummary = fs.readFileSync(path.join(ROOT, 'site', 'llms.txt'), 'utf8').trim();
+fs.writeFileSync(
+  path.join(OUT, 'llms-full.txt'),
+  `# TrendingGames.tech — Full Game Reference\n\n> Complete, authoritative guide to every free browser game on TrendingGames.tech, generated directly from the site source.\n\n${llmsSummary}\n\n---\n\n${fullGameDocs.join('\n\n---\n\n')}\n`,
+);
+
+// sitemap: lastmod = date of the last git commit that touched the page's source (so it only moves when the page changes)
 const urls = [
   ['/', ['site/index.html']],
   ...GAMES.map((g) => [`/${g}/`, [`games/${g}`]]),
@@ -191,16 +315,43 @@ const urls = [
   ['/puzzle-games/', ['site/puzzle-games', 'site/pages.css']],
   ['/io-games/', ['site/io-games', 'site/pages.css']],
   ['/2-player-games/', ['site/2-player-games', 'site/pages.css']],
+  ['/snake-games/', ['site/snake-games', 'site/pages.css']],
+  ['/cricket-games/', ['site/cricket-games', 'site/pages.css']],
+  ['/games-to-play-when-bored/', ['site/games-to-play-when-bored', 'site/pages.css']],
+  ['/multiplayer-games/', ['site/multiplayer-games', 'site/pages.css']],
+  ['/relaxing-games/', ['site/relaxing-games', 'site/pages.css']],
+  ['/pt/', ['site/pt', 'site/pages.css']],
+  ['/es/', ['site/es', 'site/pages.css']],
+  ['/id/', ['site/id', 'site/pages.css']],
   ['/about/', ['site/about', 'site/pages.css']],
   ['/privacy/', ['site/privacy', 'site/pages.css']],
   ['/contact/', ['site/contact', 'site/pages.css']],
 ];
+const HREFLANG_URLS = {
+  '/': [
+    ['en', `${SITE}/`],
+    ['pt', `${SITE}/pt/`],
+    ['es', `${SITE}/es/`],
+    ['id', `${SITE}/id/`],
+    ['x-default', `${SITE}/`],
+  ],
+};
+HREFLANG_URLS['/pt/'] = HREFLANG_URLS['/'];
+HREFLANG_URLS['/es/'] = HREFLANG_URLS['/'];
+HREFLANG_URLS['/id/'] = HREFLANG_URLS['/'];
 for (const [u] of urls) if (!fs.existsSync(path.join(OUT, u, 'index.html'))) throw new Error(`sitemap: no page for ${u}`);
 fs.writeFileSync(
   path.join(OUT, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(([u, src]) => `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod(...src)}</lastmod></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urls
+  .map(([u, src]) => {
+    const alts = HREFLANG_URLS[u]
+      ? '\n' + HREFLANG_URLS[u].map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}" />`).join('\n') + '\n  '
+      : '';
+    return `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod(...src)}</lastmod>${alts}</url>`;
+  })
+  .join('\n')}
 </urlset>
 `,
 );
