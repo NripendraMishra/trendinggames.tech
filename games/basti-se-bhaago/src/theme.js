@@ -3,18 +3,18 @@
 // come in their own steps.
 // shade darkens the levels' own (daytime) colours; ground is the far ground under the whole course.
 // lit colours are not shaded: windowLight = house windows (dark by day, diyas at night),
-// lampLight = highway lamp heads, flame = the pyres' fire.
+// lampLight = highway lamp heads, flame = the pyres' fire, eyeShine = animals' eyes (they shine in headlights).
 
 // cockpit: dash = dashboard, trim = pillars / roof / wheel, paint = the bonnet, gauge = the lit dial faces
 const THEMES = {
   normal: {
     sky: '#9fc3d8', fog: '#c9d6dc', fogNear: 20, fogFar: 140, ground: '#7a6c4c', light: 1.0, shade: 1,
-    windowLight: '#2e2822', lampLight: '#8a8a80', flame: '#e8742a',
+    windowLight: '#2e2822', lampLight: '#8a8a80', flame: '#e8742a', eyeShine: '#1a1612',
     dash: '#3a3530', trim: '#2a2724', paint: '#c9c2b0', gauge: '#e8e0c8', needle: '#c03a1a',
   },
   horror: {
     sky: '#04050a', fog: '#0a0c12', fogNear: 4, fogFar: 45, ground: '#141210', light: 0.25, shade: 0.35,
-    windowLight: '#ffb050', lampLight: '#ffd890', flame: '#ff7a2a',
+    windowLight: '#ffb050', lampLight: '#ffd890', flame: '#ff7a2a', eyeShine: '#e8e070',
     dash: '#2a2622', trim: '#1c1a18', paint: '#8a8576', gauge: '#7fae6a', needle: '#ff5a2a',
   },
 };

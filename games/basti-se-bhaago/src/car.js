@@ -21,8 +21,9 @@ export const CAR = {
   damagePerImpact: 2, // damage points per m/s of impact: head-on at cruise = 28, at boost = 44
   scrapeSpeed: 1.5, // m/s: impacts below this are scrapes (no damage, no bounce)
   maxDamage: 100,
-  potholeSlowdown: 2, // m/s lost in a pothole
-  potholeJolt: 3, // how hard a pothole shakes the driver, in the same m/s as a crash's impact
+  pothole: { damage: 0, slowdown: 2 }, // a knock: damage points and m/s lost
+  // how hard a knock shakes the driver per m/s it costs, in the same m/s as a crash's impact (a pothole = 3)
+  knockJolt: 1.5,
   mudGrip: 0.5, // share of the steering left on mud
   // m/s the car slides sideways on mud, to the left: mud is only on the nadi road, where the river is on the left
   mudSlide: 1.2,
@@ -50,10 +51,15 @@ export function stepCar(car, controls, dt, ground) {
   }
 }
 
-/** The front wheels drop into a pothole: the car loses some speed. Returns how hard it shakes the driver. */
-export function hitPothole(car) {
-  car.speed = Math.max(Math.min(car.speed, CAR.brakeSpeed), car.speed - CAR.potholeSlowdown);
-  return CAR.potholeJolt;
+/**
+ * A knock that is not a crash into a prop: a pothole under the wheels, an animal running into the car.
+ * knock: { damage, slowdown (m/s) }. Returns how hard it shakes the driver.
+ */
+export function takeKnock(car, knock) {
+  car.damage = Math.min(CAR.maxDamage, car.damage + knock.damage);
+  // a knock slows the car, but not below brake speed (unless it was slower already)
+  car.speed = Math.max(Math.min(car.speed, CAR.brakeSpeed), car.speed - knock.slowdown);
+  return knock.slowdown * CAR.knockJolt;
 }
 
 /**

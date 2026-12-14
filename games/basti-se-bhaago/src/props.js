@@ -162,12 +162,12 @@ export function createKits() {
   };
 }
 
-function box(width, height, depth) {
+export function box(width, height, depth) {
   return new THREE.BoxGeometry(width, height, depth);
 }
 
 /** parts: [geometry, colour, position [x, y, z], rotation [x, y, z] (optional)]. Returns one merged geometry. */
-function kit(parts) {
+export function kit(parts) {
   const pieces = parts.map(([geometry, colour, position, rotation = [0, 0, 0]]) => {
     // all non-indexed: merging needs every piece the same, and the round shapes come non-indexed
     const piece = geometry.toNonIndexed();

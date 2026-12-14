@@ -3,7 +3,7 @@
 // The driver sits on the right (an Indian right-hand-drive car), so the wheel and dials are at DRIVER_X.
 // Everything here is on INTERIOR_LAYER: the driver sees it, the rear mirror's camera does not.
 import * as THREE from 'three';
-import { THEME } from './theme.js';
+import { THEME, IS_HORROR } from './theme.js';
 import { makePs1 } from './ps1-material.js';
 import { CAR } from './car.js';
 
@@ -15,8 +15,10 @@ const WHEEL_TURN = 1.6; // radians the wheel turns at full steer
 const SPEEDO_MAX = 25; // m/s at the end of the dial (~90 km/h)
 const NEEDLE_SWEEP = Math.PI * 1.25; // the needle's travel from 0 to SPEEDO_MAX
 const DAMAGE_BAR_LENGTH = 0.12; // metres: the damage meter, a lit bar that fills as the car is hit
+const LIGHT_ON = '#4ab0ff'; // the headlight tell-tale, blue like a real car's
+const LIGHT_OFF = '#101214';
 
-/** Returns { group, update(car) }: add group to the car's rig, call update every frame. */
+/** Returns { group, update(car, isLightOn) }: add group to the car's rig, call update every frame. */
 export function createCockpit(snapResolution) {
   const lambert = (colour) => makePs1(new THREE.MeshLambertMaterial({ color: colour }), snapResolution);
   const glowing = (colour) => makePs1(new THREE.MeshBasicMaterial({ color: colour, fog: false }), snapResolution);
@@ -55,9 +57,15 @@ export function createCockpit(snapResolution) {
   damageMeter.add(damageFill);
   group.add(damageMeter);
 
+  // the headlight tell-tale, next to the damage meter (night only: by day there is no light switch)
+  const lightTellTale = box([0.018, 0.018, 0.001], [0.135, 0.97, -0.68], glowing(LIGHT_OFF), -0.35);
+  lightTellTale.visible = IS_HORROR;
+  group.add(lightTellTale);
+
   group.traverse((object) => object.layers.set(INTERIOR_LAYER));
 
-  function update(car) {
+  function update(car, isLightOn) {
+    lightTellTale.material.color.set(isLightOn ? LIGHT_ON : LIGHT_OFF);
     wheelMount.children.forEach((part) => (part.rotation.z = car.steer * WHEEL_TURN));
     const speedShare = Math.min(car.speed / SPEEDO_MAX, 1);
     needle.rotation.z = NEEDLE_SWEEP / 2 - speedShare * NEEDLE_SWEEP; // 0 at lower left, clockwise as speed rises
@@ -67,7 +75,7 @@ export function createCockpit(snapResolution) {
     damageFill.position.x = -DAMAGE_BAR_LENGTH / 2 * (1 - damageShare);
   }
 
-  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 });
+  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 }, IS_HORROR);
   return { group, update };
 }
 
