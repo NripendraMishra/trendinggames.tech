@@ -1,7 +1,7 @@
 // Every sound in the game, made in the browser with the Web Audio API (no sound files to download).
 //   always: the wind, and her payal (anklet bells) stepping closer as she gains on the car
 //   night only: the driver's heartbeat (faster as she gains) and dogs howling far off
-//   the scares: scream, whoosh, thud, whisper (night); a burst of payal (day)
+//   the scares: scream, whoosh, thud, whisper, glass cracking (night); a burst of payal (day)
 // Browsers keep sound off until the player presses something: start() is called on the first key or tap.
 const VOLUME = 0.8;
 const HOWL_EVERY = [12, 25]; // seconds between far-off dog howls, at random
@@ -51,7 +51,7 @@ export function createSound(isNight) {
   function play(name) {
     if (!context) return;
     const now = context.currentTime;
-    ({ scream, whoosh, thud, whisper, payalBurst })[name](now);
+    ({ scream, whoosh, thud, whisper, payalBurst, crack })[name](now);
   }
 
   // --- the parts ---
@@ -165,6 +165,12 @@ export function createSound(isNight) {
     boom.start(time);
     boom.stop(time + 0.7);
     filteredNoise(time, 300, 1, 0.3, 0.002, 0.15);
+  }
+
+  // the windscreen cracking: a sharp snap, then the glass splintering in a few ticks
+  function crack(time) {
+    filteredNoise(time, 4500, 0.7, 0.6, 0.001, 0.08);
+    for (let i = 1; i <= 4; i++) filteredNoise(time + i * 0.05 + Math.random() * 0.03, 6000 + Math.random() * 3000, 3, 0.2, 0.001, 0.04);
   }
 
   // breath-like hisses in syllables, from behind on the left

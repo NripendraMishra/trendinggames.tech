@@ -1,10 +1,12 @@
 // Keyboard controls (desktop; touch comes in the mobile step). Turns held keys into the car's controls.
-//   steer: A / ← left, D / → right     brake: S / ↓     boost: W / ↑     headlights on / off: L
+//   steer: A / ← left, D / → right     brake: S / ↓     boost: W / ↑     reverse (held): R
+//   headlights on / off: L
 const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   brake: ['KeyS', 'ArrowDown'],
   boost: ['KeyW', 'ArrowUp'],
+  reverse: ['KeyR'],
   lights: ['KeyL'],
 };
 
@@ -29,6 +31,7 @@ export function readControls() {
     steer: (isHeld('left') ? 1 : 0) - (isHeld('right') ? 1 : 0),
     isBraking: isHeld('brake'),
     isBoosting: isHeld('boost'),
+    isReversing: isHeld('reverse'),
     switchLights,
   };
 }

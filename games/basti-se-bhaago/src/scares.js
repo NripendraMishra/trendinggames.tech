@@ -3,21 +3,24 @@
 // Kinds:
 //   fake       - the headlights flicker and a thud sounds, and nothing is there: the player never knows
 //                which flicker is the real one
-//   roadGhost  - she stands on the road ahead, still, facing the car, and is gone just before the car reaches her
+//   roadGhost  - she stands on the road ahead in the car's path, still, facing the car. Steered round, she is
+//                left behind, turning to watch the car go (seen in the mirror); hit, she becomes a ghostHit
+//   ghostHit   - she has leapt onto the windscreen: a scream, cracked glass and real damage to the car
 //   windscreen - her face slams onto the windscreen with a scream
+//   sideWindow - she slams against the driver's window, on the right: the driver's head whips round to her
 //   backSeat   - for a moment she is right behind the car, filling the rear mirror
-// By day the scares are fewer and lighter: no face on the windscreen, no flicker (no headlights), no scream.
+// By day the scares are fewer and lighter: no face on the glass, no flicker (no headlights), no scream.
 import { seededRandom } from './random.js';
 import { createDetours, isInDetour } from './detours.js';
 
 const PLAN = {
   horror: {
-    basti: ['fake', 'roadGhost', 'backSeat'],
+    basti: ['fake', 'roadGhost', 'sideWindow', 'backSeat'],
     khet: ['roadGhost', 'fake', 'windscreen'],
-    shamshaan: ['backSeat', 'windscreen', 'roadGhost'],
-    nadi: ['fake', 'roadGhost'],
+    shamshaan: ['backSeat', 'sideWindow', 'windscreen', 'roadGhost'],
+    nadi: ['fake', 'sideWindow', 'roadGhost'],
     pul: ['windscreen', 'backSeat'],
-    highway: ['roadGhost', 'windscreen'],
+    highway: ['roadGhost', 'sideWindow', 'windscreen'],
   },
   day: {
     basti: ['roadGhost'],
@@ -29,10 +32,19 @@ const PLAN = {
 };
 
 export const SCARE = {
-  duration: { fake: 0.6, roadGhost: 4, windscreen: 0.7, backSeat: 1.4 }, // seconds at most
+  // seconds at most; a road ghost waits until the car has hit her or gone past (this only ends a car that never comes)
+  duration: { fake: 0.6, roadGhost: 15, ghostHit: 1.2, windscreen: 0.7, sideWindow: 1.3, backSeat: 1.4 },
   ghostAhead: 22, // metres ahead of the car where she stands: in the headlights, out of the fog (at 28 she was too small)
-  ghostGoneAt: 5, // metres: she is gone when the car gets this close, her figure by then filling a third of the screen
+  // metres she may stand to either side of the car's own line: always in its path, so it must be steered round
+  ghostOffset: 0.8,
+  ghostReach: 1.15, // metres between her and the car's line that is a hit: the car's half width (0.85) + hers
+  carFront: 1.7, // metres from the car's point (the driver's eye) to its front, as in animals.js
+  ghostWatches: 25, // metres the car goes past her while she stays, turning to watch it go: seen in the mirror
+  ghostHit: { damage: 15, slowdown: 6 }, // a knock (car.js) as hard as a buffalo's: one hit costs, but does not end the run
   flicker: 0.5, // seconds the headlights flicker as a fake or a road ghost starts, and as the ghost goes
+  // seconds of quiet after a scare before the next can start: a road ghost waits on the car, so the next one's
+  // place can already be passed when she is done (two scares 1.3 s apart blur into one)
+  rest: 5,
   levelMargin: 60, // metres kept clear at each end of a level (the first scare never comes in the first seconds)
 };
 
@@ -56,26 +68,56 @@ export function createScares(course, isDay, startS) {
       list.push({ kind, at });
     });
   });
-  return { list: list.filter((scare) => scare.at > startS), next: 0, active: null, flickerLeft: 0 };
+  return {
+    list: list.filter((scare) => scare.at > startS),
+    next: 0,
+    active: null,
+    flickerLeft: 0,
+    restLeft: 0, // seconds of quiet left after the last scare
+    random: seededRandom(617),
+    detours, // a scare held back by the rest must still not start in a gali
+ // where each road ghost stands across the road
+  };
 }
 
-/** Starts the scare the car has reached and ends the one that is over. Returns the scare just started, or null. */
-export function stepScares(scares, carS, dt) {
+/**
+ * Starts the scare the car has reached, turns a road ghost the car runs into into a ghostHit, and ends the scare
+ * that is over. car: the car's place on the road, { s, lateral }. Returns the scare just started (a ghostHit
+ * included: the caller damages the car with SCARE.ghostHit), or null.
+ */
+export function stepScares(scares, car, dt) {
   scares.flickerLeft = Math.max(0, scares.flickerLeft - dt);
+  scares.restLeft = Math.max(0, scares.restLeft - dt);
   const active = scares.active;
-  if (active) {
-    active.age += dt;
-    const isPassed = active.kind === 'roadGhost' && carS >= active.ghostS - SCARE.ghostGoneAt;
-    if (isPassed || active.age >= SCARE.duration[active.kind]) {
-      if (active.kind === 'roadGhost') scares.flickerLeft = SCARE.flicker;
-      scares.active = null;
-    }
-    return null;
-  }
+  if (active) return stepActive(scares, active, car, dt);
   const waiting = scares.list[scares.next];
-  if (!waiting || carS < waiting.at) return null;
+  if (!waiting || car.s < waiting.at || scares.restLeft > 0 || isNearGali(scares.detours, car.s)) return null;
   scares.next++;
-  scares.active = { kind: waiting.kind, age: 0, ghostS: carS + SCARE.ghostAhead };
+  const ghostLateral = car.lateral + (scares.random() * 2 - 1) * SCARE.ghostOffset;
+  scares.active = { kind: waiting.kind, age: 0, ghostS: car.s + SCARE.ghostAhead, ghostLateral, isPassed: false };
   if (waiting.kind === 'fake' || waiting.kind === 'roadGhost') scares.flickerLeft = SCARE.flicker;
   return scares.active;
+}
+
+// the car in a gali, or a road ghost's place ahead in one
+function isNearGali(detours, carS) {
+  return isInDetour(detours, carS) || isInDetour(detours, carS + SCARE.ghostAhead);
+}
+
+function stepActive(scares, active, car, dt) {
+  active.age += dt;
+  if (active.kind === 'roadGhost' && !active.isPassed && car.s + SCARE.carFront >= active.ghostS) {
+    if (Math.abs(car.lateral - active.ghostLateral) < SCARE.ghostReach) {
+      scares.active = { kind: 'ghostHit', age: 0 };
+      return scares.active;
+    }
+    active.isPassed = true; // steered round her
+  }
+  const isGone = active.kind === 'roadGhost' && car.s >= active.ghostS + SCARE.ghostWatches;
+  if (isGone || active.age >= SCARE.duration[active.kind]) {
+    if (active.kind === 'roadGhost') scares.flickerLeft = SCARE.flicker;
+    scares.active = null;
+    scares.restLeft = SCARE.rest;
+  }
+  return null;
 }

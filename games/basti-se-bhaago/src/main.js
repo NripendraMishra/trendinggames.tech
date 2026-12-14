@@ -1,11 +1,12 @@
-// Core steps 1-6b: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
+// Core steps 1-6c: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
 // driven from the driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer, damage meter and a
 // rear mirror. The car crashes into the props and takes damage; the road is broken (potholes, mud by the river)
 // and blocked in places, with galis round the blocks. Someone follows the car down the road (the chudail at
 // night, a woman in a red saree by day), and animals set off by the headlights (by day: by the car coming
 // near) run after it. Step 6b, the fear: her payal and the driver's heartbeat as she gains, her eyes in the
-// mirror, static on the glass when she is close, and jump scares along the road. Battery, stalls, losing and
-// winning come next.
+// mirror, static on the glass when she is close, and jump scares along the road. Step 6c: she stands in the
+// car's path to be steered round (hit, she leaps onto the windscreen and damages the car), she slams on the
+// driver's window, the gore (night), and a reverse gear. Battery, stalls, losing and winning come next.
 import './style.css';
 import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
@@ -23,20 +24,34 @@ import { createChaser, stepChaser, chaserNearness, CHASE } from './chase.js';
 import { createAnimals, stepAnimals } from './animals.js';
 import { createCreatures } from './creatures.js';
 import { createHeadlights } from './headlights.js';
-import { createScares, stepScares } from './scares.js';
+import { createScares, stepScares, SCARE } from './scares.js';
 import { createScareView } from './scare-view.js';
+import { createGoreView } from './gore-view.js';
 import { createSound } from './sound.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
 const FOG_CHANGE_RATE = 0.5; // per second: the fog thickens or clears over a few seconds at a level change
 const FACE_JOLT = 8; // m/s of impact the driver's head jolts as if hit when her face hits the windscreen
+// the head whips right to her at the window (camera study: a whip pan to a sudden new threat, used rarely):
+// 72°, so she is a little right of the middle of the screen, with the door's frame round her
+const SIDE_GLANCE = { yaw: -1.25, seconds: 0.9 };
 const FLICKER_DARK = 0.6; // share of frames the headlights are out while they flicker
 const MIRROR_STATIC_BEHIND = 0.15; // static on the mirror while she is right behind the car (backSeat scare)
-// the sound each scare starts with; by day the lighter ones: her payal, no scream
+// the sounds each scare starts with; by day the lighter ones: her payal, no scream
 const SCARE_SOUNDS = IS_HORROR
-  ? { fake: 'thud', roadGhost: 'whoosh', windscreen: 'scream', backSeat: 'whisper' }
-  : { roadGhost: 'payalBurst', backSeat: 'payalBurst' };
+  ? {
+      fake: ['thud'],
+      roadGhost: ['whoosh'],
+      ghostHit: ['thud', 'crack', 'scream'],
+      windscreen: ['scream'],
+      sideWindow: ['thud', 'scream'],
+      backSeat: ['whisper'],
+    }
+  : { roadGhost: ['payalBurst'], ghostHit: ['thud'], backSeat: ['payalBurst'] };
+// the marks each scare leaves on the glass (night): on the windscreen once her face is gone (on, it would hide her
+// face); on the driver's window at once, beside her face, as the head only looks there while she is there
+const SCARE_GORE = { ghostHit: ['windscreen'], windscreen: ['windscreen'] };
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); // PS1 look: no smoothing
@@ -64,6 +79,7 @@ let carOnCourse = locate(course, car.x, car.z, startDistance);
 let fogScale = 1;
 let lastPothole = null; // a pothole shakes the car once, as the wheels drop in
 let isLightOn = IS_HORROR; // by day there are no headlights to switch
+let lastScare = null; // the scare showing last step: when it is gone, it leaves its marks
 const chaser = createChaser(carOnCourse.s);
 const animals = createAnimals(course);
 const creatures = createCreatures(animals, ps1Screen.resolution);
@@ -71,12 +87,14 @@ scene.add(creatures.group);
 const scares = createScares(course, !IS_HORROR, startDistance);
 const scareView = createScareView(ps1Screen.resolution);
 scene.add(scareView.worldGroup);
+const goreView = IS_HORROR ? createGoreView() : null;
 const sound = createSound(IS_HORROR);
 const carRig = new THREE.Group(); // the car's own space: follows the car, holds the cockpit, mirror and head
 const cockpit = createCockpit(ps1Screen.resolution);
 const rearMirror = createRearMirror(ps1Screen.resolution);
 const driverHead = createDriverHead(camera);
 carRig.add(cockpit.group, rearMirror.mesh, rearMirror.camera, camera, scareView.carGroup);
+if (goreView) carRig.add(goreView.group);
 const headlights = IS_HORROR ? createHeadlights() : null;
 if (headlights) carRig.add(headlights.group);
 scene.add(carRig);
@@ -117,9 +135,20 @@ function updateHeadlights() {
 }
 
 function startScare(scare) {
-  const soundName = SCARE_SOUNDS[scare.kind];
-  if (soundName) sound.play(soundName);
+  for (const name of SCARE_SOUNDS[scare.kind] ?? []) sound.play(name);
   if (scare.kind === 'windscreen') driverHead.jolt(FACE_JOLT);
+  if (scare.kind === 'ghostHit') {
+    driverHead.jolt(Math.max(FACE_JOLT, takeKnock(car, SCARE.ghostHit)));
+    goreView?.splash('crack'); // the glass cracks as she strikes it
+  }
+  if (scare.kind === 'sideWindow') {
+    driverHead.glance(SIDE_GLANCE.yaw, SIDE_GLANCE.seconds);
+    goreView?.splash('window');
+  }
+}
+
+function endScare(scare) {
+  for (const mark of SCARE_GORE[scare.kind] ?? []) goreView?.splash(mark);
 }
 
 // static on the mirror (night): from her coming close in (closeIn) to her having the car, and while she is behind
@@ -131,7 +160,11 @@ function mirrorStatic() {
 }
 
 function stepAnimalsAndChaser() {
-  for (const knock of stepAnimals(animals, car, DT, { isLightOn, isDay: !IS_HORROR })) driverHead.jolt(takeKnock(car, knock));
+  for (const knock of stepAnimals(animals, car, DT, { isLightOn, isDay: !IS_HORROR })) {
+    driverHead.jolt(takeKnock(car, knock));
+    sound.play('thud');
+    goreView?.splash('animal'); // at night it is run over (animals.js)
+  }
   const wasCaught = chaser.isCaught;
   stepChaser(chaser, course, carOnCourse, DT);
   if (chaser.isCaught && !wasCaught) console.info('caught'); // a stand-in until the lose screen (step 7)
@@ -173,14 +206,17 @@ function frame(now) {
     collide();
     carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
     stepAnimalsAndChaser();
-    const startedScare = stepScares(scares, carOnCourse.s, DT);
+    const startedScare = stepScares(scares, carOnCourse, DT);
     if (startedScare) startScare(startedScare);
+    if (lastScare && scares.active !== lastScare) endScare(lastScare);
+    lastScare = scares.active;
     unsteppedTime -= DT;
   }
   placeCarRig(now / 1000, frameTime);
   updateFog(frameTime);
   creatures.update(chaser, course, now / 1000);
-  scareView.update(scares.active, course);
+  scareView.update(scares.active, course, car);
+  goreView?.update(frameTime);
   updateHeadlights();
   sound.update(chaserNearness(chaser, carOnCourse.s));
   rearMirror.setStatic(mirrorStatic());

@@ -3,6 +3,7 @@
 // They rest by the road. At night the headlights set them off (a beam in their eyes from close by); by day the
 // car itself does, coming near. Set off, they run after the car, and one that reaches it knocks it: damage and
 // lost speed, so the chudail gains. At night, switching the lights off makes them lose the car after a while.
+// At night an animal that hits the car is run over: it stays dead on the road (the view draws it in its blood).
 import { seededRandom } from './random.js';
 import { poseAt, roadWidthAt } from './course.js';
 import { createDetours, isInDetour } from './detours.js';
@@ -36,7 +37,8 @@ const CAR_FRONT = 1.7; // metres ahead of the driver's eye: the front of the car
 
 /**
  * Returns the animals: [{ kind, x, z, heading, home: { x, z }, state, ... }].
- * state: 'resting' -> 'startled' (set off) -> 'chasing' -> 'calming' (walking home) -> 'resting'.
+ * state: 'resting' -> 'startled' (set off) -> 'chasing' -> 'calming' (walking home) -> 'resting';
+ * at night a knock ends in 'dead' instead of 'calming'.
  */
 export function createAnimals(course) {
   const { detours } = createDetours(course);
@@ -76,6 +78,7 @@ export function stepAnimals(animals, car, dt, senses) {
   const knocks = [];
   const front = { x: car.x - Math.sin(car.heading) * CAR_FRONT, z: car.z - Math.cos(car.heading) * CAR_FRONT };
   for (const animal of animals) {
+    if (animal.state === 'dead') continue;
     const kind = ANIMAL_KINDS[animal.kind];
     animal.calmTime = Math.max(0, animal.calmTime - dt);
     if (animal.state === 'resting' && animal.calmTime === 0 && isSetOff(animal, car, senses)) {
@@ -98,7 +101,8 @@ export function stepAnimals(animals, car, dt, senses) {
     // a chasing animal that reaches the car, or a resting one the car runs into in the dark
     if (animal.state !== 'calming' && isTouchingCar(animal, car, front, kind)) {
       knocks.push({ damage: kind.damage, slowdown: kind.slowdown });
-      calmDown(animal);
+      if (senses.isDay) calmDown(animal);
+      else animal.state = 'dead';
     }
     if (animal.state === 'calming' && moveTowards(animal, animal.home, WALK_HOME_SPEED, dt)) animal.state = 'resting';
   }

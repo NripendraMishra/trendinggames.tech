@@ -1,11 +1,13 @@
 // The car: plain logic, no Three.js or DOM (the view and the Node checks both use it).
-// It always drives forward; the player steers, brakes for tight turns and boosts.
+// It always drives forward; the player steers, brakes for tight turns and boosts, and holds reverse to back out of
+// a wrong gali or off a wall (let go, and it drives forward again).
 // Heading 0 = driving towards -z (into the screen); a positive heading turns left.
 
 export const CAR = {
   cruiseSpeed: 14, // m/s (~50 km/h), the speed with no button held
   boostSpeed: 22, // m/s (~80 km/h)
   brakeSpeed: 5, // m/s: braking slows the car to this, never to a stop (the car must keep moving: the chase)
+  reverseSpeed: 4, // m/s backwards while reverse is held: slow, so backing out costs ground to the chudail
   offRoadSpeed: 7, // m/s: the most the car does off the road, boost or not
   acceleration: 6, // m/s², speeding up and easing back from a boost
   braking: 14, // m/s², slowing down with the brake held
@@ -34,11 +36,12 @@ export function createCar(x, z) {
 }
 
 /**
- * controls: { steer: -1..1 (+1 = left), isBraking, isBoosting }. dt in seconds.
+ * controls: { steer: -1..1 (+1 = left), isBraking, isBoosting, isReversing }. dt in seconds.
  * ground: { isOffRoad: off the road surface, isOnMud }.
  */
 export function stepCar(car, controls, dt, ground) {
-  car.speed = approach(car.speed, targetSpeed(controls, ground.isOffRoad), (controls.isBraking ? CAR.braking : CAR.acceleration) * dt);
+  const isSlowing = controls.isBraking || controls.isReversing;
+  car.speed = approach(car.speed, targetSpeed(controls, ground.isOffRoad), (isSlowing ? CAR.braking : CAR.acceleration) * dt);
   car.steer = approach(car.steer, controls.steer, CAR.steerResponse * dt);
   const grip = ground.isOnMud ? CAR.mudGrip : 1;
   car.heading += car.steer * turnRateAt(car.speed) * grip * dt;
@@ -76,7 +79,7 @@ export function applyHit(car, normal) {
     return 0;
   }
   car.damage = Math.min(CAR.maxDamage, car.damage + impact * CAR.damagePerImpact);
-  car.speed = -impact * CAR.bounce;
+  car.speed = -Math.sign(car.speed) * impact * CAR.bounce; // rolls back the way it came, forwards after reversing into a wall
   return impact;
 }
 
@@ -87,6 +90,7 @@ function turnRateAt(speed) {
 }
 
 function targetSpeed(controls, isOffRoad) {
+  if (controls.isReversing) return -CAR.reverseSpeed;
   if (controls.isBraking) return CAR.brakeSpeed;
   if (isOffRoad) return CAR.offRoadSpeed;
   if (controls.isBoosting) return CAR.boostSpeed;

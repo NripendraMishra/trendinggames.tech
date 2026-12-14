@@ -1,5 +1,5 @@
 // The inside of the car seen from the driver's seat: bonnet, dashboard, steering wheel, speedometer, windscreen
-// pillars and roof edge. All placed in the car's own space: x right, y up from the ground, -z forward.
+// pillars and roof edge, and the driver's door with its window frame (seen when the head turns right). All placed in the car's own space: x right, y up from the ground, -z forward.
 // The driver sits on the right (an Indian right-hand-drive car), so the wheel and dials are at DRIVER_X.
 // Everything here is on INTERIOR_LAYER: the driver sees it, the rear mirror's camera does not.
 import * as THREE from 'three';
@@ -17,6 +17,8 @@ const NEEDLE_SWEEP = Math.PI * 1.25; // the needle's travel from 0 to SPEEDO_MAX
 const DAMAGE_BAR_LENGTH = 0.12; // metres: the damage meter, a lit bar that fills as the car is hit
 const LIGHT_ON = '#4ab0ff'; // the headlight tell-tale, blue like a real car's
 const LIGHT_OFF = '#101214';
+const REVERSE_ON = '#ffa020'; // the reverse tell-tale, amber
+export const DOOR_X = 0.82; // metres right of the centre line: the driver's door and its window
 
 /** Returns { group, update(car, isLightOn) }: add group to the car's rig, call update every frame. */
 export function createCockpit(snapResolution) {
@@ -30,6 +32,10 @@ export function createCockpit(snapResolution) {
   group.add(beam([-0.78, 0.95, -0.95], [-0.68, 1.5, -0.4], 0.045, lambert(THEME.trim))); // left pillar
   group.add(beam([0.78, 0.95, -0.95], [0.68, 1.5, -0.4], 0.045, lambert(THEME.trim))); // right pillar
   group.add(box([1.4, 0.08, 0.3], [0, 1.52, -0.3], lambert(THEME.trim))); // roof edge
+  // the driver's door: its panel up to the window sill, the roof rail above the window, the pillar behind it
+  group.add(box([0.06, 0.6, 1.2], [DOOR_X, 0.65, 0.15], lambert(THEME.dash)));
+  group.add(box([0.05, 0.06, 1.1], [DOOR_X - 0.06, 1.52, 0.15], lambert(THEME.trim)));
+  group.add(box([0.06, 0.6, 0.1], [DOOR_X - 0.03, 1.22, 0.72], lambert(THEME.trim)));
 
   const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 4, 12), lambert(THEME.trim));
   const wheelMount = new THREE.Group();
@@ -61,13 +67,16 @@ export function createCockpit(snapResolution) {
   const lightTellTale = box([0.018, 0.018, 0.001], [0.135, 0.97, -0.68], glowing(LIGHT_OFF), -0.35);
   lightTellTale.visible = IS_HORROR;
   group.add(lightTellTale);
+  const reverseTellTale = box([0.018, 0.018, 0.001], [0.165, 0.97, -0.68], glowing(LIGHT_OFF), -0.35);
+  group.add(reverseTellTale);
 
   group.traverse((object) => object.layers.set(INTERIOR_LAYER));
 
   function update(car, isLightOn) {
     lightTellTale.material.color.set(isLightOn ? LIGHT_ON : LIGHT_OFF);
+    reverseTellTale.material.color.set(car.speed < 0 ? REVERSE_ON : LIGHT_OFF);
     wheelMount.children.forEach((part) => (part.rotation.z = car.steer * WHEEL_TURN));
-    const speedShare = Math.min(car.speed / SPEEDO_MAX, 1);
+    const speedShare = Math.min(Math.abs(car.speed) / SPEEDO_MAX, 1);
     needle.rotation.z = NEEDLE_SWEEP / 2 - speedShare * NEEDLE_SWEEP; // 0 at lower left, clockwise as speed rises
     // grows from the left end
     const damageShare = Math.max(car.damage / CAR.maxDamage, 0.001);

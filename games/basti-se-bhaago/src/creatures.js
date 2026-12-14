@@ -1,9 +1,11 @@
 // What moves in the village besides the car: the animals (animals.js) and the one who follows the car
 // (chase.js), drawn where their logic puts them. Models face -z, like the car: heading 0 = towards -z.
-// At night the follower is the chudail: a white saree, long black hair over the face, feet turned backwards,
+// At night the follower is the chudail: a white saree soaked in blood, long black hair over the face, blood
+// running from her eyes, red hands, feet turned backwards,
 // drawn self-lit (pale in the dark, still lost in the fog), her red eyes two dots that show through the fog and
 // the dark at any distance: the first thing seen of her in the rear mirror. By day she is a village woman in a red saree with
 // her face hidden under the ghoonghat: nothing strange about her, except that she keeps up with a car.
+// An animal run over at night (animals.js 'dead') lies on its side in a pool of its blood.
 import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
 import { makePs1 } from './ps1-material.js';
@@ -16,6 +18,10 @@ const FLOAT_HEIGHT = 0.15; // metres the chudail glides above the road
 const UP = new THREE.Vector3(0, 1, 0);
 const EYE_DOT = 2; // pixels: the chudail's eyes are never smaller than this, however far away
 const CHUDAIL_EYES = '#ff2a1a';
+const BLOOD = '#7a0a08'; // on her, drawn self-lit: dark enough not to glow, red enough to read on the white saree
+// a dead animal: the blood under it (metres across) and how high it lies on its side (half its body's width)
+const DEAD = { goat: { pool: 1.4, lift: 0.18 }, dog: { pool: 1.1, lift: 0.14 }, buffalo: { pool: 2.6, lift: 0.48 } };
+const ON_SIDE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 
 /** animals: from createAnimals (moved by stepAnimals). Returns { group, update(chaser, course, time) }. */
 export function createCreatures(animals, snapResolution) {
@@ -29,8 +35,11 @@ export function createCreatures(animals, snapResolution) {
     const members = animals.filter((animal) => animal.kind === kind);
     const meshes = [new THREE.InstancedMesh(models[kind].solid, solid, members.length), new THREE.InstancedMesh(models[kind].glow, glow, members.length)];
     for (const mesh of meshes) mesh.frustumCulled = false; // they move: the box made at the start would be wrong
-    group.add(...meshes);
-    return { members, meshes };
+    // its blood pool: one flat square each, drawn only under the dead
+    const pool = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.01, 1), makePs1(new THREE.MeshLambertMaterial({ color: '#4a0604' }), snapResolution), members.length);
+    pool.frustumCulled = false;
+    group.add(...meshes, pool);
+    return { kind, members, meshes, pool };
   });
 
   const follower = createFigure(snapResolution);
@@ -42,14 +51,21 @@ export function createCreatures(animals, snapResolution) {
   const scale = new THREE.Vector3(1, 1, 1);
 
   function update(chaser, course, time) {
-    for (const { members, meshes } of herds) {
+    for (const { kind, members, meshes, pool } of herds) {
       members.forEach((animal, i) => {
-        const isRunning = animal.state !== 'resting';
-        const bob = isRunning ? Math.abs(Math.sin(time * 9 + i)) * RUN_BOB : 0;
-        matrix.compose(position.set(animal.x, bob, animal.z), rotation.setFromAxisAngle(UP, animal.heading), scale);
+        const isDead = animal.state === 'dead';
+        const isRunning = animal.state !== 'resting' && !isDead;
+        const bob = isRunning ? Math.abs(Math.sin(time * 9 + i)) * RUN_BOB : isDead ? DEAD[kind].lift : 0;
+        rotation.setFromAxisAngle(UP, animal.heading);
+        if (isDead) rotation.multiply(ON_SIDE);
+        matrix.compose(position.set(animal.x, bob, animal.z), rotation, scale);
         for (const mesh of meshes) mesh.setMatrixAt(i, matrix);
+        const poolSize = isDead ? DEAD[kind].pool : 0;
+        matrix.compose(position.set(animal.x, 0.03, animal.z), rotation.setFromAxisAngle(UP, animal.heading), scale.set(poolSize, 1, poolSize * 1.3));
+        pool.setMatrixAt(i, matrix);
+        scale.set(1, 1, 1);
       });
-      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of [...meshes, pool]) mesh.instanceMatrix.needsUpdate = true;
     }
     const pose = poseAt(course, chaser.s, chaser.lateral);
     // the chudail glides with a slow sway; the woman runs
@@ -132,6 +148,14 @@ function chudailModel() {
     [box(0.24, 0.6, 0.04), hair, [0, 1.82, -0.14]], // ...and over the face
     [box(0.04, 0.03, 0.01), CHUDAIL_EYES, [-0.05, 2.02, -0.165]], // eyes through the hair
     [box(0.04, 0.03, 0.01), CHUDAIL_EYES, [0.05, 2.02, -0.165]],
+    [box(0.02, 0.22, 0.01), BLOOD, [-0.05, 1.9, -0.166]], // blood running from her eyes, down through the hair
+    [box(0.02, 0.3, 0.01), BLOOD, [0.05, 1.86, -0.166]],
+    [box(0.3, 0.28, 0.02), BLOOD, [0.02, 1.5, -0.115]], // the saree soaked from the chest...
+    [box(0.08, 0.9, 0.02), BLOOD, [0.03, 0.82, -0.255], [0.35, 0, 0]], // ...running down its front
+    [box(0.05, 0.6, 0.02), BLOOD, [-0.14, 0.62, -0.28], [0.35, 0, 0.25]],
+    [box(0.2, 0.02, 0.15), BLOOD, [0.12, 0.23, -0.38]], // dripping off the hem
+    [box(0.1, 0.16, 0.1), BLOOD, [-0.25, 0.86, -0.05]], // her hands red to the wrist
+    [box(0.1, 0.16, 0.1), BLOOD, [0.25, 0.86, -0.05]],
     // feet turned backwards: the toes point behind her
     [box(0.1, 0.06, 0.3), skin, [-0.1, 0.18, 0.35]],
     [box(0.1, 0.06, 0.3), skin, [0.1, 0.18, 0.35]],

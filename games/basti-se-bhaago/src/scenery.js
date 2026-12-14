@@ -2,12 +2,12 @@
 // the road, and each level's props set beside it. Built once at start; everything is seeded, so the village
 // is the same on every visit.
 import * as THREE from 'three';
-import { THEME } from './theme.js';
+import { THEME, IS_HORROR } from './theme.js';
 import { makePs1 } from './ps1-material.js';
 import { createPixelTexture } from './textures.js';
 import { seededRandom } from './random.js';
 import { poseAt, roadWidthAt } from './course.js';
-import { createKits } from './props.js';
+import { createKits, GORE_KITS } from './props.js';
 import { SIDE_GROUND } from './layout.js'; // the plain under-ground shows beyond it
 
 const ROW = 2; // metres between strip rows along the road
@@ -45,6 +45,7 @@ export function createScenery(course, layout, snapResolution) {
   });
   const random = seededRandom(7); // only for the tints: the layout has its own seeds
   for (const { kit, poses } of layout) {
+    if (!IS_HORROR && GORE_KITS.includes(kit)) continue;
     for (const [part, material] of Object.entries(materials)) {
       const geometry = kits[kit][part];
       if (geometry) group.add(placeProps(geometry, material, poses, part === 'solid', random));

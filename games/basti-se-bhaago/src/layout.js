@@ -67,6 +67,10 @@ const PROPS = {
         { kit: null, weight: 0.2 },
       ],
     }),
+    // drawn only at night (props.js GORE_KITS). After the other props, so their seeded places stay the same.
+    // Corpses lie between the road and the wall, in the headlights; blood is on the road itself.
+    ...scatter(course, span, random, { spacing: 30, sides: [1, -1], choices: [{ kit: 'corpse', weight: 0.6, gap: [0.4, 1.4] }, { kit: null, weight: 0.4 }] }),
+    ...scatter(course, span, random, { spacing: 30, sides: [1, -1], choices: [{ kit: 'bloodStain', weight: 0.5, gap: [-1.6, -0.6] }, { kit: null, weight: 0.5 }] }),
   ],
   nadi: (course, span, random) => [
     ['pothole', potholes(course, span, random)],

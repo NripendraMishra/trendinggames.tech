@@ -10,6 +10,12 @@ const WOOD = '#6a5038';
 const LEAVES = '#3f5a2a';
 const STONE = '#6a625a';
 const RAILING = '#8a7a62';
+const BLOOD = '#6a0a08';
+const CHARRED = '#3a2a20'; // not black: a black body is lost in the night even in the headlights
+const BONE = '#ece4cc';
+
+// the gore, drawn only in the horror version (scenery.js leaves these out by day)
+export const GORE_KITS = ['corpse', 'bloodStain'];
 
 export function createKits() {
   return {
@@ -66,6 +72,36 @@ export function createKits() {
       glow: kit([
         [new THREE.ConeGeometry(0.6, 1.4, 5), THEME.flame, [0, 1.7, 0]],
         [new THREE.ConeGeometry(0.35, 0.9, 4), '#ffb43a', [0.3, 1.9, 0.2]],
+      ]),
+    },
+    // a half-burnt body pulled off a pyre, lying in its blood by the road: charred limbs, raw flesh, bone
+    corpse: {
+      solid: kit([
+        [box(1.3, 0.02, 2.2), BLOOD, [0, 0.02, 0.1]], // the pool under it
+        [box(0.4, 0.22, 0.75), CHARRED, [0, 0.13, 0]], // torso
+        [box(0.3, 0.1, 0.5), '#b0221a', [0.06, 0.25, 0.05]], // burnt open: raw flesh
+        [box(0.06, 0.05, 0.45), BONE, [0.1, 0.27, 0.05]], // ribs showing
+        [box(0.06, 0.05, 0.45), BONE, [-0.02, 0.27, 0.05]],
+        [box(0.22, 0.2, 0.24), CHARRED, [0.05, 0.12, -0.55]], // head
+        [box(0.1, 0.06, 0.06), BONE, [0.17, 0.12, -0.6]], // teeth, the lips burnt away
+        [box(0.1, 0.1, 0.7), CHARRED, [0.32, 0.06, 0.05], [0, 0.5, 0]], // an arm flung out
+        [box(0.1, 0.1, 0.55), '#3a1a12', [-0.15, 0.06, 0.62], [0, -0.2, 0]], // legs
+        [box(0.1, 0.1, 0.6), CHARRED, [0.12, 0.06, 0.65], [0, 0.25, 0]],
+        [box(0.05, 0.05, 0.2), BONE, [0.18, 0.06, 1.0]], // the bone of a burnt-off foot
+      ]),
+      glow: kit([
+        [box(0.12, 0.04, 0.12), THEME.flame, [-0.1, 0.25, 0.25]], // embers still in it
+        [box(0.08, 0.04, 0.08), '#ff6a1a', [0.15, 0.1, 0.5]],
+        [box(0.1, 0.04, 0.16), '#ff6a1a', [0.3, 0.12, 0.2]],
+        [box(0.06, 0.05, 0.06), THEME.flame, [0.0, 0.2, -0.5]],
+      ]),
+    },
+    // blood on the road, dragged towards the edge
+    bloodStain: {
+      solid: kit([
+        [box(1.2, 0.01, 0.9), BLOOD, [0, 0.025, 0], [0, 0.4, 0]],
+        [box(0.7, 0.01, 0.7), BLOOD, [0.5, 0.025, 0.4], [0, -0.3, 0]],
+        [box(1.8, 0.01, 0.25), BLOOD, [1.3, 0.025, 0.2], [0, 0.15, 0]], // the drag mark
       ]),
     },
     deadTree: {
