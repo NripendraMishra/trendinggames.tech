@@ -1,0 +1,12 @@
+// The look of each version: the page says which one it is (data-theme on <html>).
+// normal = the village by day; horror = the haunted village at night. Colours only for now; the PS1 look,
+// darkness and fog details come in their own steps.
+
+const THEMES = {
+  normal: { sky: '#9fc3d8', fog: '#c9d6dc', fogNear: 20, fogFar: 140, ground: '#8a7a55', road: '#6e5d43', light: 1.0 },
+  horror: { sky: '#04050a', fog: '#0a0c12', fogNear: 4, fogFar: 45, ground: '#1a1712', road: '#2a241b', light: 0.25 },
+};
+
+export const IS_HORROR = document.documentElement.dataset.theme === 'horror';
+
+export const THEME = IS_HORROR ? THEMES.horror : THEMES.normal;
