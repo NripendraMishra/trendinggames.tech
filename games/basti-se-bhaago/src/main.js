@@ -1,5 +1,6 @@
-// Core steps 1-3: a Three.js scene in the PS1 look, a long straight test road, and the car driven from the
-// driver's seat with the keyboard. Levels, the dashboard and the chase are built on top of this next.
+// Core steps 1-4: a Three.js scene in the PS1 look, a long straight test road, and the car driven from the
+// driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer and a rear mirror. Levels and the chase
+// are built on top of this next.
 import './style.css';
 import * as THREE from 'three';
 import { THEME } from './theme.js';
@@ -8,8 +9,10 @@ import { makePs1 } from './ps1-material.js';
 import { createPixelTexture } from './textures.js';
 import { createCar, stepCar } from './car.js';
 import { readControls } from './input.js';
+import { createCockpit, INTERIOR_LAYER } from './cockpit.js';
+import { createRearMirror } from './rear-mirror.js';
+import { createDriverHead } from './driver-head.js';
 
-const DRIVER_EYE_HEIGHT = 1.2; // metres, a small car's driver seat
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const TEST_ROAD_LENGTH = 2000; // metres; the 6 levels replace this test road in step 5
 
@@ -20,12 +23,21 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(THEME.sky);
 scene.fog = new THREE.Fog(THEME.fog, THEME.fogNear, THEME.fogFar);
 
-const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 200);
+// 60° vertical: the camera study's "wide, close to the action = immersion" lens (a 40° normal lens feels
+// like tunnel vision from a driver's seat)
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+camera.layers.enable(INTERIOR_LAYER);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, THEME.light));
 scene.add(createGround(), createRoad(), createRoadsidePosts());
 
 const car = createCar(0, TEST_ROAD_LENGTH / 2 - 10);
+const carRig = new THREE.Group(); // the car's own space: follows the car, holds the cockpit, mirror and head
+const cockpit = createCockpit(ps1Screen.resolution);
+const rearMirror = createRearMirror(ps1Screen.resolution);
+const updateHead = createDriverHead(camera);
+carRig.add(cockpit.group, rearMirror.mesh, rearMirror.camera, camera);
+scene.add(carRig);
 
 // Big planes are cut into many tiles: with affine textures one huge polygon would bend its texture far too much.
 function createGround() {
@@ -64,9 +76,11 @@ function createRoadsidePosts() {
   return posts;
 }
 
-function placeCamera() {
-  camera.position.set(car.x, DRIVER_EYE_HEIGHT, car.z);
-  camera.rotation.y = car.heading;
+function placeCarRig(time, dt) {
+  carRig.position.set(car.x, 0, car.z);
+  carRig.rotation.y = car.heading;
+  cockpit.update(car);
+  updateHead(car, time, dt);
 }
 
 function resize() {
@@ -79,14 +93,16 @@ let last = performance.now();
 let unsteppedTime = 0;
 
 function frame(now) {
-  unsteppedTime += Math.min((now - last) / 1000, 0.25); // a long pause (hidden tab) must not jump the car far
+  const frameTime = Math.min((now - last) / 1000, 0.25); // a long pause (hidden tab) must not jump the car far
+  unsteppedTime += frameTime;
   last = now;
   const controls = readControls();
   while (unsteppedTime >= DT) {
     stepCar(car, controls, DT);
     unsteppedTime -= DT;
   }
-  placeCamera();
+  placeCarRig(now / 1000, frameTime);
+  rearMirror.render(renderer, scene);
   ps1Screen.render(scene, camera);
 }
 

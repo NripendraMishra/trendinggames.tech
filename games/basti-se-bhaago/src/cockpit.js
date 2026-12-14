@@ -1,0 +1,75 @@
+// The inside of the car seen from the driver's seat: bonnet, dashboard, steering wheel, speedometer, windscreen
+// pillars and roof edge. All placed in the car's own space: x right, y up from the ground, -z forward.
+// The driver sits on the right (an Indian right-hand-drive car), so the wheel and dials are at DRIVER_X.
+// Everything here is on INTERIOR_LAYER: the driver sees it, the rear mirror's camera does not.
+import * as THREE from 'three';
+import { THEME } from './theme.js';
+import { makePs1 } from './ps1-material.js';
+import { CAR } from './car.js';
+
+export const INTERIOR_LAYER = 1;
+export const DRIVER_X = 0.35; // metres right of the car's centre line
+export const DRIVER_EYE_HEIGHT = 1.2;
+
+const WHEEL_TURN = 1.6; // radians the wheel turns at full steer
+const SPEEDO_MAX = 25; // m/s at the end of the dial (~90 km/h)
+const NEEDLE_SWEEP = Math.PI * 1.25; // the needle's travel from 0 to SPEEDO_MAX
+
+/** Returns { group, update(car) }: add group to the car's rig, call update every frame. */
+export function createCockpit(snapResolution) {
+  const lambert = (colour) => makePs1(new THREE.MeshLambertMaterial({ color: colour }), snapResolution);
+  const glowing = (colour) => makePs1(new THREE.MeshBasicMaterial({ color: colour, fog: false }), snapResolution);
+  const group = new THREE.Group();
+
+  group.add(box([1.5, 0.12, 1.7], [0, 0.82, -1.65], lambert(THEME.paint), -0.06)); // bonnet, sloping down
+  group.add(box([1.6, 0.3, 0.5], [0, 0.8, -0.85], lambert(THEME.dash))); // dashboard
+  // the right pillar is only 0.4 m from the driver's eye: thin, or it hides a quarter of the road
+  group.add(beam([-0.78, 0.95, -0.95], [-0.68, 1.5, -0.4], 0.045, lambert(THEME.trim))); // left pillar
+  group.add(beam([0.78, 0.95, -0.95], [0.68, 1.5, -0.4], 0.045, lambert(THEME.trim))); // right pillar
+  group.add(box([1.4, 0.08, 0.3], [0, 1.52, -0.3], lambert(THEME.trim))); // roof edge
+
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 4, 12), lambert(THEME.trim));
+  const wheelMount = new THREE.Group();
+  wheelMount.position.set(DRIVER_X, 0.92, -0.5);
+  wheelMount.rotation.x = -0.55; // tilted back towards the driver
+  wheelMount.add(wheel, box([0.32, 0.03, 0.02], [0, 0, 0], lambert(THEME.trim))); // rim + one spoke
+  group.add(wheelMount);
+
+  const dial = new THREE.Group();
+  dial.position.set(DRIVER_X, 1.0, -0.66);
+  dial.rotation.x = -0.35;
+  dial.add(new THREE.Mesh(new THREE.CircleGeometry(0.045, 10), glowing(THEME.gauge)));
+  const needle = new THREE.Group();
+  needle.position.z = 0.002; // just in front of the face
+  needle.add(box([0.006, 0.038, 0.002], [0, 0.018, 0], glowing(THEME.needle)));
+  dial.add(needle);
+  group.add(dial);
+
+  group.traverse((object) => object.layers.set(INTERIOR_LAYER));
+
+  function update(car) {
+    wheelMount.children.forEach((part) => (part.rotation.z = car.steer * WHEEL_TURN));
+    const speedShare = Math.min(car.speed / SPEEDO_MAX, 1);
+    needle.rotation.z = NEEDLE_SWEEP / 2 - speedShare * NEEDLE_SWEEP; // 0 at lower left, clockwise as speed rises
+  }
+
+  update({ steer: 0, speed: CAR.cruiseSpeed });
+  return { group, update };
+}
+
+function box(size, position, material, tiltX = 0) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+  mesh.position.set(...position);
+  mesh.rotation.x = tiltX;
+  return mesh;
+}
+
+/** A square bar from one point to another (pillars). */
+function beam(from, to, thickness, material) {
+  const start = new THREE.Vector3(...from);
+  const end = new THREE.Vector3(...to);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(thickness, thickness, start.distanceTo(end)), material);
+  mesh.position.copy(start).lerp(end, 0.5);
+  mesh.lookAt(end);
+  return mesh;
+}
