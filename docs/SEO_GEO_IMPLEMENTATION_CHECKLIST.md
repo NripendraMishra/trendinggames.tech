@@ -170,7 +170,7 @@ Technical SEO alone will not beat Poki/CrazyGames without external links and ent
 - [ ] **Google Search Console & Bing Webmaster Tools:**
   - Verify property, submit `https://trendinggames.tech/sitemap.xml`.
   - Inspect top URLs (`/`, `/midnight-wicket/`, `/snake-mela-io/`, `/sand-pour/`, `/trap-temple/`) and check Crawl Stats / Page Indexing for any excluded or 404 URLs.
-  - Connect IndexNow (for Bing / Copilot / DuckDuckGo / Yandex fast indexing).
+  - [x] IndexNow setup created in repo (`site/22f07f813a20ea06b5502c2bcf418eb5.txt` + `scripts/indexnow.mjs`). Deploy `site-dist/` and run `node scripts/indexnow.mjs` after each release.
 - [ ] **Publish ALL 10+ games on `itch.io`** (currently only `tractor-haul-horror` and `midnight-wicket` in `itch/`):
   - Keep playable HTML5 builds + clean backlinks to full/multiplayer versions on `trendinggames.tech`.
 - [ ] **Portal Submissions (per `docs/GAME_IDEAS.md`):**
