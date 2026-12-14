@@ -66,6 +66,27 @@ Research date: 26 Nov 2026. All 7 ideas are original concepts. They use common g
 - **Trend:** A top kart game on Poki averages about 9.5 min per play, 72.6% above the category average.
 - **Effort:** Large (multiplayer server, netcode, bots).
 
+## Next games
+
+### Basti Se Bhaago: Haunted Village Escape
+- **Story:** At night a car is trapped in a haunted village (basti). A chudail chases it. Reach the highway to escape.
+- **Camera:** First person from the driver's seat: dashboard, windshield and a rear-view mirror.
+- **Controls:** The car drives forward on its own. Steer left / right, brake for tight turns, boost for speed (boost drains the headlight battery).
+- **Levels (each with its own hazard):**
+  1. Basti: narrow lanes, goats, empty swings, windows lit by diyas
+  2. Khet: open road in thick fog, scarecrows in the way
+  3. Shamshaan: burning pyres, ash cuts visibility, the engine stalls (tap to restart)
+  4. Nadi ka kinara: mud makes the car slide, hands reach out of the water
+  5. Pul: narrow bridge, broken railings, one mistake and you fall
+  6. Highway: final sprint, the chudail at full speed. Reach it to win.
+- **Mechanics:** The chudail shows in the rear mirror and closes in when you crash, brake or slow down. Pick up batteries to keep the headlights on; when the battery runs out, it goes dark. Engine stalls need tap-tap to restart.
+- **Lost:** The chudail catches you, or you fall off the bridge. A jump scare plays before Lost.
+- **Win:** Reach the highway.
+- **Fear tools:** Darkness and fog, flickering lights, sound (silence, whispers, radio static, temple bell, heartbeat), rear-mirror appearances, handprints on the windshield, dashboard needles going wild, vignette and grain. Indian folklore: backward feet, threads on a peepal tree, swings moving on their own.
+- **Normal version:** The same village by day. Same levels, no chudail or scares, a race against a timer.
+- **Trend:** Car games are 10% of all US Poki plays (see Tractor Haul). Desi horror sets it apart on international portals.
+- **Effort:** Large (first-person 3D voxel, 6 levels, chase AI, sound design).
+
 ## Genres to avoid (saturated or declining)
 Match-3, blast, generic endless runner, generic .io arena, plain dress-up, word, hidden objects.
 
