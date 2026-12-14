@@ -133,7 +133,7 @@ export function body(page, others, other, horror, cover, crumb) {
         ${faq}
         <h2>More free games</h2>
         <ul class="tg-more">${more}</ul>
-        <p class="tg-foot"><a href="/">All games</a><a href="/horror-games/">Horror games</a><a href="/io-games/">.io games</a><a href="/snake-games/">Snake games</a><a href="/2-player-games/">2 player games</a><a href="/multiplayer-games/">Multiplayer games</a><a href="/cricket-games/">Cricket games</a><a href="/puzzle-games/">Puzzle games</a><a href="/relaxing-games/">Relaxing games</a><a href="/car-games/">Car games</a><a href="/addictive-games/">Addictive games</a><a href="/games-to-play-when-bored/">Games when bored</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a><a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+        <p class="tg-foot"><a href="/">All games</a><a href="/horror-games/">Horror games</a><a href="/io-games/">.io games</a><a href="/snake-games/">Snake games</a><a href="/2-player-games/">2 player games</a><a href="/multiplayer-games/">Multiplayer games</a><a href="/cricket-games/">Cricket games</a><a href="/puzzle-games/">Puzzle games</a><a href="/relaxing-games/">Relaxing games</a><a href="/car-games/">Car games</a><a href="/arcade-games/">Arcade games</a><a href="/addictive-games/">Addictive games</a><a href="/games-to-play-when-bored/">Games when bored</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a><a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
       </div>
     </section>
     <a class="tg-hint" href="#tg-title">↓ How to play</a>${HINT_SCRIPT}

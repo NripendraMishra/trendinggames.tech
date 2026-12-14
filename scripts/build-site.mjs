@@ -146,8 +146,8 @@ const INFO = {
   'trap-temple': {
     name: 'Trap Temple',
     genre: ['Platformer', 'Action', 'Puzzle'],
-    category: { name: 'Addictive Games', url: '/addictive-games/' },
-    keywords: 'troll platformer online, trap platformer game, hard rage platformer, puzzle platformer no download',
+    category: { name: 'Arcade Games', url: '/arcade-games/' },
+    keywords: 'arcade games online, free arcade games, troll platformer online, trap platformer game, puzzle platformer no download',
   },
   'rickshaw-jam': {
     name: 'Rickshaw Jam',
@@ -316,6 +316,7 @@ const urls = [
   ['/io-games/', ['site/io-games', 'site/pages.css']],
   ['/2-player-games/', ['site/2-player-games', 'site/pages.css']],
   ['/snake-games/', ['site/snake-games', 'site/pages.css']],
+  ['/arcade-games/', ['site/arcade-games', 'site/pages.css']],
   ['/cricket-games/', ['site/cricket-games', 'site/pages.css']],
   ['/games-to-play-when-bored/', ['site/games-to-play-when-bored', 'site/pages.css']],
   ['/multiplayer-games/', ['site/multiplayer-games', 'site/pages.css']],

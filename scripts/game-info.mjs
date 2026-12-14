@@ -73,7 +73,7 @@ export const GAME_INFO = {
     ],
     controls: SNAKE_CONTROLS,
     horror: {
-      h1: 'Soul Serpent .io – Free Horror Snake .io Game',
+      h1: 'Soul Serpent .io – Free Snake Game Online & Worm .io',
       facts: [
         ['Genre', 'Horror Snake .io, Multiplayer Arena'],
         ['Modes', 'Online Multiplayer (12-snake rooms), Solo (3 min), Local Party (2–4 players)'],
@@ -159,7 +159,7 @@ export const GAME_INFO = {
       ['Space', '2 Player bowler: bowl'],
     ],
     horror: {
-      h1: 'Midnight Wicket – Free Online Cricket & Horror Batting Game',
+      h1: 'Midnight Wicket – Online Cricket Games & Horror Batting',
       facts: [
         ['Genre', 'Cricket Batting, 2 Player Online, Horror Sports'],
         ['Modes', 'Solo (10-over run chase) & 2 Player Online (3-over bat & bowl duel)'],
@@ -278,7 +278,7 @@ export const GAME_INFO = {
       ['M', 'sound on / off'],
     ],
     normal: {
-      h1: 'Kart Clash .io – Free Kart Racing & Battle Arena Game',
+      h1: 'Kart Clash .io – Free Car & Racing Games Online',
       facts: [
         ['Genre', 'Kart Racing, Bumper Car Battle Arena, .io'],
         ['Modes', '3-minute 8-kart arena battles across 8 unlockable tracks'],
@@ -420,7 +420,7 @@ export const GAME_INFO = {
       ['M', 'sound on / off'],
     ],
     normal: {
-      h1: 'Tractor Haul – Free 2D Tractor Driving Physics Game',
+      h1: 'Tractor Haul – Free 2D Tractor & Car Driving Games',
       facts: [
         ['Genre', '2D Physics Driving, Tractor Trolley, Hill Climb Cargo'],
         ['Levels', '20 farm levels (hills, ramps, plank bridges) with 3-star targets'],
@@ -535,7 +535,7 @@ export const GAME_INFO = {
       ['M', 'sound on / off'],
     ],
     normal: {
-      h1: 'Trap Temple – Free Troll Platformer & Trap Game',
+      h1: 'Trap Temple – Free Arcade & Troll Platformer Game',
       facts: [
         ['Genre', 'Troll Platformer, Trap Adventure, Rage Game'],
         ['Levels', '15 sneaky rooms with instant-reset retries'],
@@ -568,7 +568,7 @@ export const GAME_INFO = {
     ],
     controls: [['Mouse / touch', 'tap an auto-rickshaw to drive it out']],
     normal: {
-      h1: 'Rickshaw Jam – Free Parking Jam & Car Escape Puzzle',
+      h1: 'Rickshaw Jam – Free Car Parking Game & Traffic Puzzle',
       facts: [
         ['Genre', 'Parking Jam, Car Escape, Traffic Logic Puzzle'],
         ['Levels', '30 street-grid levels with 3-heart star scoring'],

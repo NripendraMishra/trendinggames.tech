@@ -197,3 +197,28 @@ Technical SEO alone will not beat Poki/CrazyGames without external links and ent
   - [Google Rich Results Test](https://search.google.com/test/rich-results) passes with 0 errors on `/`, `/puzzle-games/`, `/midnight-wicket/`, `/snake-mela-io/`.
   - Chrome Lighthouse Mobile & Desktop scores ≥ 95 on Performance, Accessibility, Best Practices, and SEO.
   - Live `curl -I` confirms `200 OK` on `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, and `301` from `www.` to apex `https://trendinggames.tech/`.
+
+
+---
+
+## Phase 6B: High-Volume CSV Keyword Alignment & `/arcade-games/` Hub (2026-12-14)
+Exact-phrase alignment from Google Ads Keyword Planner CSV (`Keyword Stats 2026-12-14`) for existing games only (titles `<= 60` chars, descriptions `<= 158` chars):
+
+- [x] **New Hub `/arcade-games/` (`site/arcade-games/index.html`):** Targets `arcade games` (500K/mo), `arcade games online` (50K/mo), `free arcade games`, `web games`, `no downloads`; includes `CollectionPage`, `ItemList`, `BreadcrumbList`, `FAQPage` JSON-LD, `.facts` table, and `1200x675` thumbnails.
+- [x] **Site-wide Footer & Build Registration:** Added `/arcade-games/` link to `site/index.html`, all `site/` category/info/localized pages, `scripts/info-section.mjs` (`.tg-foot`), `scripts/build-site.mjs` (`urls` + `trap-temple` category/keywords), and `site/llms.txt`.
+- [x] **Meta / H1 Exact-Phrase Updates:**
+  - `site/index.html`: `play free online games`, `free games for pc`, `free games to play`, `free online games no downloads`, `online games for pc`, `web games`.
+  - `site/car-games/index.html` + `kart-clash`, `tractor-haul`, `rickshaw-jam`: `free car games`, `car games`, `car games online`, `car driving games`, `car parking game`, `free racing games`, `racing games online`.
+  - `site/multiplayer-games/index.html` & `site/2-player-games/index.html`: `online multiplayer games`, `free online multiplayer games`, `two player games online`, `online games to play with friends`.
+  - `site/snake-games/index.html`, `site/io-games/index.html`, `soul-serpent-io/classic`: `snake game online`, `worm game`, `best io games`, `io games online`.
+  - `site/cricket-games/index.html`: `online cricket games`, `play cricket online`, `online cricket`.
+  - `site/games-to-play-when-bored/index.html` & `site/addictive-games/index.html`: `fun games to play when bored`, `browser games to play when bored`, `free games to play when bored`, `fun free games`, `best free online games`.
+
+### Future Game Expansion Roadmap (Next Implementation Phase)
+High-volume game genres from Keyword Planner CSV deferred to next build phase:
+- **Solitaire / Spider Solitaire / Classic Cards** (`solitaire`, `free solitaire`, `spider solitaire`, `freecell`, `klondike solitaire`)
+- **Chess / Online Chess** (`chess`, `chess online`, `play chess`, `free chess games`)
+- **Wordle / Crossword / Hangman / Word Search** (`wordle`, `nyt connections` style word puzzle, `crossword`, `hangman`)
+- **Bubble Shooter / Poppit / Brick Breaker** (`bubble shooter`, `brick breaker`, `tetris`-style falling blocks)
+- **Minesweeper / Sudoku / Mahjong / 2048** (`sudoku`, `minesweeper`, `mahjong solitaire`, `2048`)
+- **Archery / Basketball / Penalty Kick / Mini Golf** (`basketball games`, `mini golf`, `penalty kick`, `archery game`)
