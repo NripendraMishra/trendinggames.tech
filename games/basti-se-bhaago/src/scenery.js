@@ -29,14 +29,16 @@ export const LEVEL_LOOKS = {
 
 const WATER_COLOUR = '#2c4652';
 
-/** layout: from createLayout (layout.js). Returns a THREE.Group with the whole course's world. */
+/**
+ * layout: from createLayout (layout.js). Returns { group, setWindowBrightness(0..1) }: a THREE.Group with the whole
+ * course's world, and the house windows' light (window-lights.js makes it flicker at night).
+ */
 export function createScenery(course, layout, snapResolution) {
   const group = new THREE.Group();
   const shade = new THREE.Color(THEME.shade, THEME.shade, THEME.shade);
-  const materials = {
-    solid: makePs1(new THREE.MeshLambertMaterial({ vertexColors: true, color: shade }), snapResolution),
-    glow: makePs1(new THREE.MeshBasicMaterial({ vertexColors: true }), snapResolution),
-  };
+  const glow = makePs1(new THREE.MeshBasicMaterial({ vertexColors: true }), snapResolution);
+  const windowGlow = makePs1(new THREE.MeshBasicMaterial({ vertexColors: true }), snapResolution); // its own: fire and lamps stay lit
+  const solid = makePs1(new THREE.MeshLambertMaterial({ vertexColors: true, color: shade }), snapResolution);
   const kits = createKits();
   group.add(createUnderGround(course, snapResolution));
   course.levels.forEach((level, levelIndex) => {
@@ -46,12 +48,14 @@ export function createScenery(course, layout, snapResolution) {
   const random = seededRandom(7); // only for the tints: the layout has its own seeds
   for (const { kit, poses } of layout) {
     if (!IS_HORROR && GORE_KITS.includes(kit)) continue;
+    const materials = { solid, glow: kit === 'house' ? windowGlow : glow };
     for (const [part, material] of Object.entries(materials)) {
       const geometry = kits[kit][part];
       if (geometry) group.add(placeProps(geometry, material, poses, part === 'solid', random));
     }
   }
-  return group;
+  const setWindowBrightness = (brightness) => windowGlow.color.setScalar(brightness);
+  return { group, setWindowBrightness };
 }
 
 function levelSpan(course, levelIndex) {

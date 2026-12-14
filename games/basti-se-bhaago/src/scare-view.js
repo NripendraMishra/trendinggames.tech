@@ -1,6 +1,6 @@
 // Draws the jump scare that scares.js has started:
 //   roadGhost  - the follower's figure standing on the road ahead, always turned to the car: coming at her, and
-//                watching it go once it is past (in the mirror)
+//                watching it go once it is past (in the mirror); reverseGhost is the same figure, just closer
 //   backSeat   - the figure right behind the car, her face filling the rear mirror
 //   windscreen - (night only) her face pressed to the glass in front of the driver, hands either side
 //   ghostHit   - (night only) the same, as she lands on it from the road, sliding slowly down the glass
@@ -46,13 +46,13 @@ export function createScareView(snapResolution) {
 
   function update(scare, course, car) {
     const kind = scare?.kind;
-    roadGhost.visible = kind === 'roadGhost';
+    roadGhost.visible = kind === 'roadGhost' || kind === 'reverseGhost';
     behind.visible = kind === 'backSeat';
     if (face) {
       face.visible = kind === 'windscreen' || kind === 'ghostHit';
       windowFace.visible = kind === 'sideWindow';
     }
-    if (kind === 'roadGhost') {
+    if (roadGhost.visible) {
       const pose = poseAt(course, scare.ghostS, scare.ghostLateral);
       roadGhost.position.set(pose.x, 0, pose.z);
       roadGhost.rotation.y = Math.atan2(pose.x - car.x, pose.z - car.z); // turned to the car (heading 0 faces -z)

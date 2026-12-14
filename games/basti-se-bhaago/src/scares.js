@@ -9,6 +9,8 @@
 //   windscreen - her face slams onto the windscreen with a scream
 //   sideWindow - she slams against the driver's window, on the right: the driver's head whips round to her
 //   backSeat   - for a moment she is right behind the car, filling the rear mirror
+//   reverseGhost - after the car has reversed, she is on the road just ahead the moment it is back straight on
+//                it: a road ghost, close, with a jump sound. Not on every reverse, so it cannot be learnt
 // By day the scares are fewer and lighter: no face on the glass, no flicker (no headlights), no scream.
 import { seededRandom } from './random.js';
 import { createDetours, isInDetour } from './detours.js';
@@ -33,7 +35,7 @@ const PLAN = {
 
 export const SCARE = {
   // seconds at most; a road ghost waits until the car has hit her or gone past (this only ends a car that never comes)
-  duration: { fake: 0.6, roadGhost: 15, ghostHit: 1.2, windscreen: 0.7, sideWindow: 1.3, backSeat: 1.4 },
+  duration: { fake: 0.6, roadGhost: 15, reverseGhost: 15, ghostHit: 1.2, windscreen: 0.7, sideWindow: 1.3, backSeat: 1.4 },
   ghostAhead: 22, // metres ahead of the car where she stands: in the headlights, out of the fog (at 28 she was too small)
   // metres she may stand to either side of the car's own line: always in its path, so it must be steered round
   ghostOffset: 0.8,
@@ -46,7 +48,18 @@ export const SCARE = {
   // place can already be passed when she is done (two scares 1.3 s apart blur into one)
   rest: 5,
   levelMargin: 60, // metres kept clear at each end of a level (the first scare never comes in the first seconds)
+  reverse: {
+    reversing: 1, // seconds of reversing that arm her: a tap of R by mistake does not
+    forwardSpeed: 0.5, // m/s forward again: the car is moving off, not still rolling back
+    aligned: (10 * Math.PI) / 180, // radians from the road's heading: the car is straight on it again
+    ahead: 6, // metres ahead: very close, as the user asked, yet 4 m from the bonnet, so a quick steer misses her
+    chance: 0.5, // she comes on about one reverse in two
+    rest: 20, // seconds after one before the next
+  },
 };
+
+// the scares that are her standing on the road, to be steered round
+const STANDING_KINDS = ['roadGhost', 'reverseGhost'];
 
 /**
  * isDay: the day version's lighter plan. startS: where the car starts; scares behind it are left out (a ?level
@@ -74,48 +87,87 @@ export function createScares(course, isDay, startS) {
     active: null,
     flickerLeft: 0,
     restLeft: 0, // seconds of quiet left after the last scare
-    random: seededRandom(617),
+    random: seededRandom(617), // where each road ghost stands across the road, and whether a reverse brings her
     detours, // a scare held back by the rest must still not start in a gali
- // where each road ghost stands across the road
+    reversedFor: 0, // seconds the car has been reversing
+    isReverseArmed: false, // it reversed long enough: she may come when it is straight on the road again
+    reverseRestLeft: 0,
   };
 }
 
 /**
- * Starts the scare the car has reached, turns a road ghost the car runs into into a ghostHit, and ends the scare
- * that is over. car: the car's place on the road, { s, lateral }. Returns the scare just started (a ghostHit
+ * Starts the scare the car has reached (or her, after a reverse), turns a road ghost the car runs into into a
+ * ghostHit, and ends the scare that is over. car: { s, lateral } on the road, speed (m/s, < 0 reversing),
+ * headingError (radians off the road's heading) and isOnRoad. Returns the scare just started (a ghostHit
  * included: the caller damages the car with SCARE.ghostHit), or null.
  */
 export function stepScares(scares, car, dt) {
   scares.flickerLeft = Math.max(0, scares.flickerLeft - dt);
   scares.restLeft = Math.max(0, scares.restLeft - dt);
+  scares.reverseRestLeft = Math.max(0, scares.reverseRestLeft - dt);
+  trackReversing(scares, car, dt);
+  const isStraightened = hasStraightenedAfterReversing(scares, car);
+  if (isStraightened) scares.isReverseArmed = false; // this reverse has had its one chance
   const active = scares.active;
   if (active) return stepActive(scares, active, car, dt);
+  if (isStraightened && scares.random() < SCARE.reverse.chance && canStartReverseGhost(scares, car.s)) {
+    scares.reverseRestLeft = SCARE.reverse.rest;
+    return startScare(scares, 'reverseGhost', car, SCARE.reverse.ahead);
+  }
   const waiting = scares.list[scares.next];
-  if (!waiting || car.s < waiting.at || scares.restLeft > 0 || isNearGali(scares.detours, car.s)) return null;
+  if (!waiting || car.s < waiting.at || scares.restLeft > 0 || isNearGali(scares.detours, car.s, SCARE.ghostAhead)) return null;
   scares.next++;
-  const ghostLateral = car.lateral + (scares.random() * 2 - 1) * SCARE.ghostOffset;
-  scares.active = { kind: waiting.kind, age: 0, ghostS: car.s + SCARE.ghostAhead, ghostLateral, isPassed: false };
   if (waiting.kind === 'fake' || waiting.kind === 'roadGhost') scares.flickerLeft = SCARE.flicker;
+  return startScare(scares, waiting.kind, car, SCARE.ghostAhead);
+}
+
+// ahead: metres ahead of the car where she stands, if this is a road ghost
+function startScare(scares, kind, car, ahead) {
+  const ghostLateral = car.lateral + (scares.random() * 2 - 1) * SCARE.ghostOffset;
+  scares.active = { kind, age: 0, ghostS: car.s + ahead, ghostLateral, isPassed: false };
   return scares.active;
 }
 
-// the car in a gali, or a road ghost's place ahead in one
-function isNearGali(detours, carS) {
-  return isInDetour(detours, carS) || isInDetour(detours, carS + SCARE.ghostAhead);
+function trackReversing(scares, car, dt) {
+  if (car.speed < 0) {
+    scares.reversedFor += dt;
+    return;
+  }
+  if (scares.reversedFor >= SCARE.reverse.reversing) scares.isReverseArmed = true;
+  scares.reversedFor = 0;
+}
+
+function hasStraightenedAfterReversing(scares, car) {
+  return (
+    scares.isReverseArmed &&
+    car.isOnRoad &&
+    car.speed >= SCARE.reverse.forwardSpeed &&
+    Math.abs(car.headingError) <= SCARE.reverse.aligned
+  );
+}
+
+function canStartReverseGhost(scares, carS) {
+  return scares.reverseRestLeft === 0 && scares.restLeft === 0 && !isNearGali(scares.detours, carS, SCARE.reverse.ahead);
+}
+
+// the car in a gali, or a road ghost's place, ahead metres on, in one
+function isNearGali(detours, carS, ahead) {
+  return isInDetour(detours, carS) || isInDetour(detours, carS + ahead);
 }
 
 function stepActive(scares, active, car, dt) {
   active.age += dt;
-  if (active.kind === 'roadGhost' && !active.isPassed && car.s + SCARE.carFront >= active.ghostS) {
+  const isStanding = STANDING_KINDS.includes(active.kind);
+  if (isStanding && !active.isPassed && car.s + SCARE.carFront >= active.ghostS) {
     if (Math.abs(car.lateral - active.ghostLateral) < SCARE.ghostReach) {
       scares.active = { kind: 'ghostHit', age: 0 };
       return scares.active;
     }
     active.isPassed = true; // steered round her
   }
-  const isGone = active.kind === 'roadGhost' && car.s >= active.ghostS + SCARE.ghostWatches;
+  const isGone = isStanding && car.s >= active.ghostS + SCARE.ghostWatches;
   if (isGone || active.age >= SCARE.duration[active.kind]) {
-    if (active.kind === 'roadGhost') scares.flickerLeft = SCARE.flicker;
+    if (isStanding) scares.flickerLeft = SCARE.flicker;
     scares.active = null;
     scares.restLeft = SCARE.rest;
   }

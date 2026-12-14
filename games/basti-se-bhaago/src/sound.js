@@ -1,14 +1,24 @@
 // Every sound in the game, made in the browser with the Web Audio API (no sound files to download).
 //   always: the wind, and her payal (anklet bells) stepping closer as she gains on the car
-//   night only: the driver's heartbeat (faster as she gains) and dogs howling far off
-//   the scares: scream, whoosh, thud, whisper, glass cracking (night); a burst of payal (day)
+//   night only: the driver's heartbeat (faster as she gains), dogs howling far off, a low beating drone under
+//   everything, whispers from one side or the other, knocking on wood far off, and wood creaking in the shamshaan
+//   the scares: scream, whoosh, thud, whisper, glass cracking, a jump screech (night); a burst of payal (day)
+//   the house windows' power failing (night): an electric hum and crackle while they flicker
 // Browsers keep sound off until the player presses something: start() is called on the first key or tap.
 const VOLUME = 0.8;
 const HOWL_EVERY = [12, 25]; // seconds between far-off dog howls, at random
 const STEP_INTERVAL = [0.55, 0.22]; // seconds between her payal steps: far, and right behind the car
 const HEART_RATE = [70, 160]; // beats per minute: calm, and caught
+const WHISPER_EVERY = [20, 40]; // seconds between whispers out of nowhere
+const KNOCK_EVERY = [15, 35]; // seconds between far-off knocks on wood
+const CREAK_EVERY = [8, 18]; // seconds between creaks of wood, in the shamshaan
+// the drone: two low notes 3 Hz apart beat against each other, a slow throb felt more than heard
+const DRONE = { notes: [55, 58], loudness: 0.07 };
 
-/** isNight: the horror version's sounds. Returns { start(), update(nearness), play(name) }. */
+/**
+ * isNight: the horror version's sounds. Returns { start(), update(nearness, levelId), play(name, seconds) }:
+ * seconds only for the windows' 'powerFlicker', which lasts as long as the flicker.
+ */
 export function createSound(isNight) {
   let context = null;
   let master = null;
@@ -16,6 +26,9 @@ export function createSound(isNight) {
   let nextStep = 0;
   let nextBeat = 0;
   let nextHowl = 0;
+  let nextWhisper = 0;
+  let nextKnock = 0;
+  let nextCreak = 0;
 
   function start() {
     if (context) return;
@@ -25,11 +38,16 @@ export function createSound(isNight) {
     master.connect(context.destination);
     noise = noiseBuffer(context);
     startWind();
-    nextHowl = context.currentTime + 6;
+    if (isNight) startDrone();
+    const now = context.currentTime;
+    nextHowl = now + 6;
+    nextWhisper = now + 15;
+    nextKnock = now + 10;
+    nextCreak = now + 3;
   }
 
-  // nearness: chaserNearness, 0 (far) to 1 (she has the car). Called every frame.
-  function update(nearness) {
+  // nearness: chaserNearness, 0 (far) to 1 (she has the car). levelId: the level the car is in. Called every frame.
+  function update(nearness, levelId) {
     if (!context) return;
     const now = context.currentTime;
     if (nearness > 0 && now >= nextStep) {
@@ -44,14 +62,30 @@ export function createSound(isNight) {
     }
     if (isNight && now >= nextHowl) {
       howl(now);
-      nextHowl = now + lerp(HOWL_EVERY[0], HOWL_EVERY[1], Math.random());
+      nextHowl = now + randomIn(HOWL_EVERY);
+    }
+    if (isNight) updateNightNoises(now, levelId);
+  }
+
+  function updateNightNoises(now, levelId) {
+    if (now >= nextWhisper) {
+      whisper(now, Math.random() < 0.5 ? -0.9 : 0.9);
+      nextWhisper = now + randomIn(WHISPER_EVERY);
+    }
+    if (now >= nextKnock) {
+      knocks(now);
+      nextKnock = now + randomIn(KNOCK_EVERY);
+    }
+    if (now >= nextCreak) {
+      if (levelId === 'shamshaan') creak(now);
+      nextCreak = now + randomIn(CREAK_EVERY);
     }
   }
 
-  function play(name) {
+  function play(name, seconds) {
     if (!context) return;
     const now = context.currentTime;
-    ({ scream, whoosh, thud, whisper, payalBurst, crack })[name](now);
+    ({ scream, whoosh, thud, whisper, payalBurst, crack, jumpScreech, powerFlicker })[name](now, seconds);
   }
 
   // --- the parts ---
@@ -72,6 +106,22 @@ export function createSound(isNight) {
     source.connect(filter).connect(gain).connect(master);
     source.start();
     gusts.start();
+  }
+
+  function startDrone() {
+    const deep = context.createBiquadFilter(); // only the low end: felt in the chest more than heard
+    deep.type = 'lowpass';
+    deep.frequency.value = 160;
+    const gain = context.createGain();
+    gain.gain.value = DRONE.loudness;
+    deep.connect(gain).connect(master);
+    for (const pitch of DRONE.notes) {
+      const note = context.createOscillator();
+      note.type = 'triangle';
+      note.frequency.value = pitch;
+      note.connect(deep);
+      note.start();
+    }
   }
 
   // one step of the payal: a few small bells ringing at once
@@ -173,10 +223,96 @@ export function createSound(isNight) {
     for (let i = 1; i <= 4; i++) filteredNoise(time + i * 0.05 + Math.random() * 0.03, 6000 + Math.random() * 3000, 3, 0.2, 0.001, 0.04);
   }
 
-  // breath-like hisses in syllables, from behind on the left
-  function whisper(time) {
+  // the jump when she is suddenly ahead: a screech of clashing high notes over a deep hit
+  function jumpScreech(time) {
+    [1320, 1397, 1975].forEach((pitch) => { // a semitone apart and a tritone up: as harsh as notes can clash
+      const voice = context.createOscillator();
+      voice.type = 'sawtooth';
+      voice.frequency.setValueAtTime(pitch, time);
+      voice.frequency.linearRampToValueAtTime(pitch * 1.06, time + 0.7); // rising: it does not let go
+      voice.connect(envelope(time, 0.16, 0.004, 0.8)).connect(master);
+      voice.start(time);
+      voice.stop(time + 0.9);
+    });
+    const hit = context.createOscillator();
+    hit.frequency.setValueAtTime(90, time);
+    hit.frequency.exponentialRampToValueAtTime(30, time + 0.4);
+    hit.connect(envelope(time, 1.0, 0.003, 0.7)).connect(master);
+    hit.start(time);
+    hit.stop(time + 0.8);
+    filteredNoise(time, 1800, 0.8, 0.5, 0.002, 0.25);
+  }
+
+  // the house windows' power failing: a mains hum that cuts in and out, with sparks crackling, for seconds
+  function powerFlicker(time, seconds) {
     const side = context.createStereoPanner();
-    side.pan.value = -0.6;
+    side.pan.value = Math.random() * 1.6 - 0.8;
+    side.connect(master);
+    const hum = context.createOscillator();
+    hum.type = 'sawtooth';
+    hum.frequency.value = 50; // the mains: 50 Hz in India
+    const buzz = context.createBiquadFilter();
+    buzz.type = 'bandpass';
+    buzz.frequency.value = 300;
+    buzz.Q.value = 1.5;
+    const chop = context.createGain(); // the hum stutters with the failing power
+    chop.gain.setValueAtTime(0.0001, time);
+    for (let at = time; at < time + seconds; at += 0.05 + Math.random() * 0.1) {
+      chop.gain.setValueAtTime(Math.random() < 0.6 ? 0.12 : 0.0001, at);
+    }
+    chop.gain.setValueAtTime(0.0001, time + seconds);
+    hum.connect(buzz).connect(chop).connect(side);
+    hum.start(time);
+    hum.stop(time + seconds + 0.05);
+    const sparks = Math.round(seconds * 14);
+    for (let i = 0; i < sparks; i++) {
+      filteredNoise(time + Math.random() * seconds, 3000 + Math.random() * 4000, 2, 0.12 + Math.random() * 0.2, 0.001, 0.02, side);
+    }
+  }
+
+  // three knocks on wood, far off, from one side: someone out there
+  function knocks(time) {
+    const side = context.createStereoPanner();
+    side.pan.value = Math.random() * 2 - 1;
+    const far = context.createBiquadFilter(); // far away: the high end is lost
+    far.type = 'lowpass';
+    far.frequency.value = 1200;
+    far.connect(side).connect(master);
+    for (let i = 0; i < 3; i++) {
+      const at = time + i * (0.35 + Math.random() * 0.08);
+      const knock = context.createOscillator();
+      knock.frequency.setValueAtTime(190, at);
+      knock.frequency.exponentialRampToValueAtTime(120, at + 0.06);
+      knock.connect(envelope(at, 0.25, 0.002, 0.09)).connect(far);
+      knock.start(at);
+      knock.stop(at + 0.12);
+      filteredNoise(at, 900, 4, 0.15, 0.001, 0.04, far);
+    }
+  }
+
+  // old wood creaking under a weight: a slow train of clicks that speeds up and slows down
+  function creak(time) {
+    const side = context.createStereoPanner();
+    side.pan.value = Math.random() * 1.6 - 0.8;
+    side.connect(master);
+    const clicks = context.createOscillator();
+    clicks.type = 'sawtooth';
+    clicks.frequency.setValueAtTime(18, time);
+    clicks.frequency.linearRampToValueAtTime(45, time + 0.5);
+    clicks.frequency.linearRampToValueAtTime(25, time + 1.1);
+    const wood = context.createBiquadFilter();
+    wood.type = 'bandpass';
+    wood.frequency.value = 650;
+    wood.Q.value = 6;
+    clicks.connect(wood).connect(envelope(time, 0.35, 0.2, 1.0)).connect(side);
+    clicks.start(time);
+    clicks.stop(time + 1.3);
+  }
+
+  // breath-like hisses in syllables, from one side (pan: -1 left to 1 right; a scare's comes from behind on the left)
+  function whisper(time, pan = -0.6) {
+    const side = context.createStereoPanner();
+    side.pan.value = pan;
     side.connect(master);
     for (let i = 0; i < 5; i++) {
       const at = time + i * 0.22 + Math.random() * 0.05;
@@ -221,6 +357,10 @@ function noiseBuffer(context) {
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   return buffer;
+}
+
+function randomIn([from, to]) {
+  return lerp(from, to, Math.random());
 }
 
 function lerp(from, to, share) {
