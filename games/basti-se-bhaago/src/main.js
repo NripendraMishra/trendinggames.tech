@@ -1,4 +1,4 @@
-// Core steps 1-6d: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
+// Core steps 1-7a: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
 // driven from the driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer, damage meter and a
 // rear mirror. The car crashes into the props and takes damage; the road is broken (potholes, mud by the river)
 // and blocked in places, with galis round the blocks. Someone follows the car down the road (the chudail at
@@ -8,7 +8,8 @@
 // car's path to be steered round (hit, she leaps onto the windscreen and damages the car), she slams on the
 // driver's window, the gore (night), and a reverse gear. Step 6d (night): she waits on the road just ahead when
 // the car comes out of a reverse, the house windows flicker as the power fails, and creepier sounds all round.
-// Battery, stalls, losing and winning come next.
+// Step 7a: damage slows the car and at 100 kills its engine; she takes the car 1 m behind its bumper, never
+// while it reverses; the fear needle on the dashboard. Battery, stalls, losing and winning come next.
 import './style.css';
 import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
@@ -23,7 +24,7 @@ import { createScenery, LEVEL_LOOKS } from './scenery.js';
 import { createWindowLights, stepWindowLights } from './window-lights.js';
 import { createLayout } from './layout.js';
 import { createColliders, pushOutOfProps, surfaceUnder } from './collisions.js';
-import { createChaser, stepChaser, chaserNearness, CHASE } from './chase.js';
+import { createChaser, stepChaser, chaserNearness, chaserFear, CHASE } from './chase.js';
 import { createAnimals, stepAnimals } from './animals.js';
 import { createCreatures } from './creatures.js';
 import { createHeadlights } from './headlights.js';
@@ -126,8 +127,8 @@ function headingOffRoad() {
   return Math.atan2(Math.sin(difference), Math.cos(difference));
 }
 
-// what the scares need to know of the car
-function carForScares() {
+// the car on the road, as the scares and the chase need it
+function carOnRoad() {
   return { ...carOnCourse, speed: car.speed, headingError: headingOffRoad(), isOnRoad: !isOffRoad() };
 }
 
@@ -187,7 +188,7 @@ function stepAnimalsAndChaser() {
     goreView?.splash('animal'); // at night it is run over (animals.js)
   }
   const wasCaught = chaser.isCaught;
-  stepChaser(chaser, course, carOnCourse, DT);
+  stepChaser(chaser, course, carOnRoad(), DT);
   if (chaser.isCaught && !wasCaught) console.info('caught'); // a stand-in until the lose screen (step 7)
 }
 
@@ -209,7 +210,7 @@ function updateFog(dt) {
 function placeCarRig(time, dt) {
   carRig.position.set(car.x, 0, car.z);
   carRig.rotation.y = car.heading;
-  cockpit.update(car, isLightOn);
+  cockpit.update(car, isLightOn, chaserFear(chaser, carOnCourse.s, scene.fog.far));
   driverHead.update(car, time, dt);
 }
 
@@ -235,7 +236,7 @@ function frame(now) {
     collide();
     carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
     stepAnimalsAndChaser();
-    const startedScare = stepScares(scares, carForScares(), DT);
+    const startedScare = stepScares(scares, carOnRoad(), DT);
     if (startedScare) startScare(startedScare);
     if (lastScare && scares.active !== lastScare) endScare(lastScare);
     lastScare = scares.active;

@@ -42,7 +42,7 @@ export const SCARE = {
   ghostReach: 1.15, // metres between her and the car's line that is a hit: the car's half width (0.85) + hers
   carFront: 1.7, // metres from the car's point (the driver's eye) to its front, as in animals.js
   ghostWatches: 25, // metres the car goes past her while she stays, turning to watch it go: seen in the mirror
-  ghostHit: { damage: 15, slowdown: 6 }, // a knock (car.js) as hard as a buffalo's: one hit costs, but does not end the run
+  ghostHit: { damage: 15, slowdown: 6 }, // a knock (car.js), harder than any animal's: one hit costs, but does not end the run
   flicker: 0.5, // seconds the headlights flicker as a fake or a road ghost starts, and as the ghost goes
   // seconds of quiet after a scare before the next can start: a road ghost waits on the car, so the next one's
   // place can already be passed when she is done (two scares 1.3 s apart blur into one)

@@ -1,11 +1,13 @@
 // The inside of the car seen from the driver's seat: bonnet, dashboard, steering wheel, speedometer, windscreen
-// pillars and roof edge, and the driver's door with its window frame (seen when the head turns right). All placed in the car's own space: x right, y up from the ground, -z forward.
+// pillars and roof edge, and the driver's door with its window frame (seen when the head turns right), and the
+// "dar ki sui": a fear needle that swings to the red and shakes as she comes, but only while she can be seen.
+// All placed in the car's own space: x right, y up from the ground, -z forward.
 // The driver sits on the right (an Indian right-hand-drive car), so the wheel and dials are at DRIVER_X.
 // Everything here is on INTERIOR_LAYER: the driver sees it, the rear mirror's camera does not.
 import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
 import { makePs1 } from './ps1-material.js';
-import { CAR } from './car.js';
+import { CAR, isEngineDead } from './car.js';
 
 export const INTERIOR_LAYER = 1;
 export const DRIVER_X = 0.35; // metres right of the car's centre line
@@ -19,6 +21,10 @@ const LIGHT_ON = '#4ab0ff'; // the headlight tell-tale, blue like a real car's
 const LIGHT_OFF = '#101214';
 const REVERSE_ON = '#ffa020'; // the reverse tell-tale, amber
 export const DOOR_X = 0.82; // metres right of the centre line: the driver's door and its window
+const FEAR_SWEEP = Math.PI * 0.8; // the fear needle's travel, from calm (left) to the red (right)
+const FEAR_SHAKE = 0.35; // radians the fear needle shakes either way when she has the car
+const FEAR_FACE = '#d8c8a0';
+const FEAR_RED = '#c01810';
 
 /** Returns { group, update(car, isLightOn) }: add group to the car's rig, call update every frame. */
 export function createCockpit(snapResolution) {
@@ -47,7 +53,8 @@ export function createCockpit(snapResolution) {
   const dial = new THREE.Group();
   dial.position.set(DRIVER_X, 1.0, -0.66);
   dial.rotation.x = -0.35;
-  dial.add(new THREE.Mesh(new THREE.CircleGeometry(0.045, 10), glowing(THEME.gauge)));
+  const dialFace = new THREE.Mesh(new THREE.CircleGeometry(0.045, 10), glowing(THEME.gauge));
+  dial.add(dialFace);
   const needle = new THREE.Group();
   needle.position.z = 0.002; // just in front of the face
   needle.add(box([0.006, 0.038, 0.002], [0, 0.018, 0], glowing(THEME.needle)));
@@ -63,6 +70,20 @@ export function createCockpit(snapResolution) {
   damageMeter.add(damageFill);
   group.add(damageMeter);
 
+  // the fear needle, left of the damage meter in the middle of the dashboard, where it is seen without looking down
+  const fearDial = new THREE.Group();
+  fearDial.position.set(-0.11, 0.99, -0.67);
+  fearDial.rotation.x = -0.35;
+  fearDial.add(new THREE.Mesh(new THREE.CircleGeometry(0.032, 10), glowing(FEAR_FACE)));
+  const redZone = box([0.014, 0.014, 0.001], [0, 0, 0.001], glowing(FEAR_RED)); // the red end of the sweep
+  redZone.position.set(Math.sin(FEAR_SWEEP / 2) * 0.022, Math.cos(FEAR_SWEEP / 2) * 0.022, 0.001);
+  fearDial.add(redZone);
+  const fearNeedle = new THREE.Group();
+  fearNeedle.position.z = 0.002;
+  fearNeedle.add(box([0.005, 0.028, 0.002], [0, 0.013, 0], glowing(FEAR_RED)));
+  fearDial.add(fearNeedle);
+  group.add(fearDial);
+
   // the headlight tell-tale, next to the damage meter (night only: by day there is no light switch)
   const lightTellTale = box([0.018, 0.018, 0.001], [0.135, 0.97, -0.68], glowing(LIGHT_OFF), -0.35);
   lightTellTale.visible = IS_HORROR;
@@ -72,19 +93,23 @@ export function createCockpit(snapResolution) {
 
   group.traverse((object) => object.layers.set(INTERIOR_LAYER));
 
-  function update(car, isLightOn) {
+  // fear: chaserFear, 0 (she is not to be seen) to 1 (she has the car)
+  function update(car, isLightOn, fear) {
     lightTellTale.material.color.set(isLightOn ? LIGHT_ON : LIGHT_OFF);
     reverseTellTale.material.color.set(car.speed < 0 ? REVERSE_ON : LIGHT_OFF);
     wheelMount.children.forEach((part) => (part.rotation.z = car.steer * WHEEL_TURN));
     const speedShare = Math.min(Math.abs(car.speed) / SPEEDO_MAX, 1);
     needle.rotation.z = NEEDLE_SWEEP / 2 - speedShare * NEEDLE_SWEEP; // 0 at lower left, clockwise as speed rises
+    dialFace.material.color.set(isEngineDead(car) ? LIGHT_OFF : THEME.gauge); // a dead engine: the dial goes dark
+    const shake = (Math.random() * 2 - 1) * FEAR_SHAKE * fear * fear; // hardly at all far off, wild at the end
+    fearNeedle.rotation.z = FEAR_SWEEP / 2 - fear * FEAR_SWEEP + shake;
     // grows from the left end
     const damageShare = Math.max(car.damage / CAR.maxDamage, 0.001);
     damageFill.scale.x = damageShare;
     damageFill.position.x = -DAMAGE_BAR_LENGTH / 2 * (1 - damageShare);
   }
 
-  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 }, IS_HORROR);
+  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 }, IS_HORROR, 0);
   return { group, update };
 }
 

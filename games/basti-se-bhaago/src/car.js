@@ -20,9 +20,13 @@ export const CAR = {
   minTurnRate: 0.3,
   steerResponse: 6, // per second: how fast the wheel follows the key, so a key press is not a jerk
   bounce: 0.3, // share of the impact speed the car rolls back with after a hit
-  damagePerImpact: 2, // damage points per m/s of impact: head-on at cruise = 28, at boost = 44
+  // damage points per m/s of impact: head-on at cruise = 14, at boost = 22 (halved from 2 once damage slowed and
+  // then stopped the car: a careful run was dying in the khet)
+  damagePerImpact: 1,
   scrapeSpeed: 1.5, // m/s: impacts below this are scrapes (no damage, no bounce)
-  maxDamage: 100,
+  maxDamage: 100, // at this the engine dies for good, and the car rolls to a stop
+  // share of its speed the car has lost at maxDamage: each hit makes it slower, so she gains on a battered car
+  damageSlowdown: 0.4,
   pothole: { damage: 0, slowdown: 2 }, // a knock: damage points and m/s lost
   // how hard a knock shakes the driver per m/s it costs, in the same m/s as a crash's impact (a pothole = 3)
   knockJolt: 1.5,
@@ -30,6 +34,11 @@ export const CAR = {
   // m/s the car slides sideways on mud, to the left: mud is only on the nadi road, where the river is on the left
   mudSlide: 1.2,
 };
+
+/** The engine has died of its damage: the car cannot drive on. */
+export function isEngineDead(car) {
+  return car.damage >= CAR.maxDamage;
+}
 
 export function createCar(x, z) {
   return { x, z, heading: 0, speed: CAR.cruiseSpeed, steer: 0, damage: 0 };
@@ -41,7 +50,7 @@ export function createCar(x, z) {
  */
 export function stepCar(car, controls, dt, ground) {
   const isSlowing = controls.isBraking || controls.isReversing;
-  car.speed = approach(car.speed, targetSpeed(controls, ground.isOffRoad), (isSlowing ? CAR.braking : CAR.acceleration) * dt);
+  car.speed = approach(car.speed, targetSpeed(car, controls, ground.isOffRoad), (isSlowing ? CAR.braking : CAR.acceleration) * dt);
   car.steer = approach(car.steer, controls.steer, CAR.steerResponse * dt);
   const grip = ground.isOnMud ? CAR.mudGrip : 1;
   car.heading += car.steer * turnRateAt(car.speed) * grip * dt;
@@ -89,12 +98,14 @@ function turnRateAt(speed) {
   return speed < 0 ? -rate : rate;
 }
 
-function targetSpeed(controls, isOffRoad) {
+function targetSpeed(car, controls, isOffRoad) {
+  if (isEngineDead(car)) return 0; // it coasts to a stop (at the acceleration rate: no brake held)
   if (controls.isReversing) return -CAR.reverseSpeed;
-  if (controls.isBraking) return CAR.brakeSpeed;
-  if (isOffRoad) return CAR.offRoadSpeed;
-  if (controls.isBoosting) return CAR.boostSpeed;
-  return CAR.cruiseSpeed;
+  const share = 1 - CAR.damageSlowdown * (car.damage / CAR.maxDamage);
+  if (controls.isBraking) return Math.min(CAR.brakeSpeed, CAR.cruiseSpeed * share);
+  if (isOffRoad) return CAR.offRoadSpeed * share;
+  if (controls.isBoosting) return CAR.boostSpeed * share;
+  return CAR.cruiseSpeed * share;
 }
 
 function approach(value, target, maxChange) {

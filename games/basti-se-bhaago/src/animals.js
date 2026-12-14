@@ -10,9 +10,9 @@ import { createDetours, isInDetour } from './detours.js';
 
 // speed: m/s running. radius: metres, seen from above. damage and slowdown (m/s): what a knock does to the car.
 export const ANIMAL_KINDS = {
-  goat: { speed: 7, radius: 0.5, damage: 4, slowdown: 3 },
-  dog: { speed: 11, radius: 0.4, damage: 2, slowdown: 2 },
-  buffalo: { speed: 7.5, radius: 1.1, damage: 12, slowdown: 6 },
+  goat: { speed: 7, radius: 0.5, damage: 2, slowdown: 3 }, // damage halved with the car's (car.js)
+  dog: { speed: 11, radius: 0.4, damage: 1, slowdown: 2 },
+  buffalo: { speed: 7.5, radius: 1.1, damage: 6, slowdown: 6 },
 };
 
 // which animals each level has, and about how far apart they rest along the road
