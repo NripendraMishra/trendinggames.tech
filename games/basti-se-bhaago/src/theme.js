@@ -1,6 +1,6 @@
 // The look of each version: the page says which one it is (data-theme on <html>).
-// normal = the village by day; horror = the haunted village at night. Colours only for now; the PS1 look,
-// darkness and fog details come in their own steps.
+// normal = the village by day; horror = the haunted village at night. ground and road are the base colours
+// of their pixel textures. Darkness, headlights and fog details come in their own steps.
 
 const THEMES = {
   normal: { sky: '#9fc3d8', fog: '#c9d6dc', fogNear: 20, fogFar: 140, ground: '#8a7a55', road: '#6e5d43', light: 1.0 },
