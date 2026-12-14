@@ -1,20 +1,23 @@
-// Core steps 1-4: a Three.js scene in the PS1 look, a long straight test road, and the car driven from the
-// driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer and a rear mirror. Levels and the chase
-// are built on top of this next.
+// Core steps 1-5b: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
+// driven from the driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer, damage meter and a
+// rear mirror. The car crashes into the props and takes damage. Detours and the chase are built on top of this.
 import './style.css';
 import * as THREE from 'three';
 import { THEME } from './theme.js';
 import { createPs1Screen } from './ps1-screen.js';
-import { makePs1 } from './ps1-material.js';
-import { createPixelTexture } from './textures.js';
-import { createCar, stepCar } from './car.js';
+import { createCar, stepCar, applyHit } from './car.js';
 import { readControls } from './input.js';
 import { createCockpit, INTERIOR_LAYER } from './cockpit.js';
 import { createRearMirror } from './rear-mirror.js';
 import { createDriverHead } from './driver-head.js';
+import { createCourse, locate, poseAt, roadWidthAt, levelIndexAt } from './course.js';
+import { createScenery, LEVEL_LOOKS } from './scenery.js';
+import { createLayout } from './layout.js';
+import { createColliders, pushOutOfProps } from './collisions.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
-const TEST_ROAD_LENGTH = 2000; // metres; the 6 levels replace this test road in step 5
+const START_DISTANCE = 8; // metres into the course where the car starts
+const FOG_CHANGE_RATE = 0.5; // per second: the fog thickens or clears over a few seconds at a level change
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); // PS1 look: no smoothing
@@ -29,58 +32,54 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
 camera.layers.enable(INTERIOR_LAYER);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, THEME.light));
-scene.add(createGround(), createRoad(), createRoadsidePosts());
+const course = createCourse();
+const layout = createLayout(course);
+scene.add(createScenery(course, layout, ps1Screen.resolution));
+const colliders = createColliders(layout);
 
-const car = createCar(0, TEST_ROAD_LENGTH / 2 - 10);
+const startDistance = testStartDistance();
+const startPose = poseAt(course, startDistance);
+const car = createCar(startPose.x, startPose.z);
+car.heading = startPose.heading;
+let carOnCourse = locate(course, car.x, car.z, startDistance);
+let fogScale = 1;
 const carRig = new THREE.Group(); // the car's own space: follows the car, holds the cockpit, mirror and head
 const cockpit = createCockpit(ps1Screen.resolution);
 const rearMirror = createRearMirror(ps1Screen.resolution);
-const updateHead = createDriverHead(camera);
+const driverHead = createDriverHead(camera);
 carRig.add(cockpit.group, rearMirror.mesh, rearMirror.camera, camera);
 scene.add(carRig);
 
-// Big planes are cut into many tiles: with affine textures one huge polygon would bend its texture far too much.
-function createGround() {
-  const texture = createPixelTexture(THEME.ground, 0.25, 11);
-  texture.repeat.set(100, TEST_ROAD_LENGTH / 4);
-  return createFlat(new THREE.PlaneGeometry(400, TEST_ROAD_LENGTH, 80, TEST_ROAD_LENGTH / 5), texture, 0);
+// testing aid: ?level=3 starts at the 3rd level, to check a level without driving all the ones before it
+function testStartDistance() {
+  const level = Number(new URLSearchParams(location.search).get('level'));
+  const levelIndex = Number.isInteger(level) && level >= 1 && level <= course.levels.length ? level - 1 : 0;
+  return course.levelStarts[levelIndex] + START_DISTANCE;
 }
 
-function createRoad() {
-  const texture = createPixelTexture(THEME.road, 0.3, 23);
-  texture.repeat.set(2, TEST_ROAD_LENGTH / 3);
-  const tiles = TEST_ROAD_LENGTH / 4;
-  return createFlat(new THREE.PlaneGeometry(6, TEST_ROAD_LENGTH, 2, tiles), texture, 0.01); // above the ground: no flicker
+function isOffRoad() {
+  return Math.abs(carOnCourse.lateral) > roadWidthAt(course, carOnCourse.s) / 2;
 }
 
-function createFlat(geometry, texture, height) {
-  const material = makePs1(new THREE.MeshLambertMaterial({ map: texture }), ps1Screen.resolution);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = height;
-  return mesh;
+function collide() {
+  const normal = pushOutOfProps(colliders, car);
+  if (!normal) return;
+  const impact = applyHit(car, normal);
+  if (impact) driverHead.jolt(impact);
 }
 
-/** Placeholder posts every 20 m on both sides, to feel the speed and steering until the levels have real props. */
-function createRoadsidePosts() {
-  const material = makePs1(new THREE.MeshLambertMaterial({ color: '#d8d0b8' }), ps1Screen.resolution);
-  const geometry = new THREE.BoxGeometry(0.2, 1, 0.2);
-  const count = TEST_ROAD_LENGTH / 20;
-  const posts = new THREE.InstancedMesh(geometry, material, count * 2);
-  const place = new THREE.Matrix4();
-  for (let i = 0; i < count; i++) {
-    const z = TEST_ROAD_LENGTH / 2 - i * 20;
-    posts.setMatrixAt(i * 2, place.makeTranslation(-4, 0.5, z));
-    posts.setMatrixAt(i * 2 + 1, place.makeTranslation(4, 0.5, z));
-  }
-  return posts;
+function updateFog(dt) {
+  const look = LEVEL_LOOKS[course.levels[levelIndexAt(course, carOnCourse.s)].id];
+  fogScale += (look.fogScale - fogScale) * Math.min(1, FOG_CHANGE_RATE * dt);
+  scene.fog.near = THEME.fogNear * fogScale;
+  scene.fog.far = THEME.fogFar * fogScale;
 }
 
 function placeCarRig(time, dt) {
   carRig.position.set(car.x, 0, car.z);
   carRig.rotation.y = car.heading;
   cockpit.update(car);
-  updateHead(car, time, dt);
+  driverHead.update(car, time, dt);
 }
 
 function resize() {
@@ -98,10 +97,13 @@ function frame(now) {
   last = now;
   const controls = readControls();
   while (unsteppedTime >= DT) {
-    stepCar(car, controls, DT);
+    stepCar(car, controls, DT, isOffRoad());
+    collide();
+    carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
     unsteppedTime -= DT;
   }
   placeCarRig(now / 1000, frameTime);
+  updateFog(frameTime);
   rearMirror.render(renderer, scene);
   ps1Screen.render(scene, camera);
 }

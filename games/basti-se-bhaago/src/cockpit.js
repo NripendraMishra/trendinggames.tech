@@ -14,6 +14,7 @@ export const DRIVER_EYE_HEIGHT = 1.2;
 const WHEEL_TURN = 1.6; // radians the wheel turns at full steer
 const SPEEDO_MAX = 25; // m/s at the end of the dial (~90 km/h)
 const NEEDLE_SWEEP = Math.PI * 1.25; // the needle's travel from 0 to SPEEDO_MAX
+const DAMAGE_BAR_LENGTH = 0.12; // metres: the damage meter, a lit bar that fills as the car is hit
 
 /** Returns { group, update(car) }: add group to the car's rig, call update every frame. */
 export function createCockpit(snapResolution) {
@@ -45,15 +46,28 @@ export function createCockpit(snapResolution) {
   dial.add(needle);
   group.add(dial);
 
+  // in the middle of the dashboard, clear of the wheel's rim
+  const damageMeter = new THREE.Group();
+  damageMeter.position.set(0.05, 0.97, -0.68);
+  damageMeter.rotation.x = -0.35;
+  damageMeter.add(box([DAMAGE_BAR_LENGTH + 0.01, 0.022, 0.001], [0, 0, 0], glowing(THEME.trim)));
+  const damageFill = box([DAMAGE_BAR_LENGTH, 0.014, 0.001], [0, 0, 0.001], glowing(THEME.needle));
+  damageMeter.add(damageFill);
+  group.add(damageMeter);
+
   group.traverse((object) => object.layers.set(INTERIOR_LAYER));
 
   function update(car) {
     wheelMount.children.forEach((part) => (part.rotation.z = car.steer * WHEEL_TURN));
     const speedShare = Math.min(car.speed / SPEEDO_MAX, 1);
     needle.rotation.z = NEEDLE_SWEEP / 2 - speedShare * NEEDLE_SWEEP; // 0 at lower left, clockwise as speed rises
+    // grows from the left end
+    const damageShare = Math.max(car.damage / CAR.maxDamage, 0.001);
+    damageFill.scale.x = damageShare;
+    damageFill.position.x = -DAMAGE_BAR_LENGTH / 2 * (1 - damageShare);
   }
 
-  update({ steer: 0, speed: CAR.cruiseSpeed });
+  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 });
   return { group, update };
 }
 

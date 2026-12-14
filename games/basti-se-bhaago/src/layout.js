@@ -1,0 +1,146 @@
+// Where every prop stands: each level's houses, trees, walls, railings... as poses beside (or on) the road.
+// Plain logic, no Three.js or DOM: the scenery draws these poses, the collisions use the same ones, and the
+// Node checks can build both. Seeded, so the village is the same on every visit.
+import { seededRandom } from './random.js';
+import { poseAt, roadWidthAt } from './course.js';
+
+export const SIDE_GROUND = 30; // metres of textured ground beside the road (crops fill it in the khet)
+const SCARECROW_REACH = 1.2; // metres either side of the centre line a scarecrow may stand: always one way past
+
+/** Returns [{ kit, poses: [{ x, y, z, yaw, scale }] }] for the whole course. */
+export function createLayout(course) {
+  const layout = [];
+  course.levels.forEach((level, levelIndex) => {
+    const span = { from: course.levelStarts[levelIndex], to: course.levelStarts[levelIndex + 1] ?? course.length };
+    const random = seededRandom(101 + levelIndex);
+    for (const [kit, poses] of PROPS[level.id](course, span, random)) {
+      if (poses.length) layout.push({ kit, poses });
+    }
+  });
+  return layout;
+}
+
+const PROPS = {
+  basti: (course, span, random) => [
+    ...scatter(course, span, random, {
+      spacing: 11,
+      sides: [1, -1],
+      choices: [
+        { kit: 'house', weight: 0.72, gap: [3, 5] }, // narrow lanes: houses right at the road
+        { kit: 'peepal', weight: 0.14, gap: [3, 5] },
+        { kit: 'swing', weight: 0.14, gap: [2, 3] },
+      ],
+    }),
+    ...scatter(course, span, random, { spacing: 25, sides: [1, -1], choices: [{ kit: 'peepal', weight: 1, gap: [12, 20] }] }),
+  ],
+  khet: (course, span, random) => [
+    ['crop', cropRows(course, span, random)],
+    ['scarecrow', scarecrowsOnRoad(course, span, random)],
+    ...scatter(course, span, random, {
+      spacing: 35,
+      sides: [1, -1],
+      choices: [
+        { kit: 'haystack', weight: 0.45, gap: [4, 22] },
+        { kit: 'peepal', weight: 0.3, gap: [5, 25] },
+        { kit: 'hut', weight: 0.25, gap: [6, 14] },
+      ],
+    }),
+  ],
+  shamshaan: (course, span, random) => [
+    ['wall', line(course, span, random, { spacing: 4.2, sides: [1, -1], gap: 2.5, skip: 0.2 })],
+    ...scatter(course, span, random, {
+      spacing: 16,
+      sides: [1, -1],
+      choices: [
+        { kit: 'pyre', weight: 0.4, gap: [5, 12] },
+        { kit: 'deadTree', weight: 0.4, gap: [4, 14] },
+        { kit: null, weight: 0.2 },
+      ],
+    }),
+  ],
+  nadi: (course, span, random) => [
+    ...scatter(course, span, random, { spacing: 4, sides: [1], choices: [{ kit: 'reeds', weight: 1, gap: [1.5, 6], y: -1.5 }] }),
+    ...scatter(course, span, random, {
+      spacing: 14,
+      sides: [-1],
+      choices: [
+        { kit: 'peepal', weight: 0.35, gap: [4, 18] },
+        { kit: 'boulder', weight: 0.45, gap: [1.5, 10] },
+        { kit: null, weight: 0.2 },
+      ],
+    }),
+  ],
+  pul: (course, span, random) => [
+    ['railingPost', line(course, span, random, { spacing: 2, sides: [1, -1], gap: 0.1, skip: 0.1 })],
+    ['railingBar', line(course, span, random, { spacing: 2, offset: 1, sides: [1, -1], gap: 0.1, skip: 0.3 })], // broken
+    ['bridgeBeam', line(course, span, random, { spacing: 2, offset: 1, sides: [1, -1], gap: 0.15 })],
+    ['bridgePillar', line(course, span, random, { spacing: 25, sides: [1, -1], gap: -0.3 })],
+  ],
+  highway: (course, span, random) => [
+    ['lamp', line(course, span, random, { spacing: 40, sides: [1, -1], gap: 1 })],
+    ['laneDash', line(course, span, random, { spacing: 9, sides: [0] })],
+    ['sign', line(course, span, random, { spacing: 250, offset: 120, sides: [-1], gap: 3 })],
+    ...scatter(course, span, random, { spacing: 30, sides: [1, -1], choices: [{ kit: 'peepal', weight: 1, gap: [8, 25] }] }),
+  ],
+};
+
+/** Props at a fixed spacing at gap metres beyond the road edge (side 0 = on the centre line). */
+function line(course, span, random, { spacing, sides, gap = 0, skip = 0, offset = 0 }) {
+  const poses = [];
+  for (let s = span.from + offset; s < span.to; s += spacing) {
+    for (const side of sides) {
+      if (random() < skip) continue;
+      poses.push(propPose(course, s, side, gap, 0));
+    }
+  }
+  return poses;
+}
+
+/** Props at roughly the spacing, each spot picking one choice by weight (kit null = leave the spot empty). */
+function scatter(course, span, random, { spacing, sides, choices }) {
+  const posesByKit = new Map();
+  for (let s = span.from + spacing * random(); s < span.to; s += spacing * (0.8 + 0.4 * random())) {
+    for (const side of sides) {
+      const choice = pickByWeight(choices, random());
+      if (!choice.kit) continue;
+      const gap = choice.gap[0] + random() * (choice.gap[1] - choice.gap[0]);
+      if (!posesByKit.has(choice.kit)) posesByKit.set(choice.kit, []);
+      posesByKit.get(choice.kit).push(propPose(course, s, side, gap, choice.y ?? 0, 0.85 + 0.3 * random()));
+    }
+  }
+  return [...posesByKit.entries()];
+}
+
+// "scarecrows in the way": standing on the road itself, so the driver has to steer round them
+function scarecrowsOnRoad(course, span, random) {
+  const poses = [];
+  for (let s = span.from + 60; s < span.to - 20; s += 90 + 60 * random()) {
+    const pose = poseAt(course, s, (random() * 2 - 1) * SCARECROW_REACH);
+    poses.push({ x: pose.x, y: 0, z: pose.z, yaw: pose.heading, scale: 1 });
+  }
+  return poses;
+}
+
+function cropRows(course, span, random) {
+  const poses = [];
+  for (let gap = 2; gap <= SIDE_GROUND - 2; gap += 2.5) {
+    poses.push(...line(course, span, random, { spacing: 3, offset: random() * 3, sides: [1, -1], gap, skip: 0.1 }));
+  }
+  return poses;
+}
+
+function pickByWeight(choices, roll) {
+  let total = 0;
+  for (const choice of choices) {
+    total += choice.weight;
+    if (roll < total) return choice;
+  }
+  return choices[choices.length - 1];
+}
+
+// faces the road: a prop's +x side points at the road (props on the right are turned round)
+function propPose(course, s, side, gap, y, scale = 1) {
+  const lateral = side === 0 ? 0 : side * (roadWidthAt(course, s) / 2 + gap);
+  const pose = poseAt(course, s, lateral);
+  return { x: pose.x, y, z: pose.z, yaw: pose.heading + (side < 0 ? Math.PI : 0), scale };
+}

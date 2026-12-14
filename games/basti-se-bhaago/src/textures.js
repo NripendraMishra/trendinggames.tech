@@ -1,6 +1,7 @@
 // Small pixel textures drawn in code (no image files): a base colour with per-pixel noise, shown with no
 // smoothing and no mipmaps, like the PS1 (far textures shimmer, which is part of the look).
 import * as THREE from 'three';
+import { seededRandom } from './random.js';
 
 const SIZE = 32; // pixels per side
 
@@ -31,11 +32,3 @@ function channel(value, shade) {
   return Math.round(Math.min(1, value * shade) * 255);
 }
 
-// the same seed gives the same texture every visit (repeatable screenshots)
-function seededRandom(seed) {
-  let state = seed >>> 0 || 1;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
