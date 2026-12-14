@@ -71,6 +71,7 @@ Research date: 26 Nov 2026. All 7 ideas are original concepts. They use common g
 ### Basti Se Bhaago: Haunted Village Escape
 - **Story:** At night a car is trapped in a haunted village (basti). A chudail chases it. Reach the highway to escape.
 - **Camera:** First person from the driver's seat: dashboard, windshield and a rear-view mirror.
+- **Look / tech:** PS1 style in Three.js: low-res render (about 320×240) scaled up, vertex snapping, affine textures, nearest-filter textures, reduced colours with dithering, fog and a short draw distance.
 - **Controls:** The car drives forward on its own. Steer left / right, brake for tight turns, boost for speed (boost drains the headlight battery).
 - **Levels (each with its own hazard):**
   1. Basti: narrow lanes, goats, empty swings, windows lit by diyas
@@ -85,7 +86,7 @@ Research date: 26 Nov 2026. All 7 ideas are original concepts. They use common g
 - **Fear tools:** Darkness and fog, flickering lights, sound (silence, whispers, radio static, temple bell, heartbeat), rear-mirror appearances, handprints on the windshield, dashboard needles going wild, vignette and grain. Indian folklore: backward feet, threads on a peepal tree, swings moving on their own.
 - **Normal version:** The same village by day. Same levels, no chudail or scares, a race against a timer.
 - **Trend:** Car games are 10% of all US Poki plays (see Tractor Haul). Desi horror sets it apart on international portals.
-- **Effort:** Large (first-person 3D voxel, 6 levels, chase AI, sound design).
+- **Effort:** Large (first-person 3D PS1-style low-poly, 6 levels, chase AI, sound design).
 
 ## Genres to avoid (saturated or declining)
 Match-3, blast, generic endless runner, generic .io arena, plain dress-up, word, hidden objects.
