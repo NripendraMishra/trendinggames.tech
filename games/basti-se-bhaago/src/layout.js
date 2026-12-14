@@ -3,15 +3,22 @@
 // Node checks can build both. Seeded, so the village is the same on every visit.
 import { seededRandom } from './random.js';
 import { poseAt, roadWidthAt } from './course.js';
+import { createDetours, isInDetour } from './detours.js';
 
 export const SIDE_GROUND = 30; // metres of textured ground beside the road (crops fill it in the khet)
 const SCARECROW_REACH = 1.2; // metres either side of the centre line a scarecrow may stand: always one way past
+const POTHOLE_EDGE = 0.8; // metres a pothole keeps from the road edge
 
 /** Returns [{ kit, poses: [{ x, y, z, yaw, scale }] }] for the whole course. */
 export function createLayout(course) {
-  const layout = [];
+  const { detours, props } = createDetours(course);
+  const layout = [...props];
   course.levels.forEach((level, levelIndex) => {
-    const span = { from: course.levelStarts[levelIndex], to: course.levelStarts[levelIndex + 1] ?? course.length };
+    const span = {
+      from: course.levelStarts[levelIndex],
+      to: course.levelStarts[levelIndex + 1] ?? course.length,
+      isFree: (s) => !isInDetour(detours, s), // the detours bring their own walls
+    };
     const random = seededRandom(101 + levelIndex);
     for (const [kit, poses] of PROPS[level.id](course, span, random)) {
       if (poses.length) layout.push({ kit, poses });
@@ -22,6 +29,7 @@ export function createLayout(course) {
 
 const PROPS = {
   basti: (course, span, random) => [
+    ['pothole', potholes(course, span, random)],
     ...scatter(course, span, random, {
       spacing: 11,
       sides: [1, -1],
@@ -34,6 +42,7 @@ const PROPS = {
     ...scatter(course, span, random, { spacing: 25, sides: [1, -1], choices: [{ kit: 'peepal', weight: 1, gap: [12, 20] }] }),
   ],
   khet: (course, span, random) => [
+    ['pothole', potholes(course, span, random)],
     ['crop', cropRows(course, span, random)],
     ['scarecrow', scarecrowsOnRoad(course, span, random)],
     ...scatter(course, span, random, {
@@ -47,6 +56,7 @@ const PROPS = {
     }),
   ],
   shamshaan: (course, span, random) => [
+    ['pothole', potholes(course, span, random)],
     ['wall', line(course, span, random, { spacing: 4.2, sides: [1, -1], gap: 2.5, skip: 0.2 })],
     ...scatter(course, span, random, {
       spacing: 16,
@@ -59,6 +69,8 @@ const PROPS = {
     }),
   ],
   nadi: (course, span, random) => [
+    ['pothole', potholes(course, span, random)],
+    ['mud', line(course, span, random, { spacing: 90, offset: 40, sides: [0], skip: 0.2 })],
     ...scatter(course, span, random, { spacing: 4, sides: [1], choices: [{ kit: 'reeds', weight: 1, gap: [1.5, 6], y: -1.5 }] }),
     ...scatter(course, span, random, {
       spacing: 14,
@@ -88,6 +100,7 @@ const PROPS = {
 function line(course, span, random, { spacing, sides, gap = 0, skip = 0, offset = 0 }) {
   const poses = [];
   for (let s = span.from + offset; s < span.to; s += spacing) {
+    if (!span.isFree(s)) continue;
     for (const side of sides) {
       if (random() < skip) continue;
       poses.push(propPose(course, s, side, gap, 0));
@@ -100,6 +113,7 @@ function line(course, span, random, { spacing, sides, gap = 0, skip = 0, offset 
 function scatter(course, span, random, { spacing, sides, choices }) {
   const posesByKit = new Map();
   for (let s = span.from + spacing * random(); s < span.to; s += spacing * (0.8 + 0.4 * random())) {
+    if (!span.isFree(s)) continue;
     for (const side of sides) {
       const choice = pickByWeight(choices, random());
       if (!choice.kit) continue;
@@ -115,8 +129,21 @@ function scatter(course, span, random, { spacing, sides, choices }) {
 function scarecrowsOnRoad(course, span, random) {
   const poses = [];
   for (let s = span.from + 60; s < span.to - 20; s += 90 + 60 * random()) {
+    if (!span.isFree(s)) continue;
     const pose = poseAt(course, s, (random() * 2 - 1) * SCARECROW_REACH);
     poses.push({ x: pose.x, y: 0, z: pose.z, yaw: pose.heading, scale: 1 });
+  }
+  return poses;
+}
+
+// the tarmac has broken through to the earth here and there
+function potholes(course, span, random) {
+  const poses = [];
+  for (let s = span.from + 30 * random(); s < span.to; s += 15 + 30 * random()) {
+    if (!span.isFree(s)) continue;
+    const reach = roadWidthAt(course, s) / 2 - POTHOLE_EDGE;
+    const pose = poseAt(course, s, (random() * 2 - 1) * reach);
+    poses.push({ x: pose.x, y: 0, z: pose.z, yaw: random() * Math.PI, scale: 0.7 + 0.6 * random() });
   }
   return poses;
 }

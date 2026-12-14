@@ -9,28 +9,51 @@ export const CAR = {
   offRoadSpeed: 7, // m/s: the most the car does off the road, boost or not
   acceleration: 6, // m/s², speeding up and easing back from a boost
   braking: 14, // m/s², slowing down with the brake held
-  turnRate: 0.9, // rad/s at cruise speed or faster (1.3 felt too twitchy); a 40 m bend needs 0.35 at cruise
+  turnRate: 0.9, // rad/s at most (1.3 felt too twitchy); a 40 m bend needs 0.35 at cruise
+  // the tightest circle the car turns in: like a real car, a slow car turns sharper, so braking is how the
+  // galis' 90° corners are taken (turn rate = speed / radius, up to turnRate: from about 4.5 m/s)
+  minTurnRadius: 5,
+  // at least this turn rate at any speed: after a crash the car is almost stopped and must still be able to
+  // steer away from the wall
+  minTurnRate: 0.3,
   steerResponse: 6, // per second: how fast the wheel follows the key, so a key press is not a jerk
-  // at least this share of the turn rate at any speed: after a crash the car is almost stopped and must still
-  // be able to steer away from the wall
-  minTurnShare: 0.35,
   bounce: 0.3, // share of the impact speed the car rolls back with after a hit
   damagePerImpact: 2, // damage points per m/s of impact: head-on at cruise = 28, at boost = 44
   scrapeSpeed: 1.5, // m/s: impacts below this are scrapes (no damage, no bounce)
   maxDamage: 100,
+  potholeSlowdown: 2, // m/s lost in a pothole
+  potholeJolt: 3, // how hard a pothole shakes the driver, in the same m/s as a crash's impact
+  mudGrip: 0.5, // share of the steering left on mud
+  // m/s the car slides sideways on mud, to the left: mud is only on the nadi road, where the river is on the left
+  mudSlide: 1.2,
 };
 
 export function createCar(x, z) {
   return { x, z, heading: 0, speed: CAR.cruiseSpeed, steer: 0, damage: 0 };
 }
 
-/** controls: { steer: -1..1 (+1 = left), isBraking, isBoosting }. dt in seconds. isOffRoad: off the road surface. */
-export function stepCar(car, controls, dt, isOffRoad) {
-  car.speed = approach(car.speed, targetSpeed(controls, isOffRoad), (controls.isBraking ? CAR.braking : CAR.acceleration) * dt);
+/**
+ * controls: { steer: -1..1 (+1 = left), isBraking, isBoosting }. dt in seconds.
+ * ground: { isOffRoad: off the road surface, isOnMud }.
+ */
+export function stepCar(car, controls, dt, ground) {
+  car.speed = approach(car.speed, targetSpeed(controls, ground.isOffRoad), (controls.isBraking ? CAR.braking : CAR.acceleration) * dt);
   car.steer = approach(car.steer, controls.steer, CAR.steerResponse * dt);
-  car.heading += car.steer * CAR.turnRate * turnShare(car.speed) * dt;
+  const grip = ground.isOnMud ? CAR.mudGrip : 1;
+  car.heading += car.steer * turnRateAt(car.speed) * grip * dt;
   car.x -= Math.sin(car.heading) * car.speed * dt;
   car.z -= Math.cos(car.heading) * car.speed * dt;
+  if (ground.isOnMud) {
+    // the car's left is (-cos, +sin) of the heading
+    car.x -= Math.cos(car.heading) * CAR.mudSlide * dt;
+    car.z += Math.sin(car.heading) * CAR.mudSlide * dt;
+  }
+}
+
+/** The front wheels drop into a pothole: the car loses some speed. Returns how hard it shakes the driver. */
+export function hitPothole(car) {
+  car.speed = Math.max(Math.min(car.speed, CAR.brakeSpeed), car.speed - CAR.potholeSlowdown);
+  return CAR.potholeJolt;
 }
 
 /**
@@ -51,10 +74,10 @@ export function applyHit(car, normal) {
   return impact;
 }
 
-// slower = turns less, like a real car's turning circle at low speed; reversing turns the other way
-function turnShare(speed) {
-  const share = Math.max(CAR.minTurnShare, Math.min(1, Math.abs(speed) / CAR.cruiseSpeed));
-  return speed < 0 ? -share : share;
+// rad/s at full steer: speed / turning radius, capped; reversing turns the other way
+function turnRateAt(speed) {
+  const rate = Math.max(CAR.minTurnRate, Math.min(CAR.turnRate, Math.abs(speed) / CAR.minTurnRadius));
+  return speed < 0 ? -rate : rate;
 }
 
 function targetSpeed(controls, isOffRoad) {

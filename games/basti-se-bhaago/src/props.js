@@ -105,6 +105,60 @@ export function createKits() {
         [box(3.6, 1.4, 0.1), '#2e6a3a', [0, 3.3, 0]], // faces the oncoming driver
       ]),
     },
+    // ---- what blocks the road: lying across it (along local x) ----
+    fallenTree: {
+      solid: kit([
+        [new THREE.CylinderGeometry(0.3, 0.42, 8, 6), '#4a3a2a', [0, 0.4, 0], [0, 0, Math.PI / 2]],
+        [box(0.15, 1.8, 0.15), '#4a3a2a', [-1.5, 1.1, 0.3], [0.4, 0, 0.3]],
+        [box(0.15, 1.5, 0.15), '#4a3a2a', [1.2, 1.0, -0.3], [-0.5, 0, -0.2]],
+        [new THREE.IcosahedronGeometry(1.4, 0), LEAVES, [3.3, 1.2, 0.2]],
+        [new THREE.IcosahedronGeometry(1.0, 0), LEAVES, [2.2, 1.5, -0.5]],
+        [box(1.0, 0.9, 1.1), '#5a4632', [-4.1, 0.4, 0]], // the torn-up root end
+      ]),
+    },
+    bailgadi: {
+      // an overturned bullock cart: the bed on its side, one wheel up in the air, the yoke pole on the ground
+      solid: kit([
+        [box(3.2, 1.4, 0.15), WOOD, [0, 0.7, 0.5]],
+        [box(3.2, 0.12, 1.2), WOOD, [0, 0.06, -0.1]],
+        [new THREE.CylinderGeometry(0.75, 0.75, 0.12, 8), '#4a3424', [-1.1, 0.75, 0.75], [Math.PI / 2, 0, 0]],
+        [new THREE.CylinderGeometry(0.75, 0.75, 0.12, 8), '#4a3424', [1.0, 1.5, 0.1], [0.2, 0, 0]],
+        [box(0.12, 0.12, 2.4), WOOD, [0.4, 0.1, -1.2], [0, 0.4, 0]],
+      ]),
+    },
+    malba: {
+      // rubble: a broken wall's bricks in a heap
+      solid: kit([
+        [new THREE.ConeGeometry(1.6, 1.2, 6), '#7a6e62', [0, 0.6, 0]],
+        [box(0.5, 0.25, 0.25), '#8a4a3a', [0.6, 0.9, 0.3], [0, 0.4, 0.3]],
+        [box(0.5, 0.25, 0.25), '#8a4a3a', [-0.5, 0.7, -0.6], [0.2, 1.1, 0]],
+        [box(1.1, 0.6, 0.3), '#7a5a4a', [-0.3, 0.9, 0.5], [0.3, 0.2, 0.5]],
+        [box(0.5, 0.25, 0.25), '#8a4a3a', [1.2, 0.2, -0.4], [0, 0.8, 0]],
+      ]),
+    },
+    // the hint: a clay lamp on a short post at the mouth of the gali that leads on
+    diya: {
+      solid: kit([
+        [box(0.12, 0.9, 0.12), '#5a4632', [0, 0.45, 0]],
+        [new THREE.CylinderGeometry(0.16, 0.1, 0.1, 6), '#a85a32', [0, 0.95, 0]],
+      ]),
+      glow: kit([[new THREE.ConeGeometry(0.1, 0.3, 4), THEME.flame, [0, 1.15, 0]]]),
+    },
+    // ---- flat on the road ----
+    pothole: {
+      solid: kit([
+        [new THREE.CylinderGeometry(0.6, 0.6, 0.03, 7), '#2a221c', [0, 0.012, 0]],
+        [box(0.3, 0.05, 0.2), '#5e5650', [0.65, 0.02, 0.1], [0, 0.5, 0]], // broken edge chunks
+        [box(0.2, 0.05, 0.25), '#5e5650', [-0.4, 0.02, 0.55], [0, 1.2, 0]],
+      ]),
+    },
+    mud: {
+      solid: kit([
+        [box(5.2, 0.03, 14), '#3c2e20', [0, 0.012, 0]],
+        [box(1.6, 0.03, 2.4), '#2a2a2e', [-0.8, 0.02, -3], [0, 0.3, 0]], // standing water
+        [box(1.2, 0.03, 1.8), '#2a2a2e', [1.1, 0.02, 3.5], [0, -0.4, 0]],
+      ]),
+    },
   };
 }
 

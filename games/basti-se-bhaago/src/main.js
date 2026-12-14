@@ -1,11 +1,12 @@
-// Core steps 1-5b: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
+// Core steps 1-5c: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
 // driven from the driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer, damage meter and a
-// rear mirror. The car crashes into the props and takes damage. Detours and the chase are built on top of this.
+// rear mirror. The car crashes into the props and takes damage; the road is broken (potholes, mud by the river)
+// and blocked in places, with galis round the blocks. The chase is built on top of this.
 import './style.css';
 import * as THREE from 'three';
 import { THEME } from './theme.js';
 import { createPs1Screen } from './ps1-screen.js';
-import { createCar, stepCar, applyHit } from './car.js';
+import { createCar, stepCar, applyHit, hitPothole } from './car.js';
 import { readControls } from './input.js';
 import { createCockpit, INTERIOR_LAYER } from './cockpit.js';
 import { createRearMirror } from './rear-mirror.js';
@@ -13,7 +14,7 @@ import { createDriverHead } from './driver-head.js';
 import { createCourse, locate, poseAt, roadWidthAt, levelIndexAt } from './course.js';
 import { createScenery, LEVEL_LOOKS } from './scenery.js';
 import { createLayout } from './layout.js';
-import { createColliders, pushOutOfProps } from './collisions.js';
+import { createColliders, pushOutOfProps, surfaceUnder } from './collisions.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
@@ -43,6 +44,7 @@ const car = createCar(startPose.x, startPose.z);
 car.heading = startPose.heading;
 let carOnCourse = locate(course, car.x, car.z, startDistance);
 let fogScale = 1;
+let lastPothole = null; // a pothole shakes the car once, as the wheels drop in
 const carRig = new THREE.Group(); // the car's own space: follows the car, holds the cockpit, mirror and head
 const cockpit = createCockpit(ps1Screen.resolution);
 const rearMirror = createRearMirror(ps1Screen.resolution);
@@ -59,6 +61,12 @@ function testStartDistance() {
 
 function isOffRoad() {
   return Math.abs(carOnCourse.lateral) > roadWidthAt(course, carOnCourse.s) / 2;
+}
+
+// pothole: the one under the front wheels, or null. It slows and shakes the car as the wheels drop in.
+function dropIntoPothole(pothole) {
+  if (pothole && pothole !== lastPothole) driverHead.jolt(hitPothole(car));
+  lastPothole = pothole;
 }
 
 function collide() {
@@ -97,7 +105,9 @@ function frame(now) {
   last = now;
   const controls = readControls();
   while (unsteppedTime >= DT) {
-    stepCar(car, controls, DT, isOffRoad());
+    const surface = surfaceUnder(colliders, car);
+    dropIntoPothole(surface.pothole);
+    stepCar(car, controls, DT, { isOffRoad: isOffRoad(), isOnMud: surface.isOnMud });
     collide();
     carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
     unsteppedTime -= DT;

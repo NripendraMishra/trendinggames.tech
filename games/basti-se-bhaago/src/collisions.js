@@ -1,4 +1,4 @@
-// Collisions between the car and the props. Plain logic, no Three.js or DOM (the game and the Node checks use it).
+// Collisions between the car and the props, and what the front wheels are on (a pothole, mud). Plain logic, no Three.js or DOM (the game and the Node checks use it).
 // Seen from above: each solid prop is a box on the ground (turned with the prop), the car is two circles,
 // one over the front wheels and one over the back. Props are kept in a grid of cells so a step only tests
 // the few near the car.
@@ -20,27 +20,36 @@ const FOOTPRINTS = {
   railingBar: [0.06, 1],
   lamp: [0.1, 0.1],
   sign: [1.5, 0.1],
+  // the road blocks: across the road (local x)
+  fallenTree: [4, 0.4],
+  bailgadi: [1.7, 1],
+  malba: [1.5, 1.2],
+};
+
+// Flat things on the road the car drives over: half sizes like FOOTPRINTS (a pothole is round: [radius]).
+const SURFACES = {
+  pothole: [0.55],
+  mud: [2.6, 7],
 };
 
 const CELL = 10; // metres
 const CAR_RADIUS = 0.85; // the car is about 1.7 m wide
 const CAR_CIRCLES = [-1.7, 0.5]; // metres along the car from the driver's eye (-z = forward): front and back
 
-/** layout: from createLayout. Returns the world the car collides with. */
+/** layout: from createLayout. Returns the world the car collides with and drives over. */
 export function createColliders(layout) {
   const cells = new Map();
+  const potholes = [];
+  const mudPatches = [];
   for (const { kit, poses } of layout) {
+    if (kit === 'pothole') {
+      for (const pose of poses) potholes.push({ x: pose.x, z: pose.z, radius: SURFACES.pothole[0] * pose.scale });
+    }
+    if (kit === 'mud') for (const pose of poses) mudPatches.push(orientedBox(pose, SURFACES.mud));
     const footprint = FOOTPRINTS[kit];
     if (!footprint) continue;
     for (const pose of poses) {
-      const collider = {
-        x: pose.x,
-        z: pose.z,
-        cos: Math.cos(pose.yaw),
-        sin: Math.sin(pose.yaw),
-        halfX: footprint[0] * pose.scale,
-        halfZ: footprint[1] * pose.scale,
-      };
+      const collider = orientedBox(pose, footprint);
       const reach = Math.hypot(collider.halfX, collider.halfZ);
       forEachCell(pose.x - reach, pose.z - reach, pose.x + reach, pose.z + reach, (key) => {
         if (!cells.has(key)) cells.set(key, []);
@@ -48,7 +57,20 @@ export function createColliders(layout) {
       });
     }
   }
-  return { cells };
+  return { cells, potholes, mudPatches };
+}
+
+/**
+ * What the front wheels are on: { pothole: the pothole they are in or null, isOnMud }.
+ * A plain list scan: a level has a few dozen potholes and patches.
+ */
+export function surfaceUnder(world, car) {
+  // the front circle's centre (CAR_CIRCLES[0] is negative: ahead of the eye)
+  const x = car.x + Math.sin(car.heading) * CAR_CIRCLES[0];
+  const z = car.z + Math.cos(car.heading) * CAR_CIRCLES[0];
+  const pothole = world.potholes.find((hole) => Math.hypot(x - hole.x, z - hole.z) < hole.radius) ?? null;
+  const isOnMud = world.mudPatches.some((patch) => isInsideBox(x, z, patch));
+  return { pothole, isOnMud };
 }
 
 /**
@@ -84,6 +106,23 @@ function nearbyColliders(world, x, z) {
     for (const collider of world.cells.get(key) ?? []) found.add(collider);
   });
   return found;
+}
+
+function orientedBox(pose, halfSize) {
+  return {
+    x: pose.x,
+    z: pose.z,
+    cos: Math.cos(pose.yaw),
+    sin: Math.sin(pose.yaw),
+    halfX: halfSize[0] * pose.scale,
+    halfZ: halfSize[1] * pose.scale,
+  };
+}
+
+function isInsideBox(x, z, box) {
+  const dx = x - box.x;
+  const dz = z - box.z;
+  return Math.abs(box.cos * dx - box.sin * dz) <= box.halfX && Math.abs(box.sin * dx + box.cos * dz) <= box.halfZ;
 }
 
 // The smallest move that takes the circle out of the box, or null if they do not overlap.
