@@ -50,6 +50,12 @@ const BUILDERS = {
     add(extrude(1, 0.14), makeMaterial('#ffffff'));
     add(extrude(0.76, 0.22), makeMaterial('#16b862'));
   },
+  repair(add) {
+    add(new RoundedBoxGeometry(0.95, 0.72, 0.42, 3, 0.1), makeMaterial('#ffffff'));
+    add(new THREE.BoxGeometry(0.46, 0.15, 0.48), makeMaterial('#12b85c'));
+    add(new THREE.BoxGeometry(0.15, 0.46, 0.48), makeMaterial('#12b85c'));
+    add(new THREE.TorusGeometry(0.15, 0.045, 8, 14, Math.PI).translate(0, 0.35, 0), makeMaterial('#2b3350'));
+  },
   jackpot(add) {
     add(new RoundedBoxGeometry(0.75, 0.62, 0.75, 3, 0.1), makeMaterial('#ffd23f', { metalness: 0.3, roughness: 0.3 }));
     add(new THREE.BoxGeometry(0.16, 0.64, 0.78), makeMaterial('#ff3d6e'));

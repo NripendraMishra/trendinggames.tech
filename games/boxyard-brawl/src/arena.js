@@ -27,6 +27,7 @@ const BOXES = [
   { x: 33, z: 23.2, items: ['tyre'] }, // in the nook of the L
   { x: 22, z: 32, items: ['shield'] }, // inside the open container
   { x: 55, z: 50, items: ['paint', 'nitro'] },
+  { x: 56, z: 33, items: ['repair'] }, // the best hidden lane, walled on both sides
 ];
 // on the two roofs the ramps point at: only a jump gets there
 const ROOF_BOXES = [{ x: 2, z: 44 }, { x: -2, z: -44 }].map((spot) => ({ ...spot, y: CONTAINER.height, item: 'jackpot' }));

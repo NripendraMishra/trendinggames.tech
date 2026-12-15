@@ -1,10 +1,12 @@
-// Steps 1-2: a car in the container yard, power-ups to pick up and throw, and four parked cars to throw them at.
+// Steps 1-3: a car in the container yard, power-ups to throw, damage, healing and wrecks, and four parked cars, one of
+// which throws back.
 // The simulation (world.js and below) runs in fixed steps and knows nothing of the screen; this file feeds it
 // the keys and the mouse and draws the result.
 import './style.css';
 import * as THREE from 'three';
 import { createArena } from './arena.js';
 import { createWorld, stepWorld, othersOf } from './world.js';
+import { isWrecked } from './fighter.js';
 import { resetCar, forwardSpeed, CAR } from './car.js';
 import { isThrown } from './items.js';
 import { helpAim, previewPath } from './aim.js';
@@ -21,6 +23,10 @@ import { createThrownView } from './thrown-view.js';
 import { createAimView } from './aim-view.js';
 import { drawItemIcons } from './item-models.js';
 import { createHud } from './hud.js';
+import { createHealthHud } from './health-hud.js';
+import { createCarLabels } from './car-labels.js';
+import { createDamageEffects } from './damage-effects.js';
+import { createSparring } from './sparring.js';
 import { THEME } from './theme.js';
 
 const DT = 1 / 60; // the same fight on every screen's frame rate
@@ -28,7 +34,8 @@ const LONGEST_FRAME = 0.1; // seconds: after a hitch the game slows rather than 
 const SUN = new THREE.Vector3(34, 60, 22); // from the car
 const SHADOW_REACH = 48; // metres round the car that have shadows
 const SHADOW_PIXELS = 2048;
-const SHAKE = { perHit: 0.045, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30 }; // per m/s; m/s; metres
+const SHAKE = { perHit: 0.045, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30, hurtLeast: 0.3, perHealth: 0.018 }; // per m/s; m/s; metres
+const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk round the player's wreck
 const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
 // parked cars to throw at, until the bots come in step 4
@@ -38,6 +45,7 @@ const arena = createArena();
 const world = createWorld(arena, [arena.starts[0], ...PARKED]);
 const player = world.fighters[0];
 let carsBefore = world.fighters.map(({ car }) => ({ ...car })); // the cars one simulation step ago
+const spar = createSparring(arena, world.fighters[1], player);
 let chaseCamera = createChaseCamera(player.car);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
@@ -47,19 +55,22 @@ renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 900);
 const yardView = createYardView(arena);
-const fighterViews = world.fighters.map((fighter, i) =>
-  createFighterView(fighter, i === 0 ? THEME.player : { ...THEME.player, paint: THEME.rivals[i - 1] }));
+const paintOf = ({ id }) => (id === 0 ? THEME.player.paint : THEME.rivals[id - 1]);
+const fighterViews = world.fighters.map((fighter) => createFighterView(fighter, { ...THEME.player, paint: paintOf(fighter) }));
 const carEffects = createCarEffects();
 const fightEffects = createFightEffects();
+const damageEffects = createDamageEffects(paintOf);
 const speedLines = createSpeedLines();
 const boxView = createBoxView(world.boxes);
 const thrownView = createThrownView(world);
 const aimView = createAimView();
 const hud = createHud(drawItemIcons());
+const healthHud = createHealthHud(player);
+const carLabels = createCarLabels(arena, camera, player);
 const sun = createSun();
 scene.add(
   yardView.group, createContainerView(arena), ...fighterViews.map((view) => view.group),
-  carEffects.group, fightEffects.group, boxView.group, thrownView.group, aimView.group,
+  carEffects.group, fightEffects.group, damageEffects.group, boxView.group, thrownView.group, aimView.group,
   new THREE.HemisphereLight(THEME.skyLight, THEME.bounceLight, THEME.ambient), sun, sun.target, camera,
 );
 camera.add(speedLines.mesh); // the lines ride along with the view
@@ -104,15 +115,27 @@ function shakeFromStep() {
     if (event.type === 'burst' && event.item === 'barrel') {
       shakeCamera(chaseCamera, SHAKE.blast * Math.max(0, 1 - Math.hypot(event.x - x, event.z - z) / SHAKE.blastFades));
     }
-    if (event.type === 'hit' && event.fighter === player) shakeCamera(chaseCamera, 0.7);
+    if (event.type === 'hurt' && event.fighter === player) shakeCamera(chaseCamera, SHAKE.hurtLeast + event.amount * SHAKE.perHealth);
+    if (event.type === 'wreck' && event.fighter === player) shakeCamera(chaseCamera, 1);
+  }
+}
+
+/** New cars stand somewhere else: nothing may glide there from the wreck. */
+function noticeNewCars() {
+  for (const { type, fighter } of world.events) {
+    if (type !== 'return') continue;
+    carsBefore[fighter.id] = { ...fighter.car };
+    if (fighter === player) chaseCamera = createChaseCamera(player.car);
   }
 }
 
 function simulate() {
   carsBefore = world.fighters.map(({ car }) => ({ ...car }));
-  stepWorld(world, [{ ...readControls(), ...takeItemPresses(), aim: aimedSpot() }], DT);
+  stepWorld(world, [{ ...readControls(), ...takeItemPresses(), aim: aimedSpot() }, spar(DT)], DT);
+  noticeNewCars();
   carEffects.notice(player.car);
-  fightEffects.notice(world.events);
+  for (const watcher of [fightEffects, damageEffects, healthHud, carLabels]) watcher.notice(world.events);
+  if (world.events.some(({ type, fighter }) => type === 'refuse' && fighter === player)) hud.refuse();
   world.fighters.forEach(({ car }, i) => { if (car.landing > 0) fighterViews[i].land(car.landing); });
   shakeFromStep();
 }
@@ -132,8 +155,11 @@ function placeSun(pose) {
   sun.position.copy(sun.target.position).add(SUN);
 }
 
+/** The wreck lies still for the camera, which circles it slowly instead of spinning along. */
+const wreckPose = (pose) => ({ ...pose, yaw: chaseCamera.yaw + WRECK_ORBIT, turnRate: 0, vx: 0, vz: 0 });
+
 function placeCamera(pose, dt) {
-  const view = stepChaseCamera(chaseCamera, pose, arena, dt);
+  const view = stepChaseCamera(chaseCamera, isWrecked(player) ? wreckPose(pose) : pose, arena, dt);
   camera.position.copy(view.position);
   camera.lookAt(view.target.x, view.target.y, view.target.z);
   camera.rotateZ(view.roll);
@@ -166,6 +192,7 @@ function draw(share, dt) {
   fighterViews.forEach((view, i) => view.show(poses[i], dt));
   carEffects.step(pose, dt);
   fightEffects.step(dt);
+  damageEffects.step(world.fighters, dt);
   boxView.step(dt);
   thrownView.show(share, dt);
   yardView.step(dt);
@@ -174,15 +201,19 @@ function draw(share, dt) {
   placeCamera(pose, dt);
   showAim(pose, dt);
   hud.show(player);
+  healthHud.show(chaseCamera.yaw, dt);
+  carLabels.show(world.fighters, poses, dt);
   renderer.render(scene, camera);
 }
+
+renderer.compile(scene, camera); // hidden things too: the first blast or dent must not make the game stutter
 
 let lastTime = performance.now();
 let unsimulated = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(LONGEST_FRAME, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
-  if (takeResetPress()) {
+  if (takeResetPress() && !isWrecked(player)) {
     resetCar(player.car, arena);
     player.pull = null;
     carsBefore[0] = { ...player.car };

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { forwardSpeed } from './car.js';
+import { createCarDamage, DAMAGE } from './car-damage.js';
 import { mergeMeshes } from './merge-meshes.js';
 import { createSpring } from './spring.js';
 import { THEME } from './theme.js';
@@ -10,6 +11,9 @@ const WHEEL = { radius: 0.48, width: 0.42, x: 0.86, front: 1.05, back: -1.05, tu
 // how far the body moves on its springs: radians per m/s² of push, and metres of dip per m/s of landing
 const WEIGHT = { lean: 0.0052, maxLean: 0.2, dive: 0.0055, maxDive: 0.1, landingDip: 0.28, maxDip: 0.2 };
 const DRIFT_COUNTER_STEER = 0.55; // radians the front wheels point back along the slide
+
+const BUMPER = { hinge: 0.8, hangs: 0.24, rattle: 0.07 }; // metres from the middle; radians
+const WRECK_SINK = 0.3; // metres the body drops with its wheels gone
 
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
@@ -25,6 +29,16 @@ function createWheel(colours) {
   );
   wheel.add(tyre, hub);
   return wheel;
+}
+
+/** The front bumper, hung at one end so that it can come half off. */
+function createBumper(colours) {
+  const bumper = new THREE.Mesh(
+    new RoundedBoxGeometry(1.7, 0.26, 0.3, 3, 0.12).translate(-BUMPER.hinge, 0, 0),
+    new THREE.MeshStandardMaterial({ color: colours.trim, roughness: 0.6 }),
+  );
+  bumper.position.set(BUMPER.hinge, 0.5, 1.6);
+  return bumper;
 }
 
 function createBody(colours) {
@@ -48,7 +62,6 @@ function createBody(colours) {
   add(box(1.3, 0.2, 1.3, 0.1), paint, 0, 1.5, -0.2);
   add(box(0.4, 0.05, 1.0, 0.02), stripe, 0, 1.02, 1.0);
   add(box(0.4, 0.05, 1.1, 0.02), stripe, 0, 1.6, -0.2);
-  add(box(1.7, 0.26, 0.3, 0.12), trim, 0, 0.5, 1.6);
   add(box(1.7, 0.26, 0.3, 0.12), trim, 0, 0.5, -1.6);
   add(box(1.6, 0.09, 0.42, 0.04), stripe, 0, 1.42, -1.5); // spoiler
   for (const side of [-1, 1]) {
@@ -82,6 +95,9 @@ export function createCarView(colours) {
   const group = new THREE.Group();
   group.rotation.order = 'YXZ'; // yaw first, then the tilt of the ground under it
   const body = createBody(colours);
+  const panels = [...body.children];
+  const bumper = createBumper(colours);
+  body.add(bumper);
   group.add(body);
   const wheels = [];
   for (const z of [WHEEL.front, WHEEL.back]) {
@@ -93,7 +109,13 @@ export function createCarView(colours) {
       group.add(wheel);
     }
   }
-  group.traverse((part) => { part.castShadow = true; });
+  const parts = [];
+  group.traverse((part) => {
+    part.castShadow = true;
+    if (part.isMesh) parts.push(part);
+  });
+  const wearDamage = createCarDamage(body, panels, parts);
+  let damage = DAMAGE.none;
   const flames = createFlames();
   body.add(flames);
   const lean = createSpring(130, 13);
@@ -108,7 +130,9 @@ export function createCarView(colours) {
     lastSpeed = speed;
     body.rotation.z = lean.step(clamp(pose.turnRate * speed * WEIGHT.lean, WEIGHT.maxLean), dt); // out of the bend
     body.rotation.x = dive.step(clamp(-push * WEIGHT.dive, WEIGHT.maxDive), dt); // nose up on power, down on the brakes
-    body.position.y = clamp(bounce.step(0, dt), WEIGHT.maxDip);
+    body.position.y = clamp(bounce.step(0, dt), WEIGHT.maxDip) - (damage === DAMAGE.wreck ? WRECK_SINK : 0);
+    const rattle = Math.sin(time * 31) * BUMPER.rattle * Math.min(1, Math.abs(speed) / 10);
+    bumper.rotation.z = damage === DAMAGE.broken ? BUMPER.hangs + rattle : 0;
   }
 
   function burn(pose, dt) {
@@ -121,6 +145,14 @@ export function createCarView(colours) {
     group,
     /** The car came down at this many m/s: the body sinks on its springs. */
     land(strength) { bounce.speed -= strength * WEIGHT.landingDip; },
+    /** level: one of DAMAGE. */
+    showDamage(level) {
+      if (level === damage) return;
+      damage = level;
+      wearDamage(level);
+      bumper.visible = level !== DAMAGE.wreck;
+      wheels.forEach((wheel, i) => { wheel.visible = level !== DAMAGE.wreck || i === 0; }); // the others fly off
+    },
     /** pose: the car as it stands in this frame, between two simulation steps. */
     show(pose, dt) {
       const speed = forwardSpeed(pose);

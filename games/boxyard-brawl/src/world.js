@@ -1,14 +1,15 @@
 // The whole fight, one fixed step at a time: cars, boxes and everything in the air. No drawing and no keyboard:
 // it takes each fighter's controls and leaves a list of what happened for the screen (and later the sound).
-import { stepCar, bodyCircles, CAR } from './car.js';
-import { bumpCars } from './contacts.js';
-import { createFighter, stepFighter, takeItem, spendItem, swapItems, blockHit, knockFighter } from './fighter.js';
+import { stepCar, CAR } from './car.js';
+import { createFighter, stepFighter, takeItem, spendItem, swapItems, isWrecked, replaceCar } from './fighter.js';
+import { canHeal, startHealing } from './health.js';
+import { isTouching, strike, burst, bumpAll } from './hits.js';
 import { launch, stepFlight } from './flight.js';
 import { helpAim } from './aim.js';
 import { ITEMS } from './items.js';
 
 export const BOX = { reach: 2, returnsAfter: 8 }; // metres, seconds
-const BLAST_EDGE = 0.45; // share of the knock left at the edge of a blast
+const WRECK_DRAG = 3; // per second: without its wheels a wreck scrapes to a halt
 const IDLE = { throttle: 0, steer: 0, isDrifting: false };
 
 export function createWorld(arena, starts) {
@@ -23,18 +24,24 @@ export function createWorld(arena, starts) {
 }
 
 /** The cars a fighter can aim at. */
-export const othersOf = (world, fighter) => world.fighters.filter((other) => other !== fighter).map((other) => other.car);
+export const othersOf = (world, fighter) => world.fighters.filter((other) => other !== fighter && !isWrecked(other)).map((other) => other.car);
 
 const placeOf = ({ x, y, z }) => ({ x, y, z });
 
 const useOnSelf = {
   nitro(fighter) { fighter.car.boostTime = ITEMS.nitro.boostTime; },
   shield(fighter) { fighter.shieldTime = ITEMS.shield.shieldTime; },
+  repair: startHealing,
 };
 
 function useItem(world, fighter, aim) {
-  const item = spendItem(fighter);
+  const [item] = fighter.items;
   if (!item) return;
+  if (item === 'repair' && !canHeal(fighter)) {
+    world.events.push({ type: 'refuse', fighter }); // kept for when it is needed
+    return;
+  }
+  spendItem(fighter);
   if (useOnSelf[item]) {
     useOnSelf[item](fighter);
     world.events.push({ type: 'use', item, fighter });
@@ -46,12 +53,39 @@ function useItem(world, fighter, aim) {
   world.events.push({ type: 'throw', item, fighter });
 }
 
+/** The start spot with the most room to the nearest other car. */
+function safestStart(world, fighter) {
+  const others = world.fighters.filter((other) => other !== fighter);
+  const roomAt = (start) => Math.min(...others.map(({ car }) => Math.hypot(car.x - start.x, car.z - start.z)));
+  return world.arena.starts.reduce((best, start) => (roomAt(start) > roomAt(best) ? start : best));
+}
+
+function stepWreck(world, fighter, dt) {
+  const { car } = fighter;
+  stepCar(car, IDLE, world.arena, dt);
+  if (car.isGrounded) {
+    const kept = Math.exp(-WRECK_DRAG * dt);
+    car.vx *= kept;
+    car.vz *= kept;
+  }
+  fighter.wreckTime -= dt;
+  if (fighter.wreckTime > 0) return;
+  replaceCar(fighter, safestStart(world, fighter));
+  world.events.push({ type: 'return', fighter });
+}
+
 function driveFighter(world, fighter, controls, dt) {
+  if (isWrecked(fighter)) {
+    stepWreck(world, fighter, dt);
+    return;
+  }
   stepFighter(fighter, world.arena, dt);
   stepCar(fighter.car, controls, world.arena, dt);
   if (controls.isSwapping) swapItems(fighter);
   if (controls.isUsing) useItem(world, fighter, controls.aim);
 }
+
+const isAtBox = (car, box) => Math.hypot(car.x - box.x, car.z - box.z) < BOX.reach && Math.abs(car.y - box.y) < CAR.height;
 
 function stepBoxes(world, dt) {
   for (const box of world.boxes) {
@@ -59,60 +93,10 @@ function stepBoxes(world, dt) {
       box.waits = Math.max(0, box.waits - dt);
       continue;
     }
-    const taker = world.fighters.find(({ car }) =>
-      Math.hypot(car.x - box.x, car.z - box.z) < BOX.reach && Math.abs(car.y - box.y) < CAR.height);
+    const taker = world.fighters.find((fighter) => !isWrecked(fighter) && isAtBox(fighter.car, box));
     if (!taker || !takeItem(taker, box.item)) continue;
-    box.waits = BOX.returnsAfter;
+    box.waits = ITEMS[box.item]?.returnsAfter ?? BOX.returnsAfter;
     world.events.push({ type: 'pickup', box, fighter: taker });
-  }
-}
-
-function isTouching(thrown, car) {
-  const { radius } = ITEMS[thrown.item];
-  if (thrown.y + radius < car.y || thrown.y - radius > car.y + CAR.height) return false;
-  return bodyCircles(car).some((circle) => Math.hypot(circle.x - thrown.x, circle.z - thrown.z) < radius + CAR.radius);
-}
-
-/** What each rolling thing does to the car it runs into. */
-const strikeCar = {
-  tyre(thrown, target) {
-    const speed = Math.hypot(thrown.vx, thrown.vz) || 1;
-    knockFighter(target, 'tyre', { x: thrown.vx / speed, z: thrown.vz / speed }, 1);
-  },
-  magnet(thrown, target) { target.pull = { by: thrown.owner, time: ITEMS.magnet.pullTime }; },
-};
-
-/** What each lobbed thing does to a car caught in its burst; nearness is 1 at the middle, 0 at the edge. */
-const burstOnCar = {
-  barrel(target, direction, nearness) {
-    knockFighter(target, 'barrel', direction, BLAST_EDGE + (1 - BLAST_EDGE) * nearness);
-  },
-  paint(target) { target.paintTime = ITEMS.paint.paintTime; },
-};
-
-/** Lands a hit on a fighter unless a shield is in the way. */
-function hitFighter(world, thrown, fighter, applyHit) {
-  if (blockHit(fighter)) {
-    world.events.push({ type: 'block', fighter });
-    return;
-  }
-  applyHit();
-  world.events.push({ type: 'hit', item: thrown.item, fighter, by: thrown.owner });
-}
-
-function burst(world, thrown) {
-  const { item } = thrown;
-  const { reach, radius } = ITEMS[item];
-  world.events.push({ type: 'burst', item, ...placeOf(thrown) });
-  for (const fighter of world.fighters) {
-    const { car } = fighter;
-    const x = car.x - thrown.x;
-    const z = car.z - thrown.z;
-    const flat = Math.hypot(x, z);
-    const distance = Math.hypot(flat, car.y - (thrown.y - radius));
-    if (distance > reach) continue;
-    const direction = flat > 0.01 ? { x: x / flat, z: z / flat } : { x: 1, z: 0 };
-    hitFighter(world, thrown, fighter, () => burstOnCar[item](fighter, direction, 1 - distance / reach));
   }
 }
 
@@ -123,21 +107,12 @@ function stepThrown(world, dt) {
     if (stepFlight(thrown, world.arena, dt)) world.events.push({ type: 'bounce', item: thrown.item, ...placeOf(thrown) });
     const target = world.fighters.find((fighter) => fighter !== thrown.owner && isTouching(thrown, fighter.car));
     if (target) thrown.isDone = true;
-    if (target && !isLob) hitFighter(world, thrown, target, () => strikeCar[thrown.item](thrown, target));
+    if (target && !isLob) strike(world, thrown, target);
     if (!thrown.isDone) continue;
     if (isLob) burst(world, thrown);
     else world.events.push({ type: 'gone', item: thrown.item, ...placeOf(thrown) });
   }
   world.thrown = world.thrown.filter((thrown) => !thrown.isDone);
-}
-
-function bumpAll(world) {
-  world.fighters.forEach((one, i) => {
-    for (const other of world.fighters.slice(i + 1)) {
-      const strength = bumpCars(one.car, other.car);
-      if (strength > 0) world.events.push({ type: 'bump', strength, fighters: [one, other] });
-    }
-  });
 }
 
 /**

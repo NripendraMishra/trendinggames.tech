@@ -111,6 +111,10 @@ export function createFightEffects() {
     scatter(event, { count: 30, speed: 14, lift: 11, size: 1.3, colours: THEME.blast });
   }
 
+  function pop(fighter, count, colours) {
+    scatter({ ...fighter.car, y: fighter.car.y + 1 }, { count, speed: 7, lift: 6, size: 1.1, colours });
+  }
+
   function splash(event) {
     const colour = pick(THEME.paints);
     splats.add({ ...event, y: event.y - ITEMS.paint.radius }, colour);
@@ -119,9 +123,11 @@ export function createFightEffects() {
 
   const reactions = {
     burst: (event) => (event.item === 'barrel' ? explode(event) : splash(event)),
+    wreck: explode,
     bounce: (event) => scatter(event, { count: 6, speed: 4, lift: 4, size: 0.7, colours: THEME.hitSparks }),
     gone: (event) => scatter(event, { count: 10, speed: 5, lift: 5, size: 1, colours: [THEME.items[event.item], '#ffffff'] }),
-    block: ({ fighter }) => scatter({ ...fighter.car, y: fighter.car.y + 1 }, { count: 24, speed: 8, lift: 6, size: 1.1, colours: [THEME.shield, '#ffffff'] }),
+    block: ({ fighter }) => pop(fighter, 24, [THEME.shield, '#ffffff']),
+    return: ({ fighter }) => pop(fighter, 30, ['#ffffff', ...THEME.boostFlame]),
     pickup: ({ box }) => scatter({ ...box, y: box.y + 1 }, { count: 16, speed: 5, lift: 7, size: 1, colours: [THEME.items[box.item], '#ffffff'] }),
   };
 

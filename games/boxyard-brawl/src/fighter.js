@@ -1,18 +1,27 @@
 // A fighter: a car plus what its driver carries and what has been done to it.
 import { createCar, knockCar } from './car.js';
 import { groundHeightAt } from './collisions.js';
+import { FULL_HEALTH, stepHealing } from './health.js';
 import { ITEMS, JACKPOT } from './items.js';
 
 const PULL = { speed: 20, rate: 5, hover: 0.5, letsGoAt: 4.5 }; // m/s, per second, metres, metres from the thrower
+const FLUNG_FOR = 1; // seconds after a magnet lets go in which a bump is still the magnet's doing
+export const WRECK = { time: 3, safeTime: 2 }; // seconds out of the fight, then seconds nothing can hurt the new car
+const WRECK_KNOCK = { lift: 7, spin: 4 };
 
 export function createFighter(id, start) {
   return {
     id,
     car: createCar(start),
     items: [null, null], // [in hand, in reserve]
+    health: FULL_HEALTH,
+    healLeft: 0, // health a repair kit has still to give
+    wreckTime: 0, // seconds until a wrecked car is replaced, 0 = it drives
+    safeTime: 0, // seconds left of the new car's protection
     shieldTime: 0,
     paintTime: 0,
     pull: null, // { by: fighter, time } while a magnet has the car
+    flung: null, // the same, for a moment after it let go
   };
 }
 
@@ -40,8 +49,29 @@ export function swapItems(fighter) {
   if (fighter.items[1]) fighter.items.reverse();
 }
 
-/** True if a shield took the hit instead. It takes only one. */
+export const isWrecked = (fighter) => fighter.wreckTime > 0;
+export const isSheltered = (fighter) => fighter.shieldTime > 0 || fighter.safeTime > 0;
+
+/** True while a car is pulled in by this thrower, or has just been. */
+export const isReeledInBy = (fighter, thrower) => fighter.pull?.by === thrower || fighter.flung?.by === thrower;
+
+/** The car blows up: it hops, loses all it carried and lies there until it is replaced. */
+export function wreckFighter(fighter) {
+  const { id, car } = fighter;
+  Object.assign(fighter, createFighter(id, car), { car, health: 0, wreckTime: WRECK.time });
+  knockCar(car, { x: 0, y: WRECK_KNOCK.lift, z: 0 }, WRECK_KNOCK.spin);
+}
+
+/** A new car on a start spot, safe for its first moments. */
+export function replaceCar(fighter, start) {
+  const { id, car } = fighter;
+  Object.assign(car, createCar(start));
+  Object.assign(fighter, createFighter(id, start), { car, safeTime: WRECK.safeTime });
+}
+
+/** True if something took the hit instead. A shield takes only one. */
 export function blockHit(fighter) {
+  if (fighter.safeTime > 0) return true;
   if (fighter.shieldTime <= 0) return false;
   fighter.shieldTime = 0;
   return true;
@@ -63,8 +93,9 @@ function pullCar(fighter, arena, dt) {
   const z = pull.by.car.z - car.z;
   const distance = Math.hypot(x, z);
   pull.time -= dt;
-  if (pull.time <= 0 || distance < PULL.letsGoAt) {
+  if (pull.time <= 0 || distance < PULL.letsGoAt || isWrecked(pull.by)) {
     fighter.pull = null;
+    fighter.flung = { by: pull.by, time: FLUNG_FOR };
     return;
   }
   const share = 1 - Math.exp(-PULL.rate * dt);
@@ -78,5 +109,8 @@ function pullCar(fighter, arena, dt) {
 export function stepFighter(fighter, arena, dt) {
   fighter.shieldTime = Math.max(0, fighter.shieldTime - dt);
   fighter.paintTime = Math.max(0, fighter.paintTime - dt);
+  fighter.safeTime = Math.max(0, fighter.safeTime - dt);
+  if (fighter.flung && (fighter.flung.time -= dt) <= 0) fighter.flung = null;
+  stepHealing(fighter, dt);
   if (fighter.pull) pullCar(fighter, arena, dt);
 }

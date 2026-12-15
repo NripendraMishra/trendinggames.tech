@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check-drive": "node scripts/check-drive.js",
-    "check-fight": "node scripts/check-fight.js"
+    "check-fight": "node scripts/check-fight.js",
+    "check-damage": "node scripts/check-damage.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"

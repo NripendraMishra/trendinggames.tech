@@ -171,7 +171,8 @@ function checkChaos() {
     const target = world.fighters[Math.floor(random() * world.fighters.length)].car;
     stepWorld(world, controls.map((each) => ({ ...each, isUsing: random() < 0.02, aim: { x: target.x + random(), z: target.z } })), DT);
     for (const { type } of world.events) counts[type] = (counts[type] ?? 0) + 1;
-    for (const { car } of world.fighters) {
+    for (const { car, health } of world.fighters) {
+      if (!(health >= 0 && health <= 100)) badSteps++;
       const isInside = Math.abs(car.x) < YARD_HALF && Math.abs(car.z) < YARD_HALF && car.y >= 0 && car.y < 12;
       const isBuried = findBlockers(arena, { x: car.x, y: car.y, z: car.z, radius: 0.2, height: CAR.height, stepUp: 0.4 }).length > 0;
       if (!isInside || isBuried) badSteps++;

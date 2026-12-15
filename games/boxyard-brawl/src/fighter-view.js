@@ -1,5 +1,6 @@
 // What shows on a fighter besides the car itself: the shield bubble, paint on the body and the magnet's beam.
 import * as THREE from 'three';
+import { damageLevel } from './car-damage.js';
 import { createCarView } from './car-view.js';
 import { THEME } from './theme.js';
 
@@ -67,7 +68,9 @@ export function createFighterView(fighter, colours) {
     land: carView.land,
     show(pose, dt) {
       time += dt;
+      carView.showDamage(damageLevel(fighter));
       carView.show(pose, dt);
+      carView.group.visible = fighter.safeTime <= 0 || Math.sin(time * 30) > -0.3; // a new car flickers while it is safe
       const isBlinking = fighter.shieldTime < SHIELD_WARNING && Math.sin(time * 25) < 0;
       shield.visible = fighter.shieldTime > 0 && !isBlinking;
       shield.rotation.y = time;

@@ -60,6 +60,10 @@ export function createHud(icons) {
   }
 
   return {
+    /** The item in hand can't be used now. */
+    refuse() {
+      slots[0].animate([0, -7, 7, -5, 5, 0].map((x) => ({ transform: `translateX(${x}px)` })), 260);
+    },
     show(fighter) {
       const { car } = fighter;
       speed.textContent = Math.round(Math.hypot(car.vx, car.vz) * 3.6);
