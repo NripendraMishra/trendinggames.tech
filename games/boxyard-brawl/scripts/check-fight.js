@@ -1,0 +1,190 @@
+// npm run check-fight: proves the power-ups without a browser: boxes, throws, hits, the shield and the aim line.
+import { createArena, YARD_HALF } from '../src/arena.js';
+import { createWorld, stepWorld, BOX } from '../src/world.js';
+import { CAR, forwardSpeed } from '../src/car.js';
+import { findBlockers, clearShare } from '../src/collisions.js';
+import { previewPath } from '../src/aim.js';
+import { launch, stepFlight } from '../src/flight.js';
+import { ITEMS } from '../src/items.js';
+import { report, finish } from './report.js';
+
+const DT = 1 / 60;
+const THROWN = ['tyre', 'magnet', 'barrel', 'paint'];
+const arena = createArena();
+const IDLE = { throttle: 0, steer: 0, isDrifting: false };
+
+/** The same random numbers every run. */
+function createRandom(seed) {
+  let state = seed;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
+}
+
+/** Runs a world for some seconds; the player's controls come from the step's number. */
+function run(world, seconds, controlsAt = () => IDLE, onStep = () => {}) {
+  for (let step = 0; step < Math.round(seconds / DT); step++) {
+    stepWorld(world, [controlsAt(step)], DT);
+    onStep(world.events);
+  }
+}
+
+const useOnce = (aim) => (step) => ({ ...IDLE, isUsing: step === 0, aim });
+
+/** A player in the open middle facing a car some metres ahead, with no boxes about. */
+function createDuel(item, { gap = 12, shieldTime = 0 } = {}) {
+  const world = createWorld(arena, [{ x: 0, z: -gap / 2, yaw: 0 }, { x: 0, z: gap / 2, yaw: Math.PI / 2 }]);
+  world.fighters[0].items = [item, null];
+  world.fighters[1].shieldTime = shieldTime;
+  world.boxes = [];
+  return world;
+}
+
+function checkBoxes() {
+  const blocked = arena.boxes.filter(({ x, y, z }) =>
+    findBlockers(arena, { x, y, z, radius: CAR.radius + 0.4, height: CAR.height, stepUp: 0.4 }).length > 0);
+  report('every box is clear of walls', blocked.length === 0, `${arena.boxes.length} boxes`);
+
+  const spot = arena.boxes[0];
+  const world = createWorld(arena, [{ x: spot.x, z: spot.z, yaw: 0 }]);
+  run(world, DT);
+  const isTaken = world.fighters[0].items[0] === spot.item && world.boxes[0].waits > 0;
+  world.fighters[0].car.x = 0;
+  run(world, BOX.returnsAfter - 0.1);
+  const isStillAway = world.boxes[0].waits > 0;
+  run(world, 0.2);
+  report('a box is taken and comes back', isTaken && isStillAway && world.boxes[0].waits === 0, `after ${BOX.returnsAfter} s`);
+
+  const jump = createWorld(arena, [{ x: 2, z: -18, yaw: 0 }]);
+  run(jump, 4, () => ({ ...IDLE, throttle: 1 }));
+  report('a ramp jump reaches the roof box', jump.fighters[0].items.every(Boolean), jump.fighters[0].items.join(' + '));
+}
+
+function checkHits() {
+  const tyre = createDuel('tyre');
+  let fastest = 0;
+  run(tyre, 1, useOnce({ x: 0, z: 10 }), () => {
+    const { car } = tyre.fighters[1];
+    fastest = Math.max(fastest, Math.hypot(car.vx, car.vz));
+  });
+  report('a tyre knocks a car', fastest > 8, `${fastest.toFixed(0)} m/s`);
+
+  const barrel = createDuel('barrel');
+  let highest = 0;
+  run(barrel, 2.7, useOnce({ x: 1, z: 6 }), () => { highest = Math.max(highest, barrel.fighters[1].car.y); });
+  report('a barrel throws a car up', highest > 0.6, `${highest.toFixed(1)} m`);
+
+  const paint = createDuel('paint');
+  run(paint, 1.8, useOnce({ x: 0, z: 6 }));
+  report('a paint bomb paints its target only', paint.fighters[1].paintTime > 0 && paint.fighters[0].paintTime === 0, 'thrower stays clean');
+
+  const magnet = createDuel('magnet', { gap: 24 });
+  const [puller, pulled] = magnet.fighters.map((fighter) => fighter.car);
+  let gap = Infinity; // the closest they get: they may bump and part again
+  run(magnet, 2.5, useOnce({ x: 0, z: 12 }), () => { gap = Math.min(gap, Math.hypot(puller.x - pulled.x, puller.z - pulled.z)); });
+  report('a magnet reels a car in', gap < 5, `24 m → ${gap.toFixed(1)} m`);
+}
+
+function checkSelfItems() {
+  for (const item of THROWN) {
+    const world = createDuel(item, { shieldTime: 5 });
+    const target = world.fighters[1];
+    const { x, z } = target.car;
+    let blocks = 0;
+    run(world, 1.9, useOnce({ x, z }), (events) => { blocks += events.filter((event) => event.type === 'block').length; });
+    const isUnhurt = target.paintTime === 0 && Math.hypot(target.car.x - x, target.car.z - z) < 0.1;
+    report(`a shield stops one ${item}`, blocks === 1 && target.shieldTime === 0 && isUnhurt, `${blocks} block`);
+  }
+
+  const world = createWorld(arena, [{ x: 6.5, z: 47, yaw: Math.PI }]);
+  world.fighters[0].items = ['nitro', null];
+  let best = 0;
+  run(world, 1.5, (step) => ({ ...IDLE, throttle: 1, isUsing: step === 0 }), () => {
+    best = Math.max(best, forwardSpeed(world.fighters[0].car));
+  });
+  report('nitro beats top speed', best > CAR.topSpeed + 3, `${(best * 3.6).toFixed(0)} km/h`);
+}
+
+function checkFlights() {
+  // a container stands between these two spots
+  const over = previewPath(arena, 'barrel', { x: 30, y: 0, z: 25 }, { x: 30, y: 0, z: 10 }).at(-1);
+  report('a barrel clears a container', Math.hypot(over.x - 30, over.z - 10) < 1.5, `lands at z ${over.z.toFixed(1)}, aimed at 10`);
+
+  const random = createRandom(11);
+  const randomSpot = () => ({ x: (random() - 0.5) * 112, y: 0, z: (random() - 0.5) * 112 });
+  let through = 0;
+  let outside = 0;
+  let count = 0;
+  let mostBounces = 0;
+  while (count < 4000) {
+    const car = randomSpot();
+    if (findBlockers(arena, { ...car, radius: 1.2, height: CAR.height, stepUp: 0.4 }).length > 0) continue;
+    const thrown = launch(THROWN[count++ % THROWN.length], car, randomSpot());
+    let bounces = 0;
+    while (!thrown.isDone) {
+      const before = { x: thrown.x, y: thrown.y, z: thrown.z };
+      const hasBounced = stepFlight(thrown, arena, DT);
+      if (hasBounced) bounces++;
+      else if (!thrown.isDone && clearShare(arena, before, thrown, 0) < 1) through++;
+      if (Math.abs(thrown.x) > YARD_HALF || Math.abs(thrown.z) > YARD_HALF) outside++;
+    }
+    if (thrown.item === 'tyre') mostBounces = Math.max(mostBounces, bounces);
+  }
+  report('nothing flies through a wall', through === 0, `${through} of ${count} throws`);
+  report('nothing leaves the yard', outside === 0, `${outside} steps`);
+  report('a tyre breaks on its 4th wall', mostBounces === ITEMS.tyre.bounces + 1, `${mostBounces} at most`);
+}
+
+function checkAimLine() {
+  let worst = 0;
+  let compared = 0;
+  for (const item of THROWN) {
+    const world = createWorld(arena, [{ x: 0, z: 0, yaw: 0 }]);
+    world.boxes = [];
+    world.fighters[0].items = [item, null];
+    const aim = { x: 17, y: 0, z: -9 };
+    const path = previewPath(arena, item, world.fighters[0].car, aim);
+    run(world, 0.8, useOnce(aim), () => {
+      const [thrown] = world.thrown;
+      const drawn = thrown && path[Math.round(thrown.age / DT)];
+      if (!drawn) return;
+      compared++;
+      worst = Math.max(worst, Math.hypot(drawn.x - thrown.x, drawn.y - thrown.y, drawn.z - thrown.z));
+    });
+  }
+  report('the aim line is the real path', compared > 60 && worst < 0.01, `off by ${worst.toFixed(3)} m at most`);
+}
+
+/** Six cars fighting at random: nobody may end up in a wall, outside, or with broken numbers. */
+function checkChaos() {
+  const random = createRandom(5);
+  const world = createWorld(arena, [...arena.starts, { x: 10, z: 2, yaw: 0 }, { x: -10, z: -2, yaw: 2 }]);
+  const counts = {};
+  let controls = [];
+  let badSteps = 0;
+  for (let step = 0; step < 60 * 60 * 10; step++) {
+    if (step % 30 === 0) {
+      controls = world.fighters.map(({ car }) => ({
+        throttle: Math.hypot(car.vx, car.vz) < 1.5 && random() < 0.5 ? -1 : 1,
+        steer: Math.round(random() * 2 - 1),
+        isDrifting: random() < 0.2,
+      }));
+    }
+    const target = world.fighters[Math.floor(random() * world.fighters.length)].car;
+    stepWorld(world, controls.map((each) => ({ ...each, isUsing: random() < 0.02, aim: { x: target.x + random(), z: target.z } })), DT);
+    for (const { type } of world.events) counts[type] = (counts[type] ?? 0) + 1;
+    for (const { car } of world.fighters) {
+      const isInside = Math.abs(car.x) < YARD_HALF && Math.abs(car.z) < YARD_HALF && car.y >= 0 && car.y < 12;
+      const isBuried = findBlockers(arena, { x: car.x, y: car.y, z: car.z, radius: 0.2, height: CAR.height, stepUp: 0.4 }).length > 0;
+      if (!isInside || isBuried) badSteps++;
+    }
+  }
+  const summary = Object.entries(counts).map(([type, count]) => `${type} ${count}`).join(', ');
+  report('10 minutes of random fighting stay sane', badSteps === 0, `${badSteps} bad steps (${summary})`);
+}
+
+checkBoxes();
+checkHits();
+checkSelfItems();
+checkFlights();
+checkAimLine();
+checkChaos();
+finish();

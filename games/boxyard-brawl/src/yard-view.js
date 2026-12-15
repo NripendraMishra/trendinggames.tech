@@ -68,7 +68,7 @@ function paintGround() {
 function createGround() {
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(YARD_HALF * 2, YARD_HALF * 2).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: paintGround(), roughness: 0.9 }),
+    new THREE.MeshLambertMaterial({ map: paintGround() }),
   );
   ground.receiveShadow = true;
   return ground;

@@ -21,6 +21,16 @@ const QUARTER = [
 ];
 const START = { x: 6.5, z: 47, yaw: Math.PI }; // straight down the lane beside the ramp, into the middle
 
+// Power-up boxes in each quarter. Two names take turns round the yard, so the middle holds two barrels and two magnets.
+const BOXES = [
+  { x: 8.5, z: 8.5, items: ['barrel', 'magnet'] },
+  { x: 33, z: 23.2, items: ['tyre'] }, // in the nook of the L
+  { x: 22, z: 32, items: ['shield'] }, // inside the open container
+  { x: 55, z: 50, items: ['paint', 'nitro'] },
+];
+// on the two roofs the ramps point at: only a jump gets there
+const ROOF_BOXES = [{ x: 2, z: 44 }, { x: -2, z: -44 }].map((spot) => ({ ...spot, y: CONTAINER.height, item: 'jackpot' }));
+
 // Each ramp rises along its own +z and points at a container 10 m on: at top speed the car lands on its roof.
 const RAMPS = [
   { x: 2, z: 24, yaw: 0 },
@@ -61,13 +71,23 @@ function borderSolids() {
   });
 }
 
-/** The whole yard: { containers, ramps, starts, solids }. */
+function boxSpots() {
+  const onGround = [0, 1, 2, 3].flatMap((turns) =>
+    BOXES.map((box) => {
+      const { x, z } = turnQuarter(box, turns);
+      return { x, y: 0, z, item: box.items[turns % box.items.length] };
+    }));
+  return [...onGround, ...ROOF_BOXES];
+}
+
+/** The whole yard: { containers, ramps, starts, boxes, solids }. */
 export function createArena() {
   const containers = allQuarters(QUARTER).map((spot) => ({ isOpen: false, levels: 1, ...spot }));
   return {
     containers,
     ramps: RAMPS.map((ramp) => ({ ...makeShape(ramp, RAMP.halfX, RAMP.halfZ), yaw: ramp.yaw, height: RAMP.height })),
     starts: allQuarters([START]),
+    boxes: boxSpots(),
     solids: [...containers.flatMap(solidsOfContainer), ...borderSolids()],
   };
 }

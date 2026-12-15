@@ -1,29 +1,44 @@
-// Step 1: one car driven round the container yard. The simulation (arena.js, car.js) runs in fixed steps and
-// knows nothing of the screen; this file feeds it the keys and draws the result.
+// Steps 1-2: a car in the container yard, power-ups to pick up and throw, and four parked cars to throw them at.
+// The simulation (world.js and below) runs in fixed steps and knows nothing of the screen; this file feeds it
+// the keys and the mouse and draws the result.
 import './style.css';
 import * as THREE from 'three';
 import { createArena } from './arena.js';
-import { createCar, stepCar, resetCar, forwardSpeed, CAR } from './car.js';
+import { createWorld, stepWorld, othersOf } from './world.js';
+import { resetCar, forwardSpeed, CAR } from './car.js';
+import { isThrown } from './items.js';
+import { helpAim, previewPath } from './aim.js';
 import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.js';
-import { readControls, takeResetPress } from './input.js';
+import { readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
 import { createContainerView } from './container-view.js';
 import { createYardView } from './yard-view.js';
-import { createCarView } from './car-view.js';
+import { createFighterView } from './fighter-view.js';
 import { createCarEffects } from './car-effects.js';
+import { createFightEffects } from './fight-effects.js';
 import { createSpeedLines } from './speed-lines.js';
+import { createBoxView } from './box-view.js';
+import { createThrownView } from './thrown-view.js';
+import { createAimView } from './aim-view.js';
+import { drawItemIcons } from './item-models.js';
+import { createHud } from './hud.js';
 import { THEME } from './theme.js';
 
-const DT = 1 / 60; // the same drive on every screen's frame rate
+const DT = 1 / 60; // the same fight on every screen's frame rate
 const LONGEST_FRAME = 0.1; // seconds: after a hitch the game slows rather than leaps
 const SUN = new THREE.Vector3(34, 60, 22); // from the car
 const SHADOW_REACH = 48; // metres round the car that have shadows
-const SHAKE = { perHit: 0.045, perLanding: 0.05, softest: 4 }; // per m/s; gentler knocks than softest don't shake
+const SHADOW_PIXELS = 2048;
+const SHAKE = { perHit: 0.045, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30 }; // per m/s; m/s; metres
+const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
+// parked cars to throw at, until the bots come in step 4
+const PARKED = [{ x: 3, z: 3, yaw: 1 }, { x: -8, z: -12, yaw: 2.4 }, { x: 43, z: 34, yaw: 0 }, { x: -16, z: 2, yaw: 0.6 }];
 
 const arena = createArena();
-const car = createCar(arena.starts[0]);
-let before = { ...car }; // the car one simulation step ago
-let chaseCamera = createChaseCamera(car);
+const world = createWorld(arena, [arena.starts[0], ...PARKED]);
+const player = world.fighters[0];
+let carsBefore = world.fighters.map(({ car }) => ({ ...car })); // the cars one simulation step ago
+let chaseCamera = createChaseCamera(player.car);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -32,21 +47,27 @@ renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 900);
 const yardView = createYardView(arena);
-const carView = createCarView(THEME.player);
+const fighterViews = world.fighters.map((fighter, i) =>
+  createFighterView(fighter, i === 0 ? THEME.player : { ...THEME.player, paint: THEME.rivals[i - 1] }));
 const carEffects = createCarEffects();
+const fightEffects = createFightEffects();
 const speedLines = createSpeedLines();
-scene.add(yardView.group, createContainerView(arena), carView.group, carEffects.group, camera);
-camera.add(speedLines.mesh); // the lines ride along with the view
-scene.add(new THREE.HemisphereLight(THEME.skyLight, THEME.bounceLight, THEME.ambient));
+const boxView = createBoxView(world.boxes);
+const thrownView = createThrownView(world);
+const aimView = createAimView();
+const hud = createHud(drawItemIcons());
 const sun = createSun();
-scene.add(sun, sun.target);
-
-const speedText = document.querySelector('#speed b');
+scene.add(
+  yardView.group, createContainerView(arena), ...fighterViews.map((view) => view.group),
+  carEffects.group, fightEffects.group, boxView.group, thrownView.group, aimView.group,
+  new THREE.HemisphereLight(THEME.skyLight, THEME.bounceLight, THEME.ambient), sun, sun.target, camera,
+);
+camera.add(speedLines.mesh); // the lines ride along with the view
 
 function createSun() {
   const light = new THREE.DirectionalLight(THEME.sun, THEME.sunLight);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
   Object.assign(light.shadow.camera, {
     left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 160,
   });
@@ -62,41 +83,56 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-function simulate() {
-  before = { ...car };
-  stepCar(car, readControls(), arena, DT);
-  carEffects.notice(car);
-  if (car.landing > 0) carView.land(car.landing);
-  if (car.hit && car.hit.strength > SHAKE.softest) shakeCamera(chaseCamera, car.hit.strength * SHAKE.perHit);
-  if (car.landing > SHAKE.softest) shakeCamera(chaseCamera, car.landing * SHAKE.perLanding);
+const aimRay = new THREE.Raycaster();
+const yardFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/** The spot on the yard's floor under the mouse. */
+function aimedSpot() {
+  aimRay.setFromCamera(readPointer(), camera);
+  const { origin, direction } = aimRay.ray;
+  const spot = aimRay.ray.intersectPlane(yardFloor, new THREE.Vector3());
+  if (spot && origin.distanceTo(spot) < AIM_FAR) return { x: spot.x, z: spot.z };
+  const flat = Math.hypot(direction.x, direction.z) || 1;
+  return { x: origin.x + (direction.x / flat) * AIM_FAR, z: origin.z + (direction.z / flat) * AIM_FAR };
 }
 
-/** The car between its last two steps, so it moves evenly on a 144 Hz screen too. */
-function poseBetweenSteps(share) {
+function shakeFromStep() {
+  const { hit, landing, x, z } = player.car;
+  if (hit && hit.strength > SHAKE.softest) shakeCamera(chaseCamera, hit.strength * SHAKE.perHit);
+  if (landing > SHAKE.softest) shakeCamera(chaseCamera, landing * SHAKE.perLanding);
+  for (const event of world.events) {
+    if (event.type === 'burst' && event.item === 'barrel') {
+      shakeCamera(chaseCamera, SHAKE.blast * Math.max(0, 1 - Math.hypot(event.x - x, event.z - z) / SHAKE.blastFades));
+    }
+    if (event.type === 'hit' && event.fighter === player) shakeCamera(chaseCamera, 0.7);
+  }
+}
+
+function simulate() {
+  carsBefore = world.fighters.map(({ car }) => ({ ...car }));
+  stepWorld(world, [{ ...readControls(), ...takeItemPresses(), aim: aimedSpot() }], DT);
+  carEffects.notice(player.car);
+  fightEffects.notice(world.events);
+  world.fighters.forEach(({ car }, i) => { if (car.landing > 0) fighterViews[i].land(car.landing); });
+  shakeFromStep();
+}
+
+/** A car between its last two steps, so it moves evenly on a 144 Hz screen too. */
+function poseBetweenSteps(i, share) {
+  const { car } = world.fighters[i];
   const pose = { ...car };
-  for (const key of SMOOTHED) pose[key] = before[key] + (car[key] - before[key]) * share;
+  for (const key of SMOOTHED) pose[key] = carsBefore[i][key] + (car[key] - carsBefore[i][key]) * share;
   return pose;
 }
 
 function placeSun(pose) {
   // moved in whole shadow pixels, or the shadows' edges shimmer as the car drives
-  const pixel = (SHADOW_REACH * 2) / 2048 * 8;
+  const pixel = ((SHADOW_REACH * 2) / SHADOW_PIXELS) * 8;
   sun.target.position.set(Math.round(pose.x / pixel) * pixel, 0, Math.round(pose.z / pixel) * pixel);
   sun.position.copy(sun.target.position).add(SUN);
 }
 
-/** 0 up to near top speed, 1 in a boost. */
-function airStrength(pose) {
-  const overTown = (forwardSpeed(pose) / CAR.topSpeed - 0.85) / 0.3;
-  return pose.boostTime > 0 ? 1 : Math.min(0.5, Math.max(0, overTown));
-}
-
-function draw(pose, dt) {
-  carView.show(pose, dt);
-  carEffects.step(pose, dt);
-  speedLines.step(airStrength(pose), dt);
-  yardView.step(dt);
-  placeSun(pose);
+function placeCamera(pose, dt) {
   const view = stepChaseCamera(chaseCamera, pose, arena, dt);
   camera.position.copy(view.position);
   camera.lookAt(view.target.x, view.target.y, view.target.z);
@@ -105,7 +141,39 @@ function draw(pose, dt) {
     camera.fov = view.fov;
     camera.updateProjectionMatrix();
   }
-  speedText.textContent = Math.round(Math.hypot(pose.vx, pose.vz) * 3.6);
+  camera.updateMatrixWorld(); // the aim is read from it before the next drawing
+}
+
+function showAim(pose, dt) {
+  const [item] = player.items;
+  if (!isThrown(item)) {
+    aimView.hide();
+    return;
+  }
+  const target = helpAim(arena, item, pose, othersOf(world, player), aimedSpot());
+  aimView.show(item, previewPath(arena, item, pose, target), dt);
+}
+
+/** 0 up to near top speed, 1 in a boost. */
+function airStrength(pose) {
+  const overTown = (forwardSpeed(pose) / CAR.topSpeed - 0.85) / 0.3;
+  return pose.boostTime > 0 ? 1 : Math.min(0.5, Math.max(0, overTown));
+}
+
+function draw(share, dt) {
+  const poses = world.fighters.map((_, i) => poseBetweenSteps(i, share));
+  const [pose] = poses;
+  fighterViews.forEach((view, i) => view.show(poses[i], dt));
+  carEffects.step(pose, dt);
+  fightEffects.step(dt);
+  boxView.step(dt);
+  thrownView.show(share, dt);
+  yardView.step(dt);
+  speedLines.step(airStrength(pose), dt);
+  placeSun(pose);
+  placeCamera(pose, dt);
+  showAim(pose, dt);
+  hud.show(player);
   renderer.render(scene, camera);
 }
 
@@ -115,10 +183,11 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(LONGEST_FRAME, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
   if (takeResetPress()) {
-    resetCar(car, arena);
-    before = { ...car };
-    chaseCamera = createChaseCamera(car);
+    resetCar(player.car, arena);
+    player.pull = null;
+    carsBefore[0] = { ...player.car };
+    chaseCamera = createChaseCamera(player.car);
   }
   for (unsimulated += dt; unsimulated >= DT; unsimulated -= DT) simulate();
-  draw(poseBetweenSteps(unsimulated / DT), dt);
+  draw(unsimulated / DT, dt);
 });

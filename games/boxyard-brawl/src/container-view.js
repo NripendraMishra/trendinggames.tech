@@ -57,20 +57,24 @@ function doorParts() {
   return parts;
 }
 
-function closedGeometry() {
-  const core = part(length - 0.24, height - 0.1, width - 0.24, 0, height / 2, 0, SHADE.panel);
-  return mergeGeometries([core, ...frameParts(), ...sideRibs(), ...doorParts()]);
+// Each container is a plain core, which casts the shadow, and its trim, which doesn't: the ribs would cost the
+// graphics chip a lot in the shadow map and change nothing to be seen there.
+function closedShapes() {
+  return {
+    core: part(length - 0.24, height - 0.1, width - 0.24, 0, height / 2, 0, SHADE.panel),
+    trim: mergeGeometries([...frameParts(), ...sideRibs(), ...doorParts()]),
+  };
 }
 
-function openGeometry() {
+function openShapes() {
   const inner = width / 2 - wall;
   const parts = [part(length, 0.12, width - 0.24, 0, height - 0.12, 0, SHADE.panel)];
   for (const z of [-1, 1]) {
     parts.push(part(length - 0.1, height - 0.1, wall - 0.12, 0, height / 2, z * (inner + (wall - 0.12) / 2), SHADE.inside));
   }
-  // a thin threshold-free floor: painted only, the car drives straight in
-  parts.push(part(length, 0.02, inner * 2, 0, 0.02, 0, SHADE.frame));
-  return mergeGeometries([...parts, ...frameParts(), ...sideRibs()]);
+  // the floor is only painted on: no step to drive over
+  const floor = part(length, 0.02, inner * 2, 0, 0.02, 0, SHADE.frame);
+  return { core: mergeGeometries(parts), trim: mergeGeometries([floor, ...frameParts(), ...sideRibs()]) };
 }
 
 /** The border: a wall of closed containers round the yard, two or three high. */
@@ -95,7 +99,7 @@ function borderSpots() {
   return spots;
 }
 
-function createInstances(geometry, spots, material, colourOffset) {
+function createInstances(geometry, spots, material, colourOffset, castsShadow) {
   const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
   const palette = THEME.containers.map((colour) => new THREE.Color(colour));
   const turn = new THREE.Quaternion();
@@ -107,25 +111,27 @@ function createInstances(geometry, spots, material, colourOffset) {
     mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(spot.x, spot.y, spot.z), turn, size));
     mesh.setColorAt(i, palette[(i * 5 + Math.floor(i / 6) + colourOffset) % palette.length]);
   });
-  mesh.castShadow = true;
+  mesh.castShadow = castsShadow;
   mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   return mesh;
 }
 
 export function createContainerView(arena) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const stacked = (containers) =>
     containers.flatMap(({ x, z, yaw, levels }) =>
       Array.from({ length: levels }, (_, level) => ({ x, z, yaw, y: level * height })));
   const closed = stacked(arena.containers.filter((container) => !container.isOpen));
   const open = stacked(arena.containers.filter((container) => container.isOpen));
-  const closedShape = closedGeometry();
+  const closedShape = closedShapes();
   const group = new THREE.Group();
-  group.add(
-    createInstances(closedShape, closed, material, 0),
-    createInstances(closedShape, borderSpots(), material, 2),
-    createInstances(openGeometry(), open, material, 1),
+  const add = ({ core, trim }, spots, colourOffset) => group.add(
+    createInstances(core, spots, material, colourOffset, true),
+    createInstances(trim, spots, material, colourOffset, false),
   );
+  add(closedShape, closed, 0);
+  add(closedShape, borderSpots(), 2);
+  add(openShapes(), open, 1);
   return group;
 }

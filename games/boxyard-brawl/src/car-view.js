@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { forwardSpeed } from './car.js';
+import { mergeMeshes } from './merge-meshes.js';
 import { createSpring } from './spring.js';
 import { THEME } from './theme.js';
 
@@ -56,7 +57,7 @@ function createBody(colours) {
     add(box(0.36, 0.17, 0.1, 0.05), tailLight, side * 0.56, 0.84, -1.58);
     for (const z of [WHEEL.front, WHEEL.back]) add(box(0.4, 0.28, 1.2, 0.13), paint, side * 0.84, 0.94, z); // wheel arches
   }
-  return body;
+  return mergeMeshes(body);
 }
 
 /** Two flames at the tail, off until a boost. */

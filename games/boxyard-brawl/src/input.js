@@ -1,23 +1,38 @@
-// Keyboard → the car's controls. The bots make the same controls object without a keyboard.
+// Keyboard and mouse → the fighter's controls. The bots make the same controls object without a keyboard.
 const KEYS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   drift: ['Space'],
+  swap: ['KeyQ'],
   reset: ['KeyR'],
 };
 
 const held = new Set();
-let wasResetPressed = false; // a press, not a held key: kept until readControls takes it
+// presses, not held keys: kept until they are taken
+let wasResetPressed = false;
+let wasUsePressed = false;
+let wasSwapPressed = false;
+const pointer = { x: 0, y: 0.1 }; // -1..1 across and up the screen; a little ahead of the car until the mouse moves
 
 addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey) return; // leave Ctrl+R and friends to the browser
   if (Object.values(KEYS).flat().includes(event.code)) event.preventDefault(); // no page scroll on arrows / Space
   if (KEYS.reset.includes(event.code) && !event.repeat) wasResetPressed = true;
+  if (KEYS.swap.includes(event.code) && !event.repeat) wasSwapPressed = true;
   held.add(event.code);
 });
 addEventListener('keyup', (event) => held.delete(event.code));
+addEventListener('pointermove', (event) => {
+  pointer.x = (event.clientX / innerWidth) * 2 - 1;
+  pointer.y = 1 - (event.clientY / innerHeight) * 2;
+});
+addEventListener('pointerdown', (event) => {
+  if (event.button === 0) wasUsePressed = true;
+  if (event.button === 2) wasSwapPressed = true;
+});
+addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
 
 const isHeld = (action) => KEYS[action].some((code) => held.has(code));
@@ -28,6 +43,17 @@ export function readControls() {
     steer: (isHeld('left') ? 1 : 0) - (isHeld('right') ? 1 : 0),
     isDrifting: isHeld('drift'),
   };
+}
+
+/** Where the mouse is: { x, y } in -1..1. */
+export const readPointer = () => pointer;
+
+/** { isUsing, isSwapping }: each true once per press. */
+export function takeItemPresses() {
+  const presses = { isUsing: wasUsePressed, isSwapping: wasSwapPressed };
+  wasUsePressed = false;
+  wasSwapPressed = false;
+  return presses;
 }
 
 /** True once per press of the reset key. */

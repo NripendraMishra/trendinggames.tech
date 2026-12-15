@@ -1,0 +1,87 @@
+// How a thrown thing moves. The same steps draw the aim line and fly the real throw, so the line never lies.
+import { ITEMS } from './items.js';
+import { findBlockers, groundHeightAt } from './collisions.js';
+
+const GRAVITY = 20;
+const SLICES = 3; // a tyre does 0.7 m a step: in one go it could jump a container's thin wall
+const BOUNCE_KEEPS = 0.9; // share of its speed
+const LOB = { near: 5, far: 34, time: 1.12, timePerMetre: 0.018 }; // high enough to clear a container
+const HAND_HEIGHT = { roll: 0.6, lob: 1.7 }; // metres above the car's wheels
+
+/** A throw of item from a car towards a point on the ground. */
+export function launch(item, car, target) {
+  const { use, speed } = ITEMS[item];
+  const x = target.x - car.x;
+  const z = target.z - car.z;
+  const distance = Math.hypot(x, z) || 1;
+  const thrown = { item, x: car.x, y: car.y + HAND_HEIGHT[use], z: car.z, age: 0, bouncesLeft: ITEMS[item].bounces, isDone: false };
+  if (use === 'roll') return { ...thrown, vx: (x / distance) * speed, vy: 0, vz: (z / distance) * speed };
+  const range = Math.max(LOB.near, Math.min(LOB.far, distance));
+  const time = LOB.time + LOB.timePerMetre * range;
+  return {
+    ...thrown,
+    vx: ((x / distance) * range) / time,
+    vy: ((target.y ?? 0) - thrown.y) / time + (GRAVITY * time) / 2,
+    vz: ((z / distance) * range) / time,
+  };
+}
+
+const blockersOf = (thrown, arena, stepUp) => {
+  const { radius } = ITEMS[thrown.item];
+  return findBlockers(arena, { x: thrown.x, y: thrown.y - radius, z: thrown.z, radius, height: radius * 2, stepUp });
+};
+
+function rollSlice(thrown, arena, dt) {
+  const { radius } = ITEMS[thrown.item];
+  thrown.vy -= GRAVITY * dt;
+  thrown.y += thrown.vy * dt;
+  const ground = groundHeightAt(arena, thrown.x, thrown.z, thrown.y - radius + 0.4);
+  if (thrown.y - radius <= ground) {
+    thrown.y = ground + radius;
+    thrown.vy = 0;
+  }
+  let hasBounced = false;
+  for (const wall of blockersOf(thrown, arena, 0.3)) {
+    thrown.x += wall.x * wall.depth;
+    thrown.z += wall.z * wall.depth;
+    const closing = -(thrown.vx * wall.x + thrown.vz * wall.z);
+    if (closing <= 0) continue;
+    thrown.vx = (thrown.vx + 2 * closing * wall.x) * BOUNCE_KEEPS;
+    thrown.vz = (thrown.vz + 2 * closing * wall.z) * BOUNCE_KEEPS;
+    hasBounced = true;
+  }
+  if (!hasBounced) return false;
+  if (thrown.bouncesLeft === 0) thrown.isDone = true;
+  else thrown.bouncesLeft--;
+  return true;
+}
+
+function lobSlice(thrown, arena, heightBefore, dt) {
+  thrown.vy -= GRAVITY * dt;
+  thrown.y += thrown.vy * dt;
+  const { radius } = ITEMS[thrown.item];
+  const ground = groundHeightAt(arena, thrown.x, thrown.z, Math.max(0, heightBefore - radius));
+  if (thrown.y - radius <= ground) {
+    thrown.y = ground + radius;
+    thrown.isDone = true;
+  } else if (blockersOf(thrown, arena, 0).length > 0) {
+    thrown.isDone = true;
+  }
+}
+
+/** One simulation step. Sets isDone when the flight is over; returns true if it bounced off a wall. */
+export function stepFlight(thrown, arena, dt) {
+  const { use, life } = ITEMS[thrown.item];
+  const slice = dt / SLICES;
+  let hasBounced = false;
+  for (let i = 0; i < SLICES && !thrown.isDone; i++) {
+    const heightBefore = thrown.y;
+    thrown.x += thrown.vx * slice;
+    thrown.z += thrown.vz * slice;
+    if (use === 'roll') hasBounced = rollSlice(thrown, arena, slice) || hasBounced;
+    else lobSlice(thrown, arena, heightBefore, slice);
+  }
+  thrown.age += dt;
+  if (life && thrown.age >= life) thrown.isDone = true;
+  return hasBounced;
+}

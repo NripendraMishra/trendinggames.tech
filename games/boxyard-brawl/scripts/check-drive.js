@@ -6,17 +6,11 @@ import { createArena, YARD_HALF, CONTAINER } from '../src/arena.js';
 import { createCar, stepCar, forwardSpeed, driftLevel, CAR } from '../src/car.js';
 import { findBlockers, clearShare } from '../src/collisions.js';
 import { createChaseCamera, stepChaseCamera } from '../src/chase-camera.js';
+import { report, finish } from './report.js';
 
 const DT = 1 / 60;
 const CAMERA_JOLT = 0.4; // metres the camera may shift against the car in one step before the eye sees a jump
 const arena = createArena();
-let failures = 0;
-
-function report(name, isPassed, detail) {
-  if (!isPassed) failures++;
-  console.log(`${isPassed ? 'ok  ' : 'FAIL'} ${name}: ${detail}`);
-}
-
 const blockersAt = (x, z, radius, y = 0) =>
   findBlockers(arena, { x, y, z, radius, height: CAR.height, stepUp: 0.4 });
 
@@ -159,4 +153,4 @@ checkMoves();
 checkDrift();
 checkStarts();
 checkRandomDriving();
-process.exit(failures ? 1 : 0);
+finish();

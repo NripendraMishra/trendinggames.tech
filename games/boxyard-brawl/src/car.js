@@ -102,7 +102,7 @@ export const driftLevel = (car) => DRIFT.levels.filter((level) => car.driftTime 
 
 function endDrift(car, isRewarded) {
   const level = driftLevel(car);
-  if (isRewarded && level > 0) car.boostTime = DRIFT.levels[level - 1].boost;
+  if (isRewarded && level > 0) car.boostTime = Math.max(car.boostTime, DRIFT.levels[level - 1].boost);
   car.driftSide = 0;
   car.driftTime = 0;
 }
@@ -223,6 +223,22 @@ export function stepCar(car, controls, arena, dt) {
   moveUpAndDown(car, arena, groundBefore, dt);
   tiltCar(car, arena, dt);
 }
+
+/** Throws the car: push is the speed added (m/s, y is up), spin in rad/s. It can't grip until it lands. */
+export function knockCar(car, push, spin) {
+  endDrift(car, false);
+  car.boostTime = 0;
+  car.vx += push.x;
+  car.vz += push.z;
+  car.vy = Math.max(car.vy, push.y);
+  car.spin += spin;
+  car.isGrounded = false;
+}
+
+/** The middles of the two circles the body is made of. */
+export const bodyCircles = (car) => [CAR.axle, -CAR.axle].map((axle) => ({
+  x: car.x + Math.sin(car.yaw) * axle, z: car.z + Math.cos(car.yaw) * axle,
+}));
 
 /** Puts the car back on the start spot nearest to where it is now, standing still. */
 export function resetCar(car, arena) {

@@ -6,5 +6,9 @@ export const THEME = {
   containers: ['#ff4b4b', '#ffc928', '#2f9bff', '#27c46b', '#ff8a1f', '#ff6fb5'],
   ramp: '#ffcf1f', rampStripe: '#2b2f45', rampBody: '#ff6a2b',
   smoke: '#ffffff', driftSparks: ['#35c8ff', '#ff7a18'], hitSparks: ['#fff3a0', '#ffc928', '#ff8a1f'], boostFlame: ['#ff8a1f', '#fff2a0'],
+  items: { tyre: '#3fd0ff', magnet: '#ff3d6e', barrel: '#ff8a1f', paint: '#b45cff', nitro: '#2563ff', shield: '#3df08a', jackpot: '#ffd23f' },
+  paints: ['#ff4fa3', '#35d0ff', '#8dff3a', '#ffb31f', '#a25cff'],
+  blast: ['#fff3a0', '#ffb31f', '#ff6a2b', '#4a4658'], shield: '#6dffb0', magnetBeam: '#ff3d6e',
+  rivals: ['#2f7dff', '#22c55e', '#a855f7', '#ffb020'],
   player: { paint: '#ff3d2e', stripe: '#ffffff', glass: '#27395c', tyre: '#23252f', hub: '#ffd23f', trim: '#30364a' },
 };
