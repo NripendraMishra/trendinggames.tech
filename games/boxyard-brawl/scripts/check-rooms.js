@@ -1,0 +1,278 @@
+// npm run check-rooms: the online server. First its rooms without a network: who meets whom, whole matches with
+// players and bots, leaving, playing again. Then the real server, with pages that behave and pages that don't.
+import WebSocket from 'ws';
+import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, quickMatch, startByHost, stepRooms } from '../server/rooms.js';
+import { drive, pressReset, pressSwap, pressUse } from '../server/bout.js';
+import { startServer } from '../server/index.js';
+import { cleanName, cleanPaint, PATH, QUICK_WAIT, readAim, readDrive } from '../src/protocol.js';
+import { MATCH } from '../src/match.js';
+import { report, finish } from './report.js';
+
+const DT = 1 / 60;
+const LONGEST = 600; // seconds: a match that goes on for longer has failed
+const FORWARD = { throttle: 1, steer: 0, isDrifting: false };
+
+/** The same random numbers every run. */
+function createRandom(seed) {
+  let state = seed;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
+}
+
+/** A page without a network: keeps every message it gets. */
+const fakePlayer = (name, paint = 0) => ({ room: null, name, paint, got: [], send(message) { this.got.push(message); } });
+const last = ({ got }, type) => got.findLast((message) => message[0] === type);
+const count = ({ got }, type) => got.filter((message) => message[0] === type).length;
+const newLobby = (maxRooms) => createLobby(createRandom(7), maxRooms);
+
+function run(lobby, seconds) {
+  for (let i = 0; i < Math.round(seconds / DT); i++) stepRooms(lobby, DT);
+}
+
+function runToEnd(lobby, room) {
+  let seconds = 0;
+  for (; room.bout && seconds < LONGEST; seconds += DT) stepRooms(lobby, DT);
+  return seconds;
+}
+
+/** Players in a quick match that has just got its GO. */
+function startedMatch(lobby, ...names) {
+  const players = names.map((name) => fakePlayer(name));
+  players.forEach((player) => quickMatch(lobby, player));
+  run(lobby, QUICK_WAIT + MATCH.countdown + 0.1);
+  return players;
+}
+
+function checkQuickMatch() {
+  const lobby = newLobby();
+  const [ann, bob, cat] = ['Ann', 'Bob', 'Cat'].map((name, i) => fakePlayer(name, i));
+  quickMatch(lobby, ann);
+  run(lobby, 4);
+  quickMatch(lobby, bob);
+  const [, code, names, you, secondsLeft] = last(bob, 'room');
+  const isTold = last(ann, 'room')[2].length === 2 && names.join() === 'Ann,Bob' && you === 1;
+  report('quick players meet in one room', lobby.rooms.size === 1 && isTold && code === null, `${names.join(' and ')}, ${secondsLeft} s left`);
+
+  run(lobby, QUICK_WAIT - 4 - 0.1);
+  const isEarly = count(ann, 'start') > 0;
+  run(lobby, 0.2);
+  const [, seat, people] = last(bob, 'start');
+  const bots = people.filter(([, , isBot]) => isBot === 1).map(([name]) => name);
+  report('after the wait bots take the free seats', !isEarly && seat === 1 && people.length === 5 && new Set(bots).size === 3 && people[1][1] === 1, people.map(([name]) => name).join(', '));
+
+  quickMatch(lobby, cat);
+  report('a match that is on is left alone', cat.room !== ann.room && last(cat, 'room')[2].length === 1, 'the next player waits in a new room');
+
+  const full = newLobby();
+  const five = ['a', 'b', 'c', 'd', 'e'].map((name) => fakePlayer(name));
+  five.forEach((player) => quickMatch(full, player));
+  run(full, DT);
+  report('five players need not wait', five.every((player) => last(player, 'start')?.[2].every(([, , isBot]) => isBot === 0)), 'no bots');
+}
+
+function checkFriends() {
+  const lobby = newLobby();
+  const [host, friend, stranger] = ['Host', 'Friend', 'Stranger'].map((name) => fakePlayer(name));
+  createPrivate(lobby, host);
+  const [, code] = last(host, 'room');
+  quickMatch(lobby, stranger);
+  joinByCode(lobby, friend, ` ${code.toLowerCase()} `);
+  const isPrivate = stranger.room !== host.room && friend.room === host.room;
+  run(lobby, QUICK_WAIT * 3);
+  startByHost(lobby, friend);
+  const isWaiting = count(host, 'start') === 0;
+  startByHost(lobby, host);
+  report('a code brings friends together', isPrivate && isWaiting && count(friend, 'start') === 1, `${code}; only the host starts it`);
+
+  const reasons = [['XXXX', 'code'], [code, 'playing']].map(([text, reason]) => {
+    const late = fakePlayer('late');
+    joinByCode(lobby, late, text);
+    return last(late, 'no')?.[1] === reason && late.room === null;
+  });
+  const crowded = newLobby();
+  const owner = fakePlayer('owner');
+  createPrivate(crowded, owner);
+  const crowd = ['b', 'c', 'd', 'e', 'f'].map((name) => fakePlayer(name));
+  crowd.forEach((player) => joinByCode(crowded, player, owner.room.code));
+  report('a wrong code says why', reasons.every(Boolean) && last(crowd[4], 'no')?.[1] === 'full', 'no such room, playing, full');
+
+  leaveRoom(crowded, owner);
+  startByHost(crowded, crowd[0]);
+  report('the next one becomes the host', last(crowd[0], 'start')?.[1] === 0, 'when the host leaves');
+}
+
+function checkDriving() {
+  const lobby = newLobby();
+  const ann = fakePlayer('Ann');
+  quickMatch(lobby, ann);
+  run(lobby, QUICK_WAIT + 1);
+  const { bout } = ann.room;
+  const { world } = bout.match;
+  const [{ car }] = world.fighters;
+  const [fighter] = world.fighters;
+  fighter.items = ['tyre', 'shield'];
+  drive(bout, ann, FORWARD);
+  pressUse(bout, ann, null);
+  run(lobby, 1);
+  const isHeld = Math.hypot(car.vx, car.vz) < 0.01 && fighter.items[0] === 'tyre';
+  run(lobby, MATCH.countdown - 1 + 1);
+  report('nobody drives or throws before GO', isHeld && fighter.items[0] === 'tyre', 'the early click is forgotten');
+  report('the car drives on until told otherwise', Math.hypot(car.vx, car.vz) > 8, `${Math.hypot(car.vx, car.vz).toFixed(0)} m/s after one message`);
+
+  pressSwap(bout, ann);
+  run(lobby, DT);
+  const isSwapped = fighter.items.join() === 'shield,tyre';
+  pressUse(bout, ann, null);
+  run(lobby, DT * 3);
+  const isUsedOnce = fighter.shieldTime > 0 && fighter.items[0] === 'tyre';
+  pressUse(bout, ann, { x: car.x, z: car.z - 30 });
+  run(lobby, DT);
+  report('a press counts once', isSwapped && isUsedOnce && world.thrown.some(({ owner }) => owner === fighter), 'swap, use, throw');
+
+  pressReset(bout, ann);
+  const isIgnored = !bout.yard.arena.starts.some(({ x, z }) => x === car.x && z === car.z);
+  Object.assign(car, { vx: 0, vz: 0 });
+  pressReset(bout, ann);
+  report('reset is only for a stuck car', isIgnored && bout.yard.arena.starts.some(({ x, z }) => x === car.x && z === car.z), 'same rule as offline');
+}
+
+function checkWholeMatches() {
+  const lobby = newLobby();
+  const pairs = Array.from({ length: 6 }, () => startedMatch(lobby, 'Ann', 'Bob'));
+  const before = performance.now();
+  const seconds = pairs.map(([ann]) => runToEnd(lobby, ann.room));
+  const perSecond = (performance.now() - before) / Math.max(...seconds);
+  const results = pairs.map(([ann, bob]) => [last(ann, 'over'), last(bob, 'over')]);
+  const isSame = results.every(([one, other]) => one && JSON.stringify(one) === JSON.stringify(other));
+  const isRight = results.every(([one]) => one && Math.max(...one[2]) === one[2][one[1]] && one[3].length === 5);
+  report('a match ends with the same result for all', isSame && isRight, results.map(([one]) => one?.[2].join('-')).join(', '));
+  report('rooms share the yard without trouble', perSecond < 200, `${pairs.length} at once take ${(perSecond / 10).toFixed(1)}% of one core here, sending nothing yet`);
+
+  const [ann, bob] = pairs[0];
+  const { room } = ann;
+  askAgain(lobby, ann);
+  const isBack = room.waiting.length === 1 && last(ann, 'room')[2].join() === 'Ann';
+  const dan = fakePlayer('Dan');
+  quickMatch(lobby, dan);
+  run(lobby, QUICK_WAIT + 0.1);
+  report('play again takes newcomers along', isBack && dan.room === room && last(dan, 'start')[1] === 1, last(dan, 'start')[2].map(([name]) => name).join(', '));
+  askAgain(lobby, bob);
+  report('too late for that room, into another', bob.room !== room && last(bob, 'room')[2].includes('Bob'), 'Bob was still looking at the result');
+}
+
+function checkLeaving() {
+  const lobby = newLobby();
+  const [ann, bob] = startedMatch(lobby, 'Ann', 'Bob');
+  const { room } = ann;
+  const { match } = room.bout;
+  match.scores[0] = 2;
+  match.world.fighters[0].health = 60;
+  const { x, z } = match.world.fighters[0].car;
+  leaveRoom(lobby, ann);
+  const [, people] = last(bob, 'who');
+  const isSameCar = match.scores[0] === 2 && match.world.fighters[0].health === 60;
+  const names = people.map(([name]) => name);
+  run(lobby, 5);
+  const { car } = match.world.fighters[0];
+  report('a bot drives on for a player who left', people[0][2] === 1 && new Set(names).size === 5 && isSameCar && Math.hypot(car.x - x, car.z - z) > 3, names.join(', '));
+
+  runToEnd(lobby, room);
+  report('the match goes on to its end', count(bob, 'over') === 1 && count(ann, 'over') === 0, 'only for the one who stayed');
+  leaveRoom(lobby, bob);
+  const isClosed = lobby.rooms.size === 0;
+
+  const [cat] = startedMatch(lobby, 'Cat');
+  leaveRoom(lobby, cat);
+  const dan = fakePlayer('Dan');
+  quickMatch(lobby, dan);
+  run(lobby, 5);
+  leaveRoom(lobby, dan);
+  leaveRoom(lobby, dan);
+  report('empty rooms close', isClosed && lobby.rooms.size === 0, 'after the result, in a match and while waiting');
+
+  const small = newLobby(1);
+  const [host, late] = [fakePlayer('host'), fakePlayer('late')];
+  createPrivate(small, host);
+  quickMatch(small, late);
+  report('a full server says so', last(late, 'no')?.[1] === 'server' && late.room === null, 'it opens no more rooms than it may');
+}
+
+function checkCleaning() {
+  const names = ['', '   ', null, 'A\n\tB', '‮evil', 'abcdefghijklmnop', { x: 1 }].map(cleanName);
+  const isNameSafe = names.every((name) => name.length > 0 && name.length <= 12 && !/[\p{C}\n]/u.test(name));
+  const wild = readDrive([1e9, 'left', 'yes']);
+  const isDriveSafe = wild.throttle === 1 && wild.steer === 0 && wild.isDrifting === false;
+  const isAimSafe = readAim([1e12, 0]).x < 1000 && readAim(['a', 1]) === null && readAim([]) === null;
+  report('nonsense from a page does no harm', isNameSafe && isDriveSafe && isAimSafe && [99, -1, 1.5, '2'].every((paint) => cleanPaint(paint) === 0), names.join(' | '));
+}
+
+// ---------- the real server ----------
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function until(isDone, longest = 5000) {
+  for (const end = performance.now() + longest; performance.now() < end; await wait(10)) if (isDone()) return true;
+  return false;
+}
+
+async function openPage(port) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${PATH}`);
+  const page = { socket, got: [], isClosed: false, say: (...message) => socket.send(JSON.stringify(message)) };
+  socket.on('message', (data) => page.got.push(JSON.parse(String(data))));
+  socket.on('close', () => { page.isClosed = true; });
+  socket.on('error', () => {});
+  await new Promise((done) => { socket.once('open', done); });
+  return page;
+}
+
+async function checkServer() {
+  const server = await startServer(0, { silentLimit: 2 });
+  const { port, lobby } = server;
+  const [host, friend] = [await openPage(port), await openPage(port)];
+  const pinging = setInterval(() => [host, friend].forEach((page) => { if (!page.isClosed) page.say('ping', 1); }), 500);
+  host.say('create', 'Host', 3);
+  await until(() => last(host, 'room'));
+  friend.say('join', last(host, 'room')[1], 'Friend', 99);
+  await until(() => last(host, 'room')[2].length === 2);
+  host.say('start');
+  const isStarted = await until(() => last(friend, 'start'));
+  report('two pages start a match', isStarted && last(friend, 'start')[2][0].join() === 'Host,3,0', last(friend, 'start')?.[2].map(([name]) => name).join(', '));
+
+  const [room] = lobby.rooms.values();
+  const { match } = room.bout;
+  const startedAt = performance.now();
+  await until(() => match.phase === 'running');
+  const countdown = (performance.now() - startedAt) / 1000;
+  const { car } = match.world.fighters[0];
+  host.say('drive', 1, 0, 0);
+  await wait(1000);
+  report('the server keeps real time', Math.abs(countdown - MATCH.countdown) < 0.4 && Math.hypot(car.vx, car.vz) > 8, `countdown ${countdown.toFixed(1)} s, then ${Math.hypot(car.vx, car.vz).toFixed(0)} m/s`);
+
+  for (const text of ['', '{}', 'null', '[]', '["toString"]', '["drive"]', '["use",{}]', '["join"]', '["start",1]', '["quick",{"a":1},[]]']) friend.socket.send(text);
+  friend.say('ping', 42);
+  await until(() => last(friend, 'pong')?.[1] === 42);
+  const isUnharmed = friend.got.some(([type, time]) => type === 'pong' && time === 42) && room.bout?.match === match;
+  const flood = await openPage(port);
+  flood.socket.send('x'.repeat(5000));
+  const isCutOff = await until(() => flood.isClosed);
+  report('broken messages do no harm', isUnharmed && isCutOff, 'ignored; an oversized one closes the page');
+
+  friend.socket.terminate();
+  const isBotIn = await until(() => last(host, 'who'));
+  report('a lost page becomes a bot', isBotIn && last(host, 'who')[1][1][2] === 1, 'the others are told');
+
+  const health = await (await fetch(`http://127.0.0.1:${port}/health`)).text();
+  clearInterval(pinging);
+  const isDropped = await until(() => host.isClosed, 5000);
+  const isEmptied = await until(() => lobby.rooms.size === 0);
+  report('a silent page is dropped', isDropped && isEmptied && health === 'ok 1 rooms', 'and its room closes');
+  await server.close();
+}
+
+checkQuickMatch();
+checkFriends();
+checkDriving();
+checkWholeMatches();
+checkLeaving();
+checkCleaning();
+await checkServer();
+finish();

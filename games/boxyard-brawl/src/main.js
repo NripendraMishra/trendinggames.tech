@@ -9,8 +9,8 @@ import { createMatch, isFighting, ranking, restartMatch, stepMatch } from './mat
 import { createNav } from './nav.js';
 import { clearMind, controlBot, createBot } from './bot-brain.js';
 import { SKILLS, STAND_IN, TRAITS } from './bot-traits.js';
-import { isWrecked } from './fighter.js';
-import { resetCar, forwardSpeed, CAR } from './car.js';
+import { isWrecked, rescueFighter } from './fighter.js';
+import { forwardSpeed, CAR } from './car.js';
 import { isThrown } from './items.js';
 import { autoTarget, helpAim, previewPath } from './aim.js';
 import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.js';
@@ -59,7 +59,6 @@ const SHOW_AGAIN_AFTER = 4; // seconds after the end of a fight behind the menu
 const HINT_TIME = 16; // seconds the keys are shown in the very first match
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
 const SHOW_LEVEL = 'normal'; // of the bots that fight behind the menu
-const RESET_BELOW = 4; // m/s: the reset key is for a stuck car, not a way out of a fight
 
 const progress = loadProgress();
 const { settings } = progress;
@@ -467,9 +466,7 @@ renderer.setAnimationLoop((now) => {
 });
 
 function resetIfStuck() {
-  if (!isFighting(match) || isWrecked(player) || Math.hypot(player.car.vx, player.car.vz) >= RESET_BELOW) return;
-  resetCar(player.car, arena);
-  player.pull = null;
+  if (!isFighting(match) || !rescueFighter(player, arena)) return;
   carsBefore[0] = { ...player.car };
   chaseCamera = createChaseCamera(player.car);
 }

@@ -1,5 +1,5 @@
 // A fighter: a car plus what its driver carries and what has been done to it.
-import { createCar, knockCar } from './car.js';
+import { createCar, knockCar, resetCar } from './car.js';
 import { groundHeightAt } from './collisions.js';
 import { FULL_HEALTH, stepHealing } from './health.js';
 import { ITEMS, JACKPOT } from './items.js';
@@ -8,6 +8,7 @@ const PULL = { speed: 20, rate: 5, hover: 0.5, letsGoAt: 4.5 }; // m/s, per seco
 const FLUNG_FOR = 1; // seconds after a magnet lets go in which a bump is still the magnet's doing
 export const WRECK = { time: 3, safeTime: 2 }; // seconds out of the fight, then seconds nothing can hurt the new car
 const WRECK_KNOCK = { lift: 7, spin: 4 };
+const RESCUE_BELOW = 4; // m/s: the reset key is for a stuck car, not a way out of a fight
 
 export function createFighter(id, start) {
   return {
@@ -67,6 +68,15 @@ export function replaceCar(fighter, start) {
   const { id, car } = fighter;
   Object.assign(car, createCar(start));
   Object.assign(fighter, createFighter(id, start), { car, safeTime: WRECK.safeTime });
+}
+
+/** Puts a car that is stuck back on the nearest start spot. False when it is not stuck. */
+export function rescueFighter(fighter, arena) {
+  const { car } = fighter;
+  if (isWrecked(fighter) || Math.hypot(car.vx, car.vz) >= RESCUE_BELOW) return false;
+  resetCar(car, arena);
+  fighter.pull = null;
+  return true;
 }
 
 /** True if something took the hit instead. A shield takes only one. */

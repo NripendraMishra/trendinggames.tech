@@ -1,0 +1,113 @@
+// The online server: a WebSocket endpoint at PATH and one clock that steps all the rooms 60 times a second.
+// One connection = one player. This file only moves messages and drops silent pages; the rooms are in rooms.js.
+import http from 'node:http';
+import { WebSocketServer } from 'ws';
+import { PATH, SILENT_LIMIT, cleanName, cleanPaint, readAim, readDrive, readMessage } from '../src/protocol.js';
+import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, MAX_ROOMS, quickMatch, startByHost, stepRooms } from './rooms.js';
+import { drive, playersOf, pressReset, pressSwap, pressUse } from './bout.js';
+
+const DT = 1 / 60;
+const CLOCK_MS = 1000 / 120;
+const MAX_BEHIND = 0.5; // seconds: after a stall the clock skips ahead instead of racing to catch up
+const CHECK_MS = 1000; // between two looks for silent pages
+const MAX_MESSAGE = 256; // bytes: every page message is tiny, anything bigger is not a player
+const MAX_BACKLOG = 256 * 1024; // bytes waiting to go out to one page: one this far behind is gone
+
+/** Finding a match: from anywhere. */
+const roomActions = {
+  quick(lobby, player, [name, paint]) { introduce(player, name, paint); quickMatch(lobby, player); },
+  create(lobby, player, [name, paint]) { introduce(player, name, paint); createPrivate(lobby, player); },
+  join(lobby, player, [code, name, paint]) { introduce(player, name, paint); joinByCode(lobby, player, code); },
+  start: startByHost,
+  again: askAgain,
+  leave: leaveRoom,
+  ping(lobby, player, [time]) { player.send(['pong', time]); },
+};
+
+/** Driving: only for a player whose match is on. */
+const carActions = {
+  drive: (bout, player, fields) => drive(bout, player, readDrive(fields)),
+  use: (bout, player, fields) => pressUse(bout, player, readAim(fields)),
+  swap: pressSwap,
+  reset: pressReset,
+};
+
+const TYPES = [...Object.keys(roomActions), ...Object.keys(carActions)];
+
+function introduce(player, name, paint) {
+  if (!player.room) Object.assign(player, { name: cleanName(name), paint: cleanPaint(paint) });
+}
+
+/**
+ * Resolves to { port, lobby, close() } once it listens (port 0 = any free one, for the checks).
+ * silentLimit: seconds a page may say nothing.
+ */
+export function startServer(port, { silentLimit = SILENT_LIMIT, maxRooms = MAX_ROOMS } = {}) {
+  const lobby = createLobby(Math.random, maxRooms);
+  const httpServer = http.createServer((request, response) => {
+    const isHealth = request.url === '/health';
+    response.writeHead(isHealth ? 200 : 404, { 'content-type': 'text/plain' });
+    response.end(isHealth ? `ok ${lobby.rooms.size} rooms` : 'not found');
+  });
+  const sockets = new WebSocketServer({ server: httpServer, path: PATH, maxPayload: MAX_MESSAGE });
+  sockets.on('connection', (socket) => connect(lobby, socket));
+  const timers = [startClock(lobby), setInterval(() => dropSilent(sockets, silentLimit), CHECK_MS)];
+
+  function close() {
+    timers.forEach(clearInterval);
+    for (const socket of sockets.clients) socket.terminate();
+    sockets.close();
+    return new Promise((done) => httpServer.close(done));
+  }
+
+  return new Promise((resolve, reject) => {
+    httpServer.once('error', reject); // the port is taken
+    sockets.once('error', reject);
+    httpServer.listen(port, '127.0.0.1', () => resolve({ port: httpServer.address().port, lobby, close }));
+  });
+}
+
+function connect(lobby, socket) {
+  const player = { room: null, name: '', paint: 0, send: (message) => send(socket, message) };
+  socket.heardAt = performance.now();
+  socket.on('message', (data) => {
+    socket.heardAt = performance.now();
+    const message = readMessage(String(data), TYPES);
+    if (message) handle(lobby, player, message);
+  });
+  // a broken or oversized frame: ws closes this connection itself; without a listener the error would stop the server
+  socket.on('error', () => socket.terminate());
+  socket.on('close', () => leaveRoom(lobby, player));
+}
+
+function handle(lobby, player, [type, ...fields]) {
+  if (type in roomActions) {
+    roomActions[type](lobby, player, fields);
+    return;
+  }
+  const bout = player.room?.bout;
+  if (bout && playersOf(bout).includes(player)) carActions[type](bout, player, fields); // not for one who watches the last result
+}
+
+/** Fixed steps in real time, so a match runs at the same speed as offline. */
+function startClock(lobby) {
+  let last = performance.now();
+  let owed = 0;
+  return setInterval(() => {
+    const now = performance.now();
+    owed = Math.min(owed + (now - last) / 1000, MAX_BEHIND);
+    last = now;
+    for (; owed >= DT; owed -= DT) stepRooms(lobby, DT);
+  }, CLOCK_MS);
+}
+
+function dropSilent(sockets, limit) {
+  const now = performance.now();
+  for (const socket of sockets.clients) if (now - socket.heardAt > limit * 1000) socket.terminate();
+}
+
+function send(socket, message) {
+  if (socket.readyState !== socket.OPEN) return;
+  if (socket.bufferedAmount > MAX_BACKLOG) socket.terminate();
+  else socket.send(JSON.stringify(message));
+}
