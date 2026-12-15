@@ -51,6 +51,8 @@ const FALL = { drop: 6, pitch: -0.6 }; // metres the car drops to the river, and
 // seconds from losing to the lost screen: at night her face and scream come first
 const LOST_SCREEN_AFTER = IS_HORROR ? 1.2 : 0.3;
 const FOG_CHANGE_RATE = 0.5; // per second: the fog thickens or clears over a few seconds at a level change
+// the screen's dark edges and grain: [calm, her in full view] (by day just a touch)
+const SCREEN_MOOD = IS_HORROR ? { vignette: [0.5, 0.9], grain: [0.4, 1] } : { vignette: [0.12, 0.3], grain: [0.08, 0.2] };
 const FACE_JOLT = 8; // m/s of impact the driver's head jolts as if hit when her face hits the windscreen
 // the head whips right to her at the window (camera study: a whip pan to a sudden new threat, used rarely):
 // 72°, so she is a little right of the middle of the screen, with the door's frame round her
@@ -290,8 +292,19 @@ function placeCarRig(time, dt) {
   carRig.position.set(car.x, -FALL.drop * fall * fall, car.z); // falling faster and faster
   carRig.rotation.y = car.heading;
   carRig.rotation.x = FALL.pitch * Math.min(1, fall * 1.5); // the nose goes over first
-  cockpit.update(car, isLit(), chaserFear(chaser, carOnCourse.s, scene.fog.far), battery ? battery.charge : 1);
+  cockpit.update(car, isLit(), fear(), battery ? battery.charge : 1);
   driverHead.update(car, time, dt);
+}
+
+// 0..1: she is in sight, nearer = more
+function fear() {
+  return chaserFear(chaser, carOnCourse.s, scene.fog.far);
+}
+
+function updateScreenMood(time) {
+  const share = fear();
+  const between = ([calm, scared]) => calm + (scared - calm) * share;
+  ps1Screen.setMood(between(SCREEN_MOOD.vignette), between(SCREEN_MOOD.grain), time);
 }
 
 function resize() {
@@ -384,6 +397,7 @@ function frame(now) {
   placeCarRig(now / 1000, frameTime);
   updateFog(frameTime);
   updateAir(frameTime);
+  updateScreenMood(now / 1000);
   updateWindowLights(frameTime);
   creatures.update(chaser, course, now / 1000);
   scareView.update(lostScare() ?? scares.active, course, car);
