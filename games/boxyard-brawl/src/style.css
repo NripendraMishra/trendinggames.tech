@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #4db8ff; font-family: system-ui, sans-serif; }
+#game { display: block; width: 100vw; height: 100vh; }
+#speed, #keys { position: fixed; bottom: 18px; color: #fff; text-shadow: 0 2px 0 rgba(20, 30, 70, 0.55); pointer-events: none; user-select: none; }
+#speed { right: 26px; font-size: 18px; font-weight: 700; }
+#speed b { font-size: 52px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#keys { left: 26px; font-size: 15px; font-weight: 600; }
