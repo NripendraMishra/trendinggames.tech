@@ -103,7 +103,7 @@ let fogScale = 1;
 let lastPothole = null; // a pothole shakes the car once, as the wheels drop in
 let isLightOn = IS_HORROR; // by day there are no headlights to switch
 let lastScare = null; // the scare showing last step: when it is gone, it leaves its marks
-const chaser = createChaser(carOnCourse.s);
+const chaser = createChaser(carOnCourse.s, retry ? CHASE.retryGap : CHASE.startGap);
 const animals = createAnimals(course);
 const creatures = createCreatures(animals, ps1Screen.resolution);
 scene.add(creatures.group);

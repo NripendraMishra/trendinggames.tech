@@ -11,6 +11,9 @@ const CAR_REAR = 1.35;
 
 export const CHASE = {
   startGap: 50, // metres behind the car at the start
+  // metres behind on a retry of a level (Enter on the lost screen): with 50 the shamshaan, whose first block is
+  // just past its start, could not be won even by a clean driver (npm run check-run)
+  retryGap: 90,
   // she never falls further behind, so a lead is never safe; at night the fog hides her past ~45 m anyway.
   // 150: a right gali costs ~50 m of lead, and two of them come 140 m apart in the basti
   maxGap: 150,
@@ -27,8 +30,8 @@ export const CHASE = {
 };
 
 /** carS: the car's distance along the road at the start. */
-export function createChaser(carS) {
-  return { s: carS - CHASE.startGap, lateral: 0, isCaught: false, graceLeft: 0 };
+export function createChaser(carS, gap = CHASE.startGap) {
+  return { s: carS - gap, lateral: 0, isCaught: false, graceLeft: 0 };
 }
 
 /** Moves her along the road towards the car. car: { s, lateral } on the road, and speed (m/s, < 0 reversing). */
