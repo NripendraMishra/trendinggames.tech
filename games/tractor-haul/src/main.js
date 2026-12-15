@@ -4,7 +4,7 @@ import { LEVELS } from './levels.js';
 import { createInput } from './input.js';
 import { worldTransform, drawBackdrop, drawGround, drawStartPatch, drawFinish, drawBridges, drawVehicle } from './render.js';
 import { touchingGround } from './vehicle.js';
-import { setMuted, setEngine, sfx } from './sound.js';
+import { setMuted, setHeld, setEngine, sfx } from './sound.js';
 import { createFx, spawnCrack, spawnConfetti, spawnPuff, updateFx, clearFx, shakeOffset, drawFx, drawPops, drawPuffs } from './fx.js';
 import { UI, unit, drawPanel, layoutButtons, buttonsTop, layoutLevels, drawLevels, layoutIcons, drawIcons, drawHud, drawHint, layoutPedals, drawPedals } from './ui.js';
 import { COL, TXT, HORROR } from './theme.js';
@@ -12,6 +12,7 @@ import * as Night from './horror.js';
 import * as NightScare from './horror-scare.js';
 import * as Track from './track.js';
 import { moreGamesButton, openMoreGames } from './more-games.js';
+import * as Portal from './portal.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -66,6 +67,7 @@ let result = null; // { stars, newBest } of the finished run
 let hover = null;
 let sel = 0; // keyboard selection on the level grid
 let realTime = 0;
+let held = false; // the portal stopped the game (an ad is on)
 
 function loadLevel(i) {
   levelIndex = Math.max(0, Math.min(N - 1, i));
@@ -83,6 +85,7 @@ loadLevel(levelIndex);
 function startLevel(i) {
   loadLevel(i);
   Track.levelStart(levelIndex + 1);
+  Portal.gameStart();
   progress.last = levelIndex;
   saveProgress();
   state = 'play';
@@ -93,6 +96,7 @@ function recordResult() {
   const i = levelIndex;
   const stars = game.status === 'won' ? game.stars : 0;
   Track.levelEnd(i + 1, game.status === 'won', game.status === 'won' ? { stars } : { reason: game.status });
+  Portal.runEnded(game.status === 'won');
   let newBest = false;
   if (game.status === 'won' && delivered(game) === game.cargo.length) {
     newBest = progress.best[i] == null || game.endAt < progress.best[i];
@@ -113,8 +117,8 @@ const ACTIONS = {
   title: () => (state = 'title'),
   level: (i) => i < unlockedCount() && startLevel(i),
   resume: () => (state = 'play'),
-  restart: () => startLevel(levelIndex),
-  next: () => (levelIndex + 1 < N ? startLevel(levelIndex + 1) : ACTIONS.levels()),
+  restart: () => (state === 'result' ? Portal.adBreak(() => startLevel(levelIndex)) : startLevel(levelIndex)),
+  next: () => Portal.adBreak(() => (levelIndex + 1 < N ? startLevel(levelIndex + 1) : ACTIONS.levels())),
   mute: () => {
     progress.muted = !progress.muted;
     setMuted(progress.muted);
@@ -161,7 +165,7 @@ function rawScreen() {
           ...moreGamesButton,
         ],
       footer: input.touchMode
-        ? `★ ${totalStars()} / ${N * 3}${portrait() ? '   ·   Turn your phone sideways for a wider view' : ''}`
+        ? `★ ${totalStars()} / ${N * 3}${portrait() && !Portal.GAMEPIX ? '   ·   Turn your phone sideways for a wider view' : ''}`
         : `★ ${totalStars()} / ${N * 3}   ·   → / D: gas   ← / A: brake   Esc: pause`,
     };
   }
@@ -241,6 +245,7 @@ function targets() {
 
 // ---------- input ----------
 const input = createInput(canvas, (code) => {
+  if (held) return;
   if (code === 'KeyM') return ACTIONS.mute();
   if (code === 'Escape' || code === 'KeyP') {
     if (state === 'play') return ACTIONS.pause();
@@ -263,7 +268,7 @@ const input = createInput(canvas, (code) => {
   if (import.meta.env.DEV && code === 'BracketRight') startLevel((levelIndex + 1) % N);
   if (import.meta.env.DEV && code === 'BracketLeft') startLevel((levelIndex + N - 1) % N);
 });
-input.onTap = (x, y) => run(targets().find((b) => inside(b, x, y)));
+input.onTap = (x, y) => !held && run(targets().find((b) => inside(b, x, y)));
 input.onHover = (x, y) => {
   hover = targets().find((b) => inside(b, x, y)) ?? null;
   canvas.style.cursor = hover ? 'pointer' : 'default';
@@ -487,12 +492,21 @@ function frame(now) {
   }
   const dt = Math.min(0.1, (now - last) / 1000); // clamp: no physics catch-up storm after a hidden tab
   last = now;
-  update(dt);
-  engineSound();
+  if (!held) {
+    update(dt);
+    engineSound();
+  }
   draw();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+function setGameHeld(on) {
+  held = on;
+  setHeld(on);
+  input.releaseAll();
+}
+Portal.start({ onPause: () => setGameHeld(true), onResume: () => setGameHeld(false) });
 
 if (import.meta.env.DEV) {
   window.__th = {

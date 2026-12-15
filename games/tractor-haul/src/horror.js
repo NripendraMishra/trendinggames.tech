@@ -3,6 +3,7 @@
 // which main.js feeds with real seconds, so they keep moving behind the menus too.
 
 import { COL } from './theme.js';
+import { GAMEPIX } from './portal.js';
 
 const hash = (n) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -435,16 +436,17 @@ export function headlightBeam(ctx, chassis) {
 const STONE = '#45464d';
 const STONE_LINE = '#141418';
 const IRON = '#08080b';
+const CROSS = GAMEPIX ? 'round' : 'cross'; // GamePix allows no religious symbols
 
 export function graveyardGate(ctx, finishX, groundAt) {
   ctx.lineJoin = 'round';
   // tombstones between the gate and the barn
   for (const [dx, hgt, wid, kind, tilt] of [
     [2.8, 0.95, 0.6, 'round', -0.07],
-    [4.0, 0.75, 0.5, 'cross', 0.09],
+    [4.0, 0.75, 0.5, CROSS, 0.09],
     [5.1, 1.05, 0.62, 'round', 0.03],
     [6.1, 0.6, 0.48, 'flat', -0.12],
-    [7.0, 0.85, 0.5, 'cross', -0.04],
+    [7.0, 0.85, 0.5, CROSS, -0.04],
   ]) {
     const x = finishX + dx;
     ctx.save();

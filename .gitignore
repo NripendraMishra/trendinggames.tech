@@ -6,4 +6,5 @@ dist/
 *.log
 site-dist/
 itch-dist/
+gamepix-dist/
 *.tgz

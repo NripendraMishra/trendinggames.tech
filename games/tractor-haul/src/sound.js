@@ -9,10 +9,12 @@ let ac = null;
 let master = null;
 let engine = null;
 let muted = false;
+let held = false; // the portal stopped the game: silence until it resumes
 let noiseBuf = null;
 const VOLUME = 1;
 
 function init() {
+  if (held) return;
   if (ac) {
     if (ac.state === 'suspended') ac.resume();
     return;
@@ -46,8 +48,16 @@ addEventListener('pointerdown', init);
 addEventListener('visibilitychange', () => {
   if (!ac) return;
   if (document.hidden) ac.suspend();
-  else ac.resume();
+  else if (!held) ac.resume();
 });
+
+/** Stops every sound while held, apart from the player's own mute setting. */
+export function setHeld(on) {
+  held = on;
+  if (!ac) return;
+  if (held) ac.suspend();
+  else if (!document.hidden) ac.resume();
+}
 
 export function setMuted(m) {
   muted = m;
