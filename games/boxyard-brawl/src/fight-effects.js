@@ -1,55 +1,14 @@
 // Blasts, paint splashes, tyre knocks and pickups, drawn from the list of what happened in each step.
 import * as THREE from 'three';
+import { createGroundMarks } from './ground-marks.js';
 import { createParticles } from './particles.js';
 import { ITEMS } from './items.js';
 import { THEME } from './theme.js';
 
-const SPLATS = 14; // paint patches on the ground, the oldest making way
 const WAVE_TIME = 0.4; // seconds
+const HARD_BUMP = 6; // m/s: a nudge throws no sparks
 const spread = (reach) => (Math.random() - 0.5) * 2 * reach;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-/** A lumpy round patch, one metre in radius, with drops round it. */
-function splatShape() {
-  const lumps = 26;
-  const outline = Array.from({ length: lumps }, (_, i) => {
-    const angle = (i / lumps) * Math.PI * 2;
-    const reach = 0.62 + (i % 2) * 0.16 + Math.sin(i * 2.7) * 0.14;
-    return new THREE.Vector2(Math.cos(angle) * reach, Math.sin(angle) * reach);
-  });
-  const blob = new THREE.Shape();
-  blob.setFromPoints(new THREE.SplineCurve([...outline, outline[0]]).getPoints(90));
-  const drops = [[0.95, 0.1, 0.09], [-0.8, 0.6, 0.11], [0.2, -1, 0.08], [0.55, 0.85, 0.07], [-0.95, -0.35, 0.07]].map(([x, y, size]) => {
-    const drop = new THREE.Shape();
-    drop.absarc(x, y, size, 0, Math.PI * 2);
-    return drop;
-  });
-  return new THREE.ShapeGeometry([blob, ...drops]).rotateX(-Math.PI / 2);
-}
-
-function createSplats() {
-  const shape = splatShape();
-  const group = new THREE.Group();
-  let next = 0;
-  for (let i = 0; i < SPLATS; i++) {
-    const splat = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -3 }));
-    splat.receiveShadow = true;
-    splat.visible = false;
-    group.add(splat);
-  }
-  return {
-    group,
-    add({ x, y, z }, colour) {
-      const splat = group.children[next % SPLATS];
-      splat.visible = true;
-      splat.material.color.set(colour);
-      splat.position.set(x, y + 0.04 + (next % SPLATS) * 0.002, z); // a hair apart, or two on one spot flicker
-      splat.rotation.y = Math.random() * 6;
-      splat.scale.setScalar(ITEMS.paint.reach * 0.85);
-      next++;
-    },
-  };
-}
 
 /** A ring that rushes out along the ground from a blast. */
 function createWave() {
@@ -75,7 +34,8 @@ function createWave() {
   };
 }
 
-export function createFightEffects() {
+/** glow: where the flashes shine. */
+export function createFightEffects(glow) {
   const puffs = createParticles({
     geometry: new THREE.IcosahedronGeometry(0.5, 1), material: new THREE.MeshLambertMaterial({ emissive: '#555555' }),
     count: 90, gravity: -2, drag: 3,
@@ -83,10 +43,11 @@ export function createFightEffects() {
   const bits = createParticles({
     geometry: new THREE.BoxGeometry(0.2, 0.2, 0.2), material: new THREE.MeshBasicMaterial(), count: 160, gravity: 18, drag: 0.5,
   });
-  const splats = createSplats();
+  const splats = createGroundMarks({ count: 14, size: ITEMS.paint.reach * 0.85, lift: 0.045 });
+  const burns = createGroundMarks({ count: 12, size: 3.4, lift: 0.02, opacity: 0.6, roughness: 1 });
   const wave = createWave();
   const group = new THREE.Group();
-  group.add(puffs.mesh, bits.mesh, splats.group, wave.mesh);
+  group.add(puffs.mesh, bits.mesh, splats.group, burns.group, wave.mesh);
 
   function scatter({ x, y, z }, { count, speed, lift, size, colours }) {
     for (let i = 0; i < count; i++) {
@@ -97,8 +58,16 @@ export function createFightEffects() {
     }
   }
 
+  /** A burst knows the height of the thing that went off, a wreck that of its wheels. */
+  const groundUnder = ({ type, y }) => (type === 'burst' ? y - ITEMS.barrel.radius : y);
+
   function explode(event) {
     wave.start(event);
+    const { x, y, z } = event;
+    const [light, , fire] = THEME.blast;
+    glow.flash({ x, y: y + 1.2, z }, light, 13, 0.8, 0.14);
+    glow.flash({ x, y: y + 1.5, z }, fire, 11, 0.5, 0.5);
+    burns.add({ x, y: groundUnder(event), z }, THEME.soot);
     for (let i = 0; i < 26; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 3 + Math.random() * 12;
@@ -118,10 +87,26 @@ export function createFightEffects() {
   function splash(event) {
     const colour = pick(THEME.paints);
     splats.add({ ...event, y: event.y - ITEMS.paint.radius }, colour);
+    glow.flash(event, colour, 7, 0.4, 0.22);
     scatter(event, { count: 34, speed: 8, lift: 8, size: 1.5, colours: [colour] });
   }
 
+  function spark({ fighter, item }) {
+    const spot = { ...fighter.car, y: fighter.car.y + 1 };
+    glow.flash(spot, THEME.items[item], 5, 0.5, 0.2);
+    if (item === 'tyre') pop(fighter, 18, THEME.hitSparks);
+  }
+
+  function crash({ strength, fighters: [one, other] }) {
+    if (strength < HARD_BUMP) return;
+    const spot = { x: (one.car.x + other.car.x) / 2, y: one.car.y + 0.6, z: (one.car.z + other.car.z) / 2 };
+    scatter(spot, { count: Math.min(26, Math.round(strength * 1.4)), speed: 9, lift: 7, size: 0.8, colours: THEME.hitSparks });
+    glow.flash(spot, THEME.hitSparks[1], 4, 0.45, 0.14);
+  }
+
   const reactions = {
+    hit: spark,
+    bump: crash,
     burst: (event) => (event.item === 'barrel' ? explode(event) : splash(event)),
     wreck: explode,
     bounce: (event) => scatter(event, { count: 6, speed: 4, lift: 4, size: 0.7, colours: THEME.hitSparks }),

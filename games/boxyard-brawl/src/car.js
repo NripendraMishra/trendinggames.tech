@@ -28,6 +28,9 @@ const DRIFT = {
 const BOOST = { push: 75, topSpeed: 29, fade: 7 }; // m/s², m/s, m/s²
 // rub = share of speed lost per m/s of impact: a glancing scrape costs next to nothing
 const WALL = { bounce: 0.4, softHit: 3, rub: 0.012, maxRub: 0.25, spin: 0.22, align: 0.5, endsDrift: 7 };
+// a hit at a slant slides on: slant = the steepest that does (the sine of 40°), keeps = share of the speed the wall
+// took that goes on along it, follow = share of the way the nose turns to the wall in each step
+const GLANCE = { slant: 0.64, keeps: 0.7, follow: 0.08 };
 const SPIN_FADE = 6; // per second: the knock a wall gives dies out
 const GRAVITY = 20;
 const STEP_UP = 0.4; // metres of ledge the tyres climb
@@ -51,7 +54,7 @@ export function createCar(start) {
     driftSide: 0, // 1 = drifting left, -1 = right, 0 = not drifting
     driftTime: 0,
     boostTime: 0, // seconds of boost left
-    hit: null, // the hardest wall hit of this step: { strength, x, y, z, normalX, normalZ }
+    hit: null, // the hardest wall hit of this step: { strength, isGlancing, x, y, z, normalX, normalZ }
     landing: 0, // m/s the car came down at in this step
   };
 }
@@ -139,7 +142,30 @@ function driveInDrift(car, controls, dt) {
   car.driftTime += dt;
 }
 
-/** Pushes the car out of whatever it ran into, bounces it off and turns it along the wall. */
+/** Takes the wall's share out of the car's speed and sends the rest on along the wall. */
+function slideAlong(car, wall, closing) {
+  const before = Math.hypot(car.vx, car.vz);
+  car.vx += wall.x * closing;
+  car.vz += wall.z * closing;
+  const along = Math.hypot(car.vx, car.vz);
+  const gain = (along + (before - along) * GLANCE.keeps) / along;
+  car.vx *= gain;
+  car.vz *= gain;
+  if (car.driftSide !== 0) return; // a drift turns the nose itself
+  const heading = Math.atan2(car.vx, car.vz) + (forwardSpeed(car) < 0 ? Math.PI : 0);
+  car.yaw += wrapAngle(heading - car.yaw) * GLANCE.follow;
+}
+
+/** Throws the car back from a wall it ran straight into. */
+function bounceOff(car, wall, closing) {
+  if (closing > WALL.endsDrift) endDrift(car, false);
+  const push = closing * (1 + (closing > WALL.softHit ? WALL.bounce : 0));
+  const kept = 1 - Math.min(WALL.maxRub, closing * WALL.rub);
+  car.vx = (car.vx + wall.x * push) * kept;
+  car.vz = (car.vz + wall.z * push) * kept;
+}
+
+/** Pushes the car out of whatever it ran into, bounces it off or lets it slide on, and turns it along the wall. */
 function hitWalls(car, arena) {
   for (const axle of [CAR.axle, -CAR.axle]) {
     const armX = Math.sin(car.yaw) * axle;
@@ -152,17 +178,15 @@ function hitWalls(car, arena) {
       car.yaw += lever * wall.depth * WALL.align;
       const closing = -(car.vx * wall.x + car.vz * wall.z);
       if (closing <= 0) continue;
-      if (closing > WALL.endsDrift) endDrift(car, false);
+      const isGlancing = closing < Math.hypot(car.vx, car.vz) * GLANCE.slant;
       if (!car.hit || closing > car.hit.strength) {
         car.hit = {
-          strength: closing, normalX: wall.x, normalZ: wall.z,
+          strength: closing, isGlancing, normalX: wall.x, normalZ: wall.z,
           x: circle.x - wall.x * CAR.radius, y: car.y + 0.6, z: circle.z - wall.z * CAR.radius,
         };
       }
-      const push = closing * (1 + (closing > WALL.softHit ? WALL.bounce : 0));
-      const kept = 1 - Math.min(WALL.maxRub, closing * WALL.rub);
-      car.vx = (car.vx + wall.x * push) * kept;
-      car.vz = (car.vz + wall.z * push) * kept;
+      if (isGlancing) slideAlong(car, wall, closing);
+      else bounceOff(car, wall, closing);
       car.spin += lever * closing * WALL.spin;
     }
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { YARD_HALF } from './arena.js';
 import { THEME } from './theme.js';
 
-const GROUND_PIXELS = 2048;
+const GROUND_PIXELS = 2560;
 
 function drawStar(ctx, radius) {
   ctx.beginPath();
@@ -16,6 +16,28 @@ function drawStar(ctx, radius) {
   ctx.fill();
 }
 
+/** One quarter's own colour: rounded fields with stripes, so a driver knows which corner this is. */
+function paintZone(ctx, colour) {
+  ctx.fillStyle = colour;
+  ctx.globalAlpha = 0.8;
+  ctx.beginPath(); // all in one fill, or the overlaps come out darker
+  for (const field of [[18, 14, 28, 32], [52, 52, 24, 24]]) ctx.roundRect(...field, 2.5);
+  ctx.fill();
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = THEME.line;
+  for (let i = 0; i < 4; i++) { // arrows on the way to the middle
+    ctx.beginPath();
+    const at = 12.5 + i * 2.2;
+    for (const [x, z] of [[at, at + 1.6], [at, at], [at + 1.6, at], [at + 1.6, at + 0.7], [at + 0.7, at + 0.7], [at + 0.7, at + 1.6]]) ctx.lineTo(x, z);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i * 3 < YARD_HALF * 2; i++) { // a racing kerb along the wall
+    ctx.fillStyle = THEME.edge[i & 1];
+    ctx.fillRect(i * 3 - YARD_HALF, YARD_HALF - 1, 3, 1);
+  }
+}
+
 /** Concrete slabs, parking bays, lane lines and the pink ring in the middle; drawn in metres. */
 function paintGround() {
   const canvas = document.createElement('canvas');
@@ -26,25 +48,28 @@ function paintGround() {
   ctx.fillStyle = THEME.ground;
   ctx.fillRect(-YARD_HALF, -YARD_HALF, YARD_HALF * 2, YARD_HALF * 2);
   ctx.fillStyle = THEME.groundPatch;
-  for (let i = -6; i < 6; i++) for (let j = -6; j < 6; j++) if ((i + j) % 2 === 0) ctx.fillRect(i * 10, j * 10, 10, 10);
+  for (let i = -8; i < 8; i++) for (let j = -8; j < 8; j++) if ((i + j) % 2 === 0) ctx.fillRect(i * 10, j * 10, 10, 10);
 
   for (let turn = 0; turn < 4; turn++) {
     ctx.rotate(Math.PI / 2);
+    paintZone(ctx, THEME.zones[turn]);
     ctx.strokeStyle = THEME.line;
     ctx.lineWidth = 0.22;
-    for (let bay = 0; bay < 6; bay++) { // parking bays along each wall
+    for (let bay = 0; bay < 6; bay++) { // parking bays between the spurs
       ctx.beginPath();
-      ctx.moveTo(18 + bay * 4, 53);
-      ctx.lineTo(18 + bay * 4, 59);
+      ctx.moveTo(-35 + bay * 3.8, YARD_HALF - 8);
+      ctx.lineTo(-35 + bay * 3.8, YARD_HALF - 1);
       ctx.stroke();
     }
     ctx.strokeStyle = THEME.laneLine;
     ctx.lineWidth = 0.4;
     ctx.setLineDash([2.4, 1.8]);
     ctx.beginPath();
-    ctx.moveTo(8, 17);
-    ctx.lineTo(8, 52);
-    ctx.lineTo(43.5, 52);
+    ctx.moveTo(11, 20); // the lane out of the middle
+    ctx.lineTo(11, 50);
+    ctx.moveTo(-40, 57); // and this side of the ring road, with its bend
+    ctx.lineTo(40, 57);
+    ctx.quadraticCurveTo(57, 57, 57, 40);
     ctx.stroke();
     ctx.setLineDash([]);
   }

@@ -8,7 +8,7 @@ const { length, width, height, wall } = CONTAINER;
 const RIB = { size: 0.42, gap: 0.8, depth: 0.09 };
 const FRAME = 0.28;
 // shades multiply the container's own colour
-const SHADE = { panel: 0.86, rib: 1, frame: 0.7, inside: 0.55, bar: 1.5 };
+const SHADE = { panel: 0.94, rib: 1.08, frame: 0.76, inside: 0.55, bar: 1.5 };
 
 function part(sizeX, sizeY, sizeZ, x, y, z, shade) {
   const geometry = new THREE.BoxGeometry(sizeX, sizeY, sizeZ).translate(x, y, z);
@@ -34,11 +34,12 @@ function frameParts() {
   return parts;
 }
 
-function sideRibs() {
+/** sides: which of the long sides get ribs. */
+function sideRibs(sides = [-1, 1]) {
   const parts = [];
   const reach = length / 2 - FRAME - RIB.gap / 2;
   for (let x = -reach; x <= reach + 0.01; x += RIB.gap) {
-    for (const z of [-1, 1]) {
+    for (const z of sides) {
       const surface = z * (width / 2 - 0.12);
       parts.push(part(RIB.size, height - FRAME * 2, RIB.depth, x, height / 2, surface + (z * RIB.depth) / 2, SHADE.rib));
     }
@@ -66,6 +67,9 @@ function closedShapes() {
   };
 }
 
+/** The wall round the yard is only ever seen from inside: no ribs behind, no doors. */
+const wallShapes = () => ({ core: closedShapes().core, trim: mergeGeometries([...frameParts(), ...sideRibs([-1])]) });
+
 function openShapes() {
   const inner = width / 2 - wall;
   const parts = [part(length, 0.12, width - 0.24, 0, height - 0.12, 0, SHADE.panel)];
@@ -83,8 +87,9 @@ function borderSpots() {
   const middle = YARD_HALF + width / 2;
   for (let side = 0; side < 4; side++) {
     const yaw = (side * Math.PI) / 2;
-    for (let i = 0; i < 11; i++) {
-      const along = (i - 5) * length;
+    const count = Math.ceil((YARD_HALF + width) * 2 / length);
+    for (let i = 0; i < count; i++) {
+      const along = (i - (count - 1) / 2) * length;
       const levels = (i * 5 + side * 3) % 4 === 0 ? 3 : 2;
       for (let level = 0; level < levels; level++) {
         spots.push({
@@ -124,14 +129,13 @@ export function createContainerView(arena) {
       Array.from({ length: levels }, (_, level) => ({ x, z, yaw, y: level * height })));
   const closed = stacked(arena.containers.filter((container) => !container.isOpen));
   const open = stacked(arena.containers.filter((container) => container.isOpen));
-  const closedShape = closedShapes();
   const group = new THREE.Group();
   const add = ({ core, trim }, spots, colourOffset) => group.add(
     createInstances(core, spots, material, colourOffset, true),
     createInstances(trim, spots, material, colourOffset, false),
   );
-  add(closedShape, closed, 0);
-  add(closedShape, borderSpots(), 2);
+  add(closedShapes(), closed, 0);
+  add(wallShapes(), borderSpots(), 2);
   add(openShapes(), open, 1);
   return group;
 }

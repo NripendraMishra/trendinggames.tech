@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { forwardSpeed } from './car.js';
 import { createCarDamage, DAMAGE } from './car-damage.js';
+import { addExtras } from './car-extras.js';
 import { mergeMeshes } from './merge-meshes.js';
 import { createSpring } from './spring.js';
 import { THEME } from './theme.js';
@@ -41,7 +42,7 @@ function createBumper(colours) {
   return bumper;
 }
 
-function createBody(colours) {
+function createBody(colours, name) {
   const body = new THREE.Group();
   const add = (geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -70,6 +71,8 @@ function createBody(colours) {
     add(box(0.36, 0.17, 0.1, 0.05), tailLight, side * 0.56, 0.84, -1.58);
     for (const z of [WHEEL.front, WHEEL.back]) add(box(0.4, 0.28, 1.2, 0.13), paint, side * 0.84, 0.94, z); // wheel arches
   }
+  const accent = new THREE.MeshStandardMaterial({ color: colours.accent, roughness: 0.35, emissive: colours.accent, emissiveIntensity: 0.15 });
+  addExtras(name, add, { paint, stripe, glass, trim, accent });
   return mergeMeshes(body);
 }
 
@@ -91,10 +94,11 @@ function createFlames() {
   return flames;
 }
 
-export function createCarView(colours) {
+/** name: whose car it is, for the parts bolted on. */
+export function createCarView(colours, name) {
   const group = new THREE.Group();
   group.rotation.order = 'YXZ'; // yaw first, then the tilt of the ground under it
-  const body = createBody(colours);
+  const body = createBody(colours, name);
   const panels = [...body.children];
   const bumper = createBumper(colours);
   body.add(bumper);

@@ -1,4 +1,4 @@
-// Steps 1-4: a three-minute match in the container yard, the player against four bots.
+// A three-minute match in the container yard, the player against four bots.
 // The simulation (world.js and below) runs in fixed steps and knows nothing of the screen; this file feeds it
 // the keys and the mouse and draws the result.
 import './style.css';
@@ -15,11 +15,13 @@ import { isThrown } from './items.js';
 import { helpAim, previewPath } from './aim.js';
 import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.js';
 import { readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
-import { createContainerView } from './container-view.js';
-import { createYardView } from './yard-view.js';
+import { createSceneryView } from './scenery-view.js';
 import { createFighterView } from './fighter-view.js';
-import { createCarEffects } from './car-effects.js';
-import { createFightEffects } from './fight-effects.js';
+import { createEffects } from './effects.js';
+import { createSlowMotion } from './slow-motion.js';
+import { createConfetti } from './confetti.js';
+import { createSound } from './sound.js';
+import { createSharpness } from './sharpness.js';
 import { createSpeedLines } from './speed-lines.js';
 import { createBoxView } from './box-view.js';
 import { createThrownView } from './thrown-view.js';
@@ -28,7 +30,6 @@ import { drawItemIcons } from './item-models.js';
 import { createHud } from './hud.js';
 import { createHealthHud } from './health-hud.js';
 import { createCarLabels } from './car-labels.js';
-import { createDamageEffects } from './damage-effects.js';
 import { createMatchHud } from './match-hud.js';
 import { THEME } from './theme.js';
 
@@ -37,7 +38,7 @@ const LONGEST_FRAME = 0.1; // seconds: after a hitch the game slows rather than 
 const SUN = new THREE.Vector3(34, 60, 22); // from the car
 const SHADOW_REACH = 48; // metres round the car that have shadows
 const SHADOW_PIXELS = 2048;
-const SHAKE = { perHit: 0.045, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30, hurtLeast: 0.3, perHealth: 0.018 }; // per m/s; m/s; metres
+const SHAKE = { perHit: 0.045, glancing: 0.4, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30, hurtLeast: 0.3, perHealth: 0.018 }; // per m/s; m/s; metres
 const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk round the player's wreck
 const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
@@ -54,30 +55,32 @@ const bots = TRAITS.map((trait, i) => createBot(world.fighters[i + 1], trait, SK
 let chaseCamera = createChaseCamera(player.car);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const sharpness = createSharpness(renderer);
 renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 900);
-const yardView = createYardView(arena);
+const scenery = createSceneryView(arena);
 const paintOf = ({ id }) => (id === 0 ? THEME.player.paint : THEME.rivals[id - 1]);
-const fighterViews = world.fighters.map((fighter) => createFighterView(fighter, { ...THEME.player, paint: paintOf(fighter) }));
-const carEffects = createCarEffects();
-const fightEffects = createFightEffects();
-const damageEffects = createDamageEffects(paintOf);
+const coloursOf = (fighter) => (fighter === player ? THEME.player : { ...THEME.player, paint: paintOf(fighter), accent: THEME.accents[fighter.id - 1] });
+const people = world.fighters.map((fighter) => ({ name: fighter === player ? 'You' : TRAITS[fighter.id - 1].name, colour: paintOf(fighter) }));
+const fighterViews = world.fighters.map((fighter) => createFighterView(fighter, coloursOf(fighter), people[fighter.id].name));
+const effects = createEffects(world, camera, paintOf);
+const slowMotion = createSlowMotion();
+const confetti = createConfetti();
+const sound = createSound(match, player);
 const speedLines = createSpeedLines();
 const boxView = createBoxView(world.boxes);
 const thrownView = createThrownView(world);
 const aimView = createAimView();
 const hud = createHud(drawItemIcons());
 const healthHud = createHealthHud(player);
-const people = world.fighters.map((fighter) => ({ name: fighter === player ? 'You' : TRAITS[fighter.id - 1].name, colour: paintOf(fighter) }));
 const carLabels = createCarLabels(arena, camera, player, people);
 const matchHud = createMatchHud(match, player, people, playAgain);
 const sun = createSun();
 scene.add(
-  yardView.group, createContainerView(arena), ...fighterViews.map((view) => view.group),
-  carEffects.group, fightEffects.group, damageEffects.group, boxView.group, thrownView.group, aimView.group,
+  scenery.group, ...fighterViews.map((view) => view.group),
+  effects.group, boxView.group, thrownView.group, aimView.group,
   new THREE.HemisphereLight(THEME.skyLight, THEME.bounceLight, THEME.ambient), sun, sun.target, camera,
 );
 camera.add(speedLines.mesh); // the lines ride along with the view
@@ -116,7 +119,7 @@ function aimedSpot() {
 
 function shakeFromStep() {
   const { hit, landing, x, z } = player.car;
-  if (hit && hit.strength > SHAKE.softest) shakeCamera(chaseCamera, hit.strength * SHAKE.perHit);
+  if (hit && hit.strength > SHAKE.softest) shakeCamera(chaseCamera, hit.strength * SHAKE.perHit * (hit.isGlancing ? SHAKE.glancing : 1));
   if (landing > SHAKE.softest) shakeCamera(chaseCamera, landing * SHAKE.perLanding);
   for (const event of world.events) {
     if (event.type === 'burst' && event.item === 'barrel') {
@@ -129,6 +132,8 @@ function shakeFromStep() {
 
 function playAgain() {
   restartMatch(match);
+  confetti.stop();
+  sound.restart();
   bots.forEach(clearMind);
   carsBefore = world.fighters.map(({ car }) => ({ ...car }));
   chaseCamera = createChaseCamera(player.car);
@@ -147,14 +152,23 @@ function noticeNewCars() {
   }
 }
 
+/** The player's own big moments. */
+function celebrate() {
+  for (const event of match.events) {
+    if (event.type === 'wrecked' && event.isPoint && event.by === player) slowMotion.start();
+    if (event.type === 'phase' && event.phase === 'over' && match.winner === player) confetti.start();
+  }
+}
+
 function simulate() {
   carsBefore = world.fighters.map(({ car }) => ({ ...car }));
   const playerControls = { ...readControls(), ...takeItemPresses(), aim: aimedSpot() }; // read in every phase: a click before GO is no throw
   stepMatch(match, () => everyonesControls(playerControls), DT);
   matchHud.notice(match.events);
   noticeNewCars();
-  carEffects.notice(player.car);
-  for (const watcher of [fightEffects, damageEffects, healthHud, carLabels]) watcher.notice(world.events);
+  celebrate();
+  sound.notice(world.events, match.events);
+  for (const watcher of [effects, healthHud, carLabels]) watcher.notice(world.events);
   if (world.events.some(({ type, fighter }) => type === 'refuse' && fighter === player)) hud.refuse();
   world.fighters.forEach(({ car }, i) => { if (car.landing > 0) fighterViews[i].land(car.landing); });
   shakeFromStep();
@@ -210,12 +224,10 @@ function draw(share, dt) {
   const poses = world.fighters.map((_, i) => poseBetweenSteps(i, share));
   const [pose] = poses;
   fighterViews.forEach((view, i) => view.show(poses[i], dt));
-  carEffects.step(pose, dt);
-  fightEffects.step(dt);
-  damageEffects.step(world.fighters, dt);
+  effects.step(poses, dt);
   boxView.step(dt);
   thrownView.show(share, dt);
-  yardView.step(dt);
+  scenery.step(dt);
   speedLines.step(airStrength(pose), dt);
   placeSun(pose);
   placeCamera(pose, dt);
@@ -224,6 +236,8 @@ function draw(share, dt) {
   healthHud.show(chaseCamera.yaw, dt);
   matchHud.show(dt);
   carLabels.show(world.fighters, poses, dt);
+  confetti.step(dt);
+  sound.step(camera);
   renderer.render(scene, camera);
 }
 
@@ -232,7 +246,9 @@ renderer.compile(scene, camera); // hidden things too: the first blast or dent m
 let lastTime = performance.now();
 let unsimulated = 0;
 renderer.setAnimationLoop((now) => {
-  const dt = Math.min(LONGEST_FRAME, Math.max(0, (now - lastTime) / 1000));
+  const realTime = Math.max(0, (now - lastTime) / 1000);
+  const dt = slowMotion.step(Math.min(LONGEST_FRAME, realTime));
+  sharpness.step(realTime);
   lastTime = now;
   const canReset = isFighting(match) && !isWrecked(player) && Math.hypot(player.car.vx, player.car.vz) < RESET_BELOW;
   if (takeResetPress() && canReset) {

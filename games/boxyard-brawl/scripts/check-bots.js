@@ -85,7 +85,7 @@ function checkWays() {
 }
 
 function checkEyes() {
-  const world = createWorld(arena, [{ x: 30, z: 27, yaw: Math.PI }, { x: 30, z: 10, yaw: 0 }]); // a container between them
+  const world = createWorld(arena, [{ x: 25, z: 27, yaw: Math.PI }, { x: 25, z: 9, yaw: 0 }]); // a container between them
   const [watcher, other] = world.fighters;
   const sightings = new Map();
   look(sightings, world, watcher, DT);
@@ -93,7 +93,7 @@ function checkEyes() {
   Object.assign(other.car, { x: 33, z: 23 });
   look(sightings, world, watcher, DT);
   const isFound = sightings.get(other)?.isVisible;
-  Object.assign(other.car, { x: 30, z: 10 });
+  Object.assign(other.car, { x: 25, z: 9 });
   look(sightings, world, watcher, DT);
   const seen = sightings.get(other);
   report('bots do not see through containers', isHidden && isFound && !seen.isVisible && seen.x === 33, 'they remember the last place');

@@ -3,6 +3,7 @@ import { isFighting, ranking } from './match.js';
 
 const NEWS = { lines: 4, time: 5 }; // seconds
 const GO_TIME = 0.9; // seconds "GO!" stays up
+const PRAISE_TIME = 1.3; // seconds "HAWK WRECKED!" stays up
 const LAST_SECONDS = 10; // the clock turns red
 const RESULT_AFTER = 1.6; // seconds after the end: the last wreck is still worth a look
 
@@ -17,6 +18,7 @@ export function createMatchHud(match, player, people, onAgain) {
   let shownScores = '';
   let runs = 0; // seconds since GO
   let lines = []; // { element, left }
+  let praise = { text: '', left: 0 }; // for the player's own wrecks
 
   const addText = (parent, tag, text, colour) => {
     const element = document.createElement(tag);
@@ -66,14 +68,16 @@ export function createMatchHud(match, player, people, onAgain) {
 
   function bigText() {
     if (match.phase === 'countdown') return String(Math.ceil(match.time));
-    if (match.phase === 'running') return runs < GO_TIME ? 'GO!' : '';
-    return match.phase === 'sudden' && match.time < 2 ? 'SUDDEN DEATH!' : '';
+    if (match.phase === 'running' && runs < GO_TIME) return 'GO!';
+    if (match.phase === 'sudden' && match.time < 2) return 'SUDDEN DEATH!';
+    return praise.left > 0 && isFighting(match) ? praise.text : '';
   }
 
   function showBig() {
     const text = bigText();
     if (big.textContent === text) return;
     big.textContent = text;
+    big.classList.toggle('praise', text === praise.text);
     big.style.animation = 'none';
     void big.offsetWidth; // makes the browser start the pop again
     big.style.animation = '';
@@ -107,7 +111,11 @@ export function createMatchHud(match, player, people, onAgain) {
   return {
     /** After every simulation step. */
     notice(events) {
-      for (const event of events) if (event.type === 'wrecked') addNews(event);
+      for (const event of events) {
+        if (event.type !== 'wrecked') continue;
+        addNews(event);
+        if (event.isPoint && event.by === player) praise = { text: `${people[event.fighter.id].name.toUpperCase()} WRECKED! +1`, left: PRAISE_TIME };
+      }
     },
     show(dt) {
       runs = isFighting(match) ? runs + dt : 0;
@@ -116,6 +124,7 @@ export function createMatchHud(match, player, people, onAgain) {
       clock.classList.toggle('last', match.phase === 'sudden' || match.time < LAST_SECONDS);
       showScores();
       ageNews(dt);
+      praise.left -= dt;
       showBig();
       showResult();
     },

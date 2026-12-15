@@ -2,33 +2,36 @@
 // No drawing here, so the bots, the headless check and later the online server can use the same yard.
 // Metres; y is up. A yaw turns a shape's own x / z axes the way Three.js rotation.y does.
 
-export const YARD_HALF = 60;
+export const YARD_HALF = 80;
 export const CONTAINER = { length: 12, width: 4, height: 3.6, wall: 0.24 };
 const BORDER_HEIGHT = 30; // far above any jump: nothing leaves the yard
 
 // One quarter of the yard; the other three are this one turned by 90°, so no corner has an advantage.
-// The length runs along x at yaw 0.
+// The length runs along x at yaw 0. From the middle outwards: an open round, lanes 14 m wide, four courts, a ring
+// road 18 m wide, and the hiding places along the wall. A car at top speed needs 13 m to turn, so nothing stands
+// in a lane: whoever wants cover leaves the road for it.
 const QUARTER = [
-  { x: 30, z: 18, yaw: 0 }, // this one and the next make an L to hide in
-  { x: 38, z: 24, yaw: Math.PI / 2 },
-  { x: 22, z: 32, yaw: 0, isOpen: true },
-  { x: 48, z: 44, yaw: Math.PI / 2, levels: 2 },
-  { x: 32, z: 46, yaw: 0 },
-  { x: 16, z: 46, yaw: Math.PI / 2 },
-  { x: 54, z: 28, yaw: 0 },
-  { x: 14, z: 20, yaw: Math.PI / 4 },
+  { x: 24, z: 16, yaw: 0 }, // a court: this L turns its back to the middle,
+  { x: 20, z: 24, yaw: Math.PI / 2 },
+  { x: 40, z: 44, yaw: 0 }, // this one to the ring road, and the way through runs between them
+  { x: 44, z: 36, yaw: Math.PI / 2 },
+  { x: 62, z: 62, yaw: Math.PI / 4, levels: 2 }, // across the corner, with room to hide behind
+  { x: 24, z: 66.4, yaw: 0, isOpen: true }, // on a row of nav.js cells: only one fits through
+  { x: -14, z: 74, yaw: Math.PI / 2 }, // two spurs on the wall make a bay
+  { x: -38, z: 74, yaw: Math.PI / 2 },
   { x: 2, z: 44, yaw: Math.PI / 2 },
 ];
-// straight down the lane beside the ramp, into the middle; and out of each corner along the yard's edge
-const STARTS = [{ x: 6.5, z: 47, yaw: Math.PI }, { x: 50, z: 56, yaw: -Math.PI / 2 }];
+// down the lane beside the ramp, into the middle; and along the ring road
+const STARTS = [{ x: 11, z: 57, yaw: Math.PI }, { x: 42, z: 56, yaw: -Math.PI / 2 }];
 
-// Power-up boxes in each quarter. Two names take turns round the yard, so the middle holds two barrels and two magnets.
+// Power-up boxes in each quarter, most of them on the roads, where a car takes them at full speed.
+// Two names take turns round the yard, so the middle holds two barrels and two magnets.
 const BOXES = [
-  { x: 8.5, z: 8.5, items: ['barrel', 'magnet'] },
-  { x: 33, z: 23.2, items: ['tyre'] }, // in the nook of the L
-  { x: 22, z: 32, items: ['shield'] }, // inside the open container
-  { x: 55, z: 50, items: ['paint', 'nitro'] },
-  { x: 56, z: 33, items: ['repair'] }, // the best hidden lane, walled on both sides
+  { x: 9, z: 9, items: ['barrel', 'magnet'] },
+  { x: 32, z: 30, items: ['tyre'] }, // on the way through the court
+  { x: 24, z: 66.4, items: ['shield'] }, // inside the open container
+  { x: 53, z: 53, items: ['paint', 'nitro'] }, // the ring road's bend
+  { x: 71, z: 71, items: ['repair'] }, // in the corner, behind the stack
 ];
 // on the two roofs the ramps point at: only a jump gets there
 const ROOF_BOXES = [{ x: 2, z: 44 }, { x: -2, z: -44 }].map((spot) => ({ ...spot, y: CONTAINER.height, item: 'jackpot' }));

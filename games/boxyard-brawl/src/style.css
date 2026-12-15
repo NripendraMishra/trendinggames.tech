@@ -53,3 +53,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #4db8ff; fon
 #result tr.you td { background: #3d4d95; }
 #result button { padding: 14px 42px; border: 4px solid #fff; border-radius: 22px; background: #ff3d2e; color: #fff; font: 900 28px system-ui, sans-serif; cursor: pointer; }
 #result button:hover, #result button:focus-visible { background: #ff6a2b; }
+#big.praise { top: 19vh; color: #7dff6a; font-size: 72px; -webkit-text-stroke-width: 11px; }
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 2; }

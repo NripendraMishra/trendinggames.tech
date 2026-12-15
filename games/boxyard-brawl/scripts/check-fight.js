@@ -105,11 +105,11 @@ function checkSelfItems() {
 
 function checkFlights() {
   // a container stands between these two spots
-  const over = previewPath(arena, 'barrel', { x: 30, y: 0, z: 25 }, { x: 30, y: 0, z: 10 }).at(-1);
-  report('a barrel clears a container', Math.hypot(over.x - 30, over.z - 10) < 1.5, `lands at z ${over.z.toFixed(1)}, aimed at 10`);
+  const over = previewPath(arena, 'barrel', { x: 25, y: 0, z: 25 }, { x: 25, y: 0, z: 9 }).at(-1);
+  report('a barrel clears a container', Math.hypot(over.x - 25, over.z - 9) < 1.5, `lands at z ${over.z.toFixed(1)}, aimed at 9`);
 
   const random = createRandom(11);
-  const randomSpot = () => ({ x: (random() - 0.5) * 112, y: 0, z: (random() - 0.5) * 112 });
+  const randomSpot = () => ({ x: (random() - 0.5) * (YARD_HALF * 2 - 8), y: 0, z: (random() - 0.5) * (YARD_HALF * 2 - 8) });
   let through = 0;
   let outside = 0;
   let count = 0;

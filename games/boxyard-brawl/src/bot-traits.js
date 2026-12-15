@@ -15,6 +15,6 @@ export const TRAITS = [
 // pace: m/s it dares to drive (the car does 22.5). rams: times its trait's chance to charge.
 export const SKILLS = {
   easy: { reacts: 1.2, error: 0.3, leads: 0.2, gap: 2.5, reach: { roll: 36, lob: 28 }, pace: 14, rams: 0.4 },
-  normal: { reacts: 0.5, error: 0.1, leads: 0.7, gap: 1, reach: { roll: 30, lob: 22 }, pace: 19, rams: 1 },
-  hard: { reacts: 0.2, error: 0.02, leads: 0.95, gap: 0.4, reach: { roll: 22, lob: 16 }, pace: 30, rams: 1.5 },
+  normal: { reacts: 0.5, error: 0.14, leads: 0.7, gap: 1, reach: { roll: 30, lob: 22 }, pace: 19, rams: 1 },
+  hard: { reacts: 0.2, error: 0.02, leads: 0.95, gap: 0.4, reach: { roll: 17, lob: 12 }, pace: 22, rams: 1.5 },
 };

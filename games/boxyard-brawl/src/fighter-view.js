@@ -43,8 +43,8 @@ function createBeam() {
   return beam;
 }
 
-export function createFighterView(fighter, colours) {
-  const carView = createCarView(colours);
+export function createFighterView(fighter, colours, name) {
+  const carView = createCarView(colours, name);
   const shield = createShield();
   const coat = createPaintCoat();
   carView.group.add(shield, coat);

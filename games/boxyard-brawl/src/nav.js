@@ -3,7 +3,7 @@ import { YARD_HALF } from './arena.js';
 import { CAR } from './car.js';
 import { findBlockers, groundHeightAt } from './collisions.js';
 
-const CELL = 1.5; // metres
+const CELL = 1.6; // metres; the yard is a whole number of them, so the grid is the same in every quarter
 const SIZE = Math.round((YARD_HALF * 2) / CELL); // cells along each side
 const ROOM = [CAR.radius + 0.15, 2.1, 3.6]; // metres of clear ground round a spot: tight, comfortable, wide
 const TIGHT_COST = 1.7; // a tight cell counts as this many, so the way keeps off the walls where it can
