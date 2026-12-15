@@ -16,6 +16,13 @@ const KEY_TEXT = [
   [['M'], 'sound off and on'],
   [['Esc'], 'pause'],
 ];
+const TOUCH_TEXT = [
+  ['Left thumb', 'push the way you want to drive; pull down to reverse'],
+  ['THROW', 'goes for the car with the ring round it'],
+  ['DRIFT', 'hold it in a turn'],
+  ['SWAP', 'your other item'],
+  ['❚❚', 'pause; a stuck car can be reset there'],
+];
 const POWER_TEXT = {
   tyre: ['Tyre', 'rolls fast and bounces off walls'],
   barrel: ['Barrel', 'flies over containers and blows up'],
@@ -47,7 +54,10 @@ function make(tag, { text, className, children = [], ...rest } = {}) {
 const find = (selector) => document.querySelector(selector);
 
 function fillRules(icons) {
-  find('#how .keys').append(...KEY_TEXT.flatMap(([keys, text]) => [
+  find('#how .keys.touch-only').append(...TOUCH_TEXT.flatMap(([name, text]) => [
+    make('dt', { children: [make('kbd', { text: name })] }), make('dd', { text }),
+  ]));
+  find('#how .keys.keys-only').append(...KEY_TEXT.flatMap(([keys, text]) => [
     make('dt', { children: keys.map((key) => make('kbd', { text: key })) }), make('dd', { text }),
   ]));
   find('#how .powers').append(...Object.entries(POWER_TEXT).flatMap(([item, [name, text]]) => {

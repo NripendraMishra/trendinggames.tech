@@ -133,7 +133,7 @@ function stepThrown(world, dt) {
 
 /**
  * One fixed step. controls[i] drives fighter i (none = it just stands there):
- * { throttle, steer, isDrifting } as in car.js, plus { isUsing, isSwapping, aim: { x, z } } and,
+ * { throttle, steer, isDrifting } as in car.js, plus { isUsing, isSwapping, aim: { x, z } or null } and,
  * for a throw without the help a mouse gets, { isAimExact }.
  */
 export function stepWorld(world, controls, dt) {

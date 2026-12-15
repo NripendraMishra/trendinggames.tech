@@ -1,5 +1,6 @@
 // The page over the game: speed, the two item slots, and paint on the glass.
 import { THEME } from './theme.js';
+import { ITEMS } from './items.js';
 
 const PAINT_FADE = 1.5; // seconds: the paint runs off at the end
 
@@ -45,6 +46,7 @@ export function createHud(icons) {
     if (shown[i] === item) return;
     shown[i] = item;
     const slot = slots[i];
+    if (i === 0) slot.dataset.label = item && ITEMS[item].use === 'self' ? 'USE' : 'THROW'; // shown on a touch screen
     slot.classList.remove('full');
     slot.style.backgroundImage = item ? `url(${icons[item]})` : '';
     if (!item) return;

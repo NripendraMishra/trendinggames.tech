@@ -52,6 +52,7 @@ export function createSound(match, player, levels) {
     sound.setLevels(levels);
   }
   addEventListener('pointerdown', wake);
+  addEventListener('pointerup', wake); // iPhones allow sound only once the finger lifts
   addEventListener('keydown', wake);
   document.addEventListener('visibilitychange', () => {
     if (sound) document.hidden ? sound.context.suspend() : sound.context.resume();

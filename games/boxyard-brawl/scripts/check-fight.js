@@ -3,9 +3,10 @@ import { createArena, YARD_HALF } from '../src/arena.js';
 import { createWorld, stepWorld, BOX } from '../src/world.js';
 import { CAR, forwardSpeed } from '../src/car.js';
 import { findBlockers, clearShare } from '../src/collisions.js';
-import { helpAim, previewPath } from '../src/aim.js';
+import { autoTarget, helpAim, previewPath } from '../src/aim.js';
 import { launch, stepFlight } from '../src/flight.js';
 import { ITEMS } from '../src/items.js';
+import { readStick } from '../src/stick.js';
 import { report, finish } from './report.js';
 
 const DT = 1 / 60;
@@ -188,6 +189,57 @@ function checkThrowsAhead() {
   report('no lob lands behind its own car or on it', overtaken + ownBlasts === 0, `${overtaken} behind, ${ownBlasts} too near`);
 }
 
+/** A phone has no mouse: the throw picks a car itself, but only one that is in plain sight and ahead. */
+function checkAutoAim() {
+  const openYard = { ...arena, solids: [], ramps: [] };
+  const still = { y: 0, vx: 0, vz: 0, yaw: 0 };
+  const car = { ...still, x: 0, z: 0 };
+  const [ahead, farther, behind] = [[2, 20], [-3, 32], [0, -12]].map(([x, z]) => ({ ...still, x, z }));
+  const picks = (yard, others) => autoTarget(yard, 'tyre', car, others)?.car;
+  report('the own aim picks the nearest car ahead', picks(openYard, [behind, farther, ahead]) === ahead, 'out of three');
+  report('the own aim leaves a car behind alone', picks(openYard, [behind]) === undefined, 'nothing picked');
+
+  const [near, hidden] = [{ ...still, x: 25, z: 25, yaw: Math.PI }, { ...still, x: 25, z: 9 }]; // a container between them
+  report('the own aim does not give away a hiding car', autoTarget(arena, 'barrel', near, [hidden]) === null, 'nothing picked');
+
+  let backwards = 0;
+  let hits = 0;
+  let count = 0;
+  for (const item of THROWN) {
+    for (const speed of [0, 12, CAR.topSpeed]) {
+      const mover = { ...car, vz: speed };
+      const end = previewPath(openYard, item, mover, helpAim(openYard, item, mover, [], null)).at(-1);
+      if (end.z <= 0) backwards++;
+    }
+    for (const vx of [-18, -8, 0, 8, 18]) {
+      const world = createDuel(item, { gap: 26 });
+      world.arena = openYard;
+      const target = world.fighters[1].car;
+      Object.assign(target, { yaw: Math.PI / 2, vx });
+      let isHit = false;
+      for (let step = 0; step < 120; step++) {
+        stepWorld(world, [{ ...IDLE, isUsing: step === 0, aim: null }, IDLE], DT);
+        if (!isHit) Object.assign(target, { vx, vz: 0 }); // it keeps its speed until it is hit
+        isHit ||= world.events.some((event) => event.type === 'hit' && event.fighter.id === 1);
+      }
+      count++;
+      if (isHit) hits++;
+    }
+  }
+  report('without a car in sight it throws ahead', backwards === 0, `${backwards} backwards`);
+  report('the own aim leads a driving car', hits / count > 0.6, `${hits} of ${count} crossing cars hit`);
+}
+
+function checkStick() {
+  const drives = (x, y, throttle, steer) => {
+    const controls = readStick({ x, y });
+    return controls.throttle === throttle && Math.sign(controls.steer) === steer;
+  };
+  const isRight = drives(0, 1, 1, 0) && drives(1, 0, 1, -1) && drives(-0.7, 0.7, 1, 1) && drives(0, -1, -1, 0)
+    && drives(-0.7, -0.7, -1, 1) && drives(0.1, 0.1, 0, 0) && readStick(null).throttle === 0;
+  report('the thumb stick drives the way it is pushed', isRight, '7 pushes');
+}
+
 /** Six cars fighting at random: nobody may end up in a wall, outside, or with broken numbers. */
 function checkChaos() {
   const random = createRandom(5);
@@ -223,5 +275,7 @@ checkSelfItems();
 checkFlights();
 checkAimLine();
 checkThrowsAhead();
+checkAutoAim();
+checkStick();
 checkChaos();
 finish();

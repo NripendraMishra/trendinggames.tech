@@ -20,9 +20,11 @@
       <div id="side"><ol id="scores"></ol><div id="news"></div></div>
       <div id="big"></div>
       <div id="wrecked" hidden>WRECKED!<span>New car in <b>3</b></span></div>
-      <div id="items"><div class="slot hand"></div><div class="slot"></div></div>
-      <button id="pause-button" type="button" tabindex="-1">❚❚ <kbd>Esc</kbd></button>
-      <div id="keys"><kbd>WASD</kbd> drive <kbd>Space</kbd> in a turn: drift <kbd>Mouse</kbd> aim, click to throw or use <kbd>Q</kbd> swap</div>
+      <div id="items"><div class="slot hand" data-label="THROW"></div><div class="slot" data-label="SWAP"></div></div>
+      <div id="stick-zone" class="touch-only"><div class="stick"><i></i></div></div>
+      <div id="drift" class="touch-only">DRIFT</div>
+      <button id="pause-button" type="button" tabindex="-1" aria-label="Pause">❚❚ <kbd class="keys-only">Esc</kbd></button>
+      <div id="keys"><span class="touch-only">Left thumb drives. Pick up a box, then THROW at the car with the ring.</span><span class="keys-only"><kbd>WASD</kbd> drive <kbd>Space</kbd> in a turn: drift <kbd>Mouse</kbd> aim, click to throw or use <kbd>Q</kbd> swap</span></div>
     </div>
 
     <section id="title" class="screen" hidden>
@@ -43,7 +45,7 @@
     <section id="how" class="screen shade" hidden>
       <h2>How to play</h2>
       <p class="goal">Wreck the most cars in 3 minutes. Drive into a box to pick up what is inside.</p>
-      <div class="columns"><dl class="keys"></dl><dl class="powers"></dl></div>
+      <div class="columns"><dl class="keys keys-only"></dl><dl class="keys touch-only"></dl><dl class="powers"></dl></div>
       <ul class="tips"></ul>
       <button type="button" data-back data-primary>Back</button>
     </section>
@@ -72,6 +74,7 @@
       <h2>Paused</h2>
       <button type="button" class="main" data-action="resume" data-primary>Resume</button>
       <button type="button" data-action="restart">Restart</button>
+      <button type="button" class="touch-only" data-action="reset">Reset stuck car</button>
       <button type="button" data-open="settings">Settings</button>
       <button type="button" data-open="how">How to play</button>
       <button type="button" data-action="quit">Main menu</button>
@@ -88,6 +91,7 @@
       </div>
     </section>
 
+    <div id="turn-phone"><i></i>Turn your phone sideways</div>
     <canvas id="confetti" hidden></canvas>
     <script type="module" src="./src/main.js"></script>
   </body>

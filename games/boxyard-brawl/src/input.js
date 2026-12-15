@@ -1,4 +1,6 @@
-// Keyboard and mouse → the fighter's controls. The bots make the same controls object without a keyboard.
+// Keyboard, mouse and touch → the fighter's controls. The bots make the same controls object without a keyboard.
+import { readStick } from './stick.js';
+
 const KEYS = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -9,12 +11,15 @@ const KEYS = {
   reset: ['KeyR'],
 };
 
+let isOnTouch = matchMedia('(pointer: coarse)').matches; // what the player uses now; a touch laptop has both
 let isListening = false; // only while the player drives; the menus need the same keys
 const held = new Set();
 // presses, not held keys: kept until they are taken
 let wasResetPressed = false;
 let wasUsePressed = false;
 let wasSwapPressed = false;
+let stick = null; // { x, y } in -1..1 while a thumb is on it
+let isDriftTouched = false;
 const pointer = { x: 0, y: 0.1 }; // -1..1 across and up the screen; a little ahead of the car until the mouse moves
 
 addEventListener('keydown', (event) => {
@@ -25,12 +30,21 @@ addEventListener('keydown', (event) => {
   held.add(event.code);
 });
 addEventListener('keyup', (event) => held.delete(event.code));
+
+function setTouch(isOn) {
+  isOnTouch = isOn;
+  document.body.classList.toggle('touch', isOn); // swaps the key hints for touch ones and shows the buttons
+}
+setTouch(isOnTouch);
+addEventListener('pointerdown', ({ pointerType }) => setTouch(pointerType === 'touch'), true);
 addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'touch') return; // a thumb on the stick is no aim
+  if (isOnTouch && event.pointerType === 'mouse') setTouch(false);
   pointer.x = (event.clientX / innerWidth) * 2 - 1;
   pointer.y = 1 - (event.clientY / innerHeight) * 2;
 });
 addEventListener('pointerdown', (event) => {
-  if (!isListening || event.target.id !== 'game') return; // a click on a button is no throw
+  if (!isListening || event.target.id !== 'game' || event.pointerType === 'touch') return; // a click on a button is no throw
   if (event.button === 0) wasUsePressed = true;
   if (event.button === 2) wasSwapPressed = true;
 });
@@ -41,12 +55,25 @@ addEventListener('blur', () => held.clear()); // a key let go in another window 
 export function listen(isOn) {
   isListening = isOn;
   held.clear();
+  stick = null;
+  isDriftTouched = false;
   wasResetPressed = wasUsePressed = wasSwapPressed = false;
 }
 
 const isHeld = (action) => KEYS[action].some((code) => held.has(code));
 
+// For the buttons on a touch screen (touch.js).
+export function holdStick(push) { if (isListening) stick = push; }
+export function holdDrift(isDown) { isDriftTouched = isDown && isListening; }
+export function pressUse() { if (isListening) wasUsePressed = true; }
+export function pressSwap() { if (isListening) wasSwapPressed = true; }
+export function pressReset() { if (isListening) wasResetPressed = true; }
+
+/** Is the player on a touch screen, so without a mouse to aim with? */
+export const isTouch = () => isOnTouch;
+
 export function readControls() {
+  if (stick) return { ...readStick(stick), isDrifting: isDriftTouched };
   return {
     throttle: (isHeld('forward') ? 1 : 0) - (isHeld('back') ? 1 : 0),
     steer: (isHeld('left') ? 1 : 0) - (isHeld('right') ? 1 : 0),

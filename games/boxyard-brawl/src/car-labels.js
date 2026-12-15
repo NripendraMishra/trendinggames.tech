@@ -13,6 +13,8 @@ export function createCarLabels(arena, camera, player, people) {
   const bars = new Map(); // rival → its element
   let numbers = []; // { element, x, y, z, age }
   const point = new THREE.Vector3();
+  const page = { width: innerWidth, height: innerHeight }; // kept: asking between two changes makes the browser lay out the page again
+  addEventListener('resize', () => Object.assign(page, { width: innerWidth, height: innerHeight }));
 
   const addElement = (className) => {
     const element = document.createElement('div');
@@ -27,7 +29,7 @@ export function createCarLabels(arena, camera, player, people) {
     const isOnScreen = point.z < 1 && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1;
     element.hidden = !isOnScreen;
     if (isOnScreen) {
-      element.style.transform = `translate(${((point.x + 1) / 2) * innerWidth}px, ${((1 - point.y) / 2) * innerHeight}px) translate(-50%, -50%)`;
+      element.style.transform = `translate(${((point.x + 1) / 2) * page.width}px, ${((1 - point.y) / 2) * page.height}px) translate(-50%, -50%)`;
     }
   }
 
@@ -63,8 +65,13 @@ export function createCarLabels(arena, camera, player, people) {
         numbers.push({ element, x, y: y + NUMBER.height, z, age: 0 });
       }
     },
-    show(fighters, poses, dt) {
-      fighters.forEach((fighter, i) => { if (fighter !== player) showBar(fighter, poses[i]); });
+    /** target: the car a phone's own aim has picked, if any; its name stands out. */
+    show(fighters, poses, dt, target) {
+      fighters.forEach((fighter, i) => {
+        if (fighter === player) return;
+        showBar(fighter, poses[i]);
+        bars.get(fighter).classList.toggle('target', fighter.car === target);
+      });
       for (const number of numbers) {
         number.age += dt;
         const share = Math.min(1, number.age / NUMBER.life);

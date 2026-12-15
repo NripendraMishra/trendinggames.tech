@@ -1,5 +1,5 @@
 // Where a throw should go: the point the player aims at, nudged a little towards a car near it, and always
-// ahead of the player's own car.
+// ahead of the player's own car. Without a point (a phone has no mouse) it picks a car itself.
 import { ITEMS } from './items.js';
 import { launch, planLob, stepFlight } from './flight.js';
 import { forwardSpeed } from './car.js';
@@ -10,6 +10,8 @@ const ROLL_HELP = { angle: 0.13, range: 45 }; // radians (7.5°), metres
 const LOB_HELP = 5; // metres from the aimed point
 const LOB_FLIGHT = 1.45; // seconds a lob is in the air, near enough to lead a moving car
 const CLEAR_OF_BLAST = { room: 2, fullFrom: 10 }; // metres past its reach; m/s from which the car needs all of it
+// without a point: the nearest car counts, and one off to the side counts as farther away
+const AUTO = { range: 50, angle: 1.3, angleCost: 1.2, aheadWithoutCar: 18 }; // metres, radians, per radian, metres
 const PREVIEW = { seconds: 0.9, step: 1 / 60 };
 
 const isInSight = (arena, from, to) =>
@@ -73,8 +75,50 @@ function landAhead(item, car, target) {
   return landing;
 }
 
-/** The point to launch at. others: the cars that may be hit. */
+/** Where this throw would meet the other car if it drives on as it does now, or null when it can't get there. */
+function meetingSpot(item, car, other) {
+  const { use, speed, reach } = ITEMS[item];
+  let spot = other;
+  for (let i = 0; i < 3; i++) { // the farther it is, the longer it takes: a few rounds settle it
+    const time = use === 'roll' ? Math.hypot(spot.x - car.x, spot.z - car.z) / speed : planLob(car, spot).time;
+    spot = { x: other.x + other.vx * time, y: other.y, z: other.z + other.vz * time };
+  }
+  if (metresAhead(car, spot) <= 0) return null;
+  if (use === 'roll') return spot;
+  const distance = Math.hypot(spot.x - car.x, spot.z - car.z);
+  const landing = landAhead(item, car, spot);
+  const isTooNear = Math.hypot(landing.x - spot.x, landing.z - spot.z) > reach / 2;
+  return isTooNear || distance > planLob(car, spot).range + reach / 2 ? null : landing;
+}
+
+/** The car that a throw without a mouse goes for: { car, spot }, or null when there is none in plain sight ahead. */
+export function autoTarget(arena, item, car, others) {
+  let best = null;
+  let least = Infinity;
+  for (const other of others) {
+    const distance = Math.hypot(other.x - car.x, other.z - car.z);
+    const off = Math.atan2(other.x - car.x, other.z - car.z) - car.yaw;
+    const angle = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    const cost = distance * (1 + AUTO.angleCost * angle);
+    if (cost >= least || distance > AUTO.range || angle > AUTO.angle || !isInSight(arena, car, other)) continue;
+    const spot = meetingSpot(item, car, other);
+    if (!spot) continue;
+    least = cost;
+    best = { car: other, spot };
+  }
+  return best;
+}
+
+function autoAim(arena, item, car, others) {
+  const target = autoTarget(arena, item, car, others);
+  if (target) return target.spot;
+  const straightOn = movedAhead(car, { x: car.x, y: 0, z: car.z }, AUTO.aheadWithoutCar);
+  return ITEMS[item].use === 'roll' ? straightOn : landAhead(item, car, straightOn);
+}
+
+/** The point to launch at. others: the cars that may be hit. point: where the player aims, or null to pick for them. */
 export function helpAim(arena, item, car, others, point) {
+  if (!point) return autoAim(arena, item, car, others);
   const { use, speed } = ITEMS[item];
   const spot = turnAhead(car, point);
   const reachable = others.filter((other) => metresAhead(car, other) > 0);

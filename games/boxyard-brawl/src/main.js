@@ -12,10 +12,11 @@ import { SKILLS, STAND_IN, TRAITS } from './bot-traits.js';
 import { isWrecked } from './fighter.js';
 import { resetCar, forwardSpeed, CAR } from './car.js';
 import { isThrown } from './items.js';
-import { helpAim, previewPath } from './aim.js';
+import { autoTarget, helpAim, previewPath } from './aim.js';
 import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.js';
 import { createShowCamera, stepGarageCamera, stepTitleCamera } from './show-camera.js';
-import { listen, readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
+import { isTouch, listen, pressReset, readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
+import { createTouchControls } from './touch.js';
 import { hasPlayed, recordMatch } from './progress.js';
 import { loadProgress, saveProgress } from './save.js';
 import { createScreens } from './screens.js';
@@ -33,6 +34,7 @@ import { createSpeedLines } from './speed-lines.js';
 import { createBoxView } from './box-view.js';
 import { createThrownView } from './thrown-view.js';
 import { createAimView } from './aim-view.js';
+import { createTargetView } from './target-view.js';
 import { drawItemIcons } from './item-models.js';
 import { createHud } from './hud.js';
 import { createHealthHud } from './health-hud.js';
@@ -44,7 +46,9 @@ const DT = 1 / 60; // the same fight on every screen's frame rate
 const LONGEST_FRAME = 0.1; // seconds: after a hitch the game slows rather than leaps
 const SUN = new THREE.Vector3(34, 60, 22); // from the car
 const SHADOW_REACH = 48; // metres round the car that have shadows
-const SHADOW_PIXELS = 2048;
+const isPhone = matchMedia('(pointer: coarse)').matches; // or a tablet: a weaker chip
+const SHADOW_PIXELS = isPhone ? 1024 : 2048;
+const SHARPNESS = isPhone ? { start: 0.6, least: 0.45 } : { start: 1, least: 0.75 };
 const SHAKE = { perHit: 0.045, glancing: 0.4, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30, hurtLeast: 0.3, perHealth: 0.018 }; // per m/s; m/s; metres
 const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk round the player's wreck
 const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
@@ -69,11 +73,13 @@ const bots = drivers.slice(1); // without the one that drives the player's car b
 let mode = 'title'; // → 'playing' ⇄ 'paused'
 let reward = null; // what the match brought, once it is over
 let hintLeft = 0; // seconds
+let hasNoShadows = false;
+let target = null; // the car that a phone's own aim goes for
 const showCamera = createShowCamera();
 let chaseCamera = createChaseCamera(player.car);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
-const sharpness = createSharpness(renderer);
+const sharpness = createSharpness(renderer, { ...SHARPNESS, onStruggle: dropShadows });
 renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
@@ -96,6 +102,7 @@ const speedLines = createSpeedLines();
 const boxView = createBoxView(world.boxes);
 const thrownView = createThrownView(world);
 const aimView = createAimView();
+const targetView = createTargetView();
 const icons = drawItemIcons();
 const hud = createHud(icons);
 const healthHud = createHealthHud(player);
@@ -103,15 +110,16 @@ const carLabels = createCarLabels(arena, camera, player, people);
 const matchHud = createMatchHud(match, player, people);
 const hudLayer = document.getElementById('hud');
 const keyHint = document.getElementById('keys');
-const screens = createScreens({ resume, restart, quit: () => toTitle(), relevel: () => toTitle('levels') }, (id) => menu.refresh(id));
+const screens = createScreens({ resume, restart, reset: resetFromPause, quit: () => toTitle(), relevel: () => toTitle('levels') }, (id) => menu.refresh(id));
 const menu = createMenu({
   progress, icons, onLevel: play, onSettings: changeSettings,
   onPaint: (paint) => garage.repaint(THEME.carPaints[paint]), onWear: wearPaint,
 });
+createTouchControls();
 const sun = createSun();
 scene.add(
   scenery.group, ...fighterViews.map((view) => view.group), garage.group,
-  effects.group, boxView.group, thrownView.group, aimView.group,
+  effects.group, boxView.group, thrownView.group, aimView.group, targetView.group,
   new THREE.HemisphereLight(THEME.skyLight, THEME.bounceLight, THEME.ambient), sun, sun.target, camera,
 );
 camera.add(speedLines.mesh); // the lines ride along with the view
@@ -123,7 +131,14 @@ function soundLevels() {
 function applySettings() {
   sound.setLevels(soundLevels());
   sharpness.setLow(settings.graphics === 'low');
-  sun.castShadow = settings.graphics !== 'low';
+  sun.castShadow = settings.graphics !== 'low' && !hasNoShadows;
+}
+
+/** A phone that is too slow even with the fewest pixels; a computer has the Low setting for that. */
+function dropShadows() {
+  if (!isPhone) return;
+  hasNoShadows = true;
+  applySettings();
 }
 
 function changeSettings(isSound) {
@@ -195,6 +210,11 @@ function resume() {
   enter('playing');
 }
 
+function resetFromPause() {
+  resume();
+  pressReset();
+}
+
 function finishMatch() {
   reward = recordMatch(progress, progress.level, { isWon: match.winner === player, wrecks: match.scores[player.id] });
   saveProgress(progress);
@@ -218,6 +238,8 @@ addEventListener('keydown', ({ code, repeat }) => {
   else if (!screens.back() && mode === 'paused') resume();
 });
 document.getElementById('pause-button').addEventListener('click', pause);
+const uprightPhone = matchMedia('(orientation: portrait) and (pointer: coarse)'); // style.css asks to turn it
+uprightPhone.addEventListener('change', () => { if (uprightPhone.matches) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 function createSun() {
@@ -242,8 +264,9 @@ resize();
 const aimRay = new THREE.Raycaster();
 const yardFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-/** The spot on the yard's floor under the mouse. */
+/** The spot on the yard's floor under the mouse; null on a touch screen, where the aim picks a car itself. */
 function aimedSpot() {
+  if (isTouch()) return null;
   aimRay.setFromCamera(readPointer(), camera);
   const { origin, direction } = aimRay.ray;
   const spot = aimRay.ray.intersectPlane(yardFloor, new THREE.Vector3());
@@ -351,12 +374,18 @@ function placeCamera(view) {
 
 function showAim(pose, dt) {
   const [item] = player.items;
+  target = null;
   if (!isThrown(item)) {
     aimView.hide();
+    targetView.show(null);
     return;
   }
-  const target = helpAim(arena, item, pose, othersOf(world, player), aimedSpot());
-  aimView.show(item, previewPath(arena, item, pose, target), dt);
+  const others = othersOf(world, player);
+  const aim = aimedSpot();
+  target = aim ? null : autoTarget(arena, item, pose, others)?.car;
+  targetView.show(target, dt);
+  const spot = helpAim(arena, item, pose, others, aim);
+  aimView.show(item, previewPath(arena, item, pose, spot), dt);
 }
 
 /** 0 up to near top speed, 1 in a boost. */
@@ -388,7 +417,7 @@ function drawMatch(poses, dt) {
   hud.show(player);
   healthHud.show(chaseCamera.yaw, dt);
   matchHud.show(dt);
-  carLabels.show(world.fighters, poses, dt);
+  carLabels.show(world.fighters, poses, dt, target);
   hintLeft -= dt;
   keyHint.hidden = hintLeft <= 0;
 }
@@ -396,6 +425,7 @@ function drawMatch(poses, dt) {
 function drawBehindMenu(poses, dt) {
   speedLines.step(0, dt);
   aimView.hide();
+  targetView.show(null);
   if (screens.current() === 'garage') {
     garage.show(dt);
     placeSun(garage.spot);
