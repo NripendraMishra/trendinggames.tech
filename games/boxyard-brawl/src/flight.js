@@ -8,6 +8,17 @@ const BOUNCE_KEEPS = 0.9; // share of its speed
 const LOB = { near: 5, far: 34, time: 1.12, timePerMetre: 0.018 }; // high enough to clear a container
 const HAND_HEIGHT = { roll: 0.6, lob: 1.7 }; // metres above the car's wheels
 
+const clamp = (value, least, most) => Math.max(least, Math.min(most, value));
+
+/** A lob from a car towards a spot: how far it goes and how long it is in the air. It takes the car's speed along:
+ *  what counts is how far the spot is from where the car will be, or a fast car would overtake its own barrel. */
+export function planLob({ x, z, vx = 0, vz = 0 }, target) {
+  const distance = Math.hypot(target.x - x, target.z - z) || 1;
+  const speed = Math.max(0, (vx * (target.x - x) + vz * (target.z - z)) / distance); // towards the spot
+  const time = LOB.time + LOB.timePerMetre * clamp(distance - speed * LOB.time, LOB.near, LOB.far);
+  return { range: clamp(distance, LOB.near, LOB.far + speed * time), time };
+}
+
 /** A throw of item from a car towards a point on the ground. */
 export function launch(item, car, target) {
   const { use, speed } = ITEMS[item];
@@ -16,8 +27,7 @@ export function launch(item, car, target) {
   const distance = Math.hypot(x, z) || 1;
   const thrown = { item, x: car.x, y: car.y + HAND_HEIGHT[use], z: car.z, age: 0, bouncesLeft: ITEMS[item].bounces, isDone: false };
   if (use === 'roll') return { ...thrown, vx: (x / distance) * speed, vy: 0, vz: (z / distance) * speed };
-  const range = Math.max(LOB.near, Math.min(LOB.far, distance));
-  const time = LOB.time + LOB.timePerMetre * range;
+  const { range, time } = planLob(car, target);
   return {
     ...thrown,
     vx: ((x / distance) * range) / time,

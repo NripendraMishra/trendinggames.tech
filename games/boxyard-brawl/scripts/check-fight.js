@@ -3,7 +3,7 @@ import { createArena, YARD_HALF } from '../src/arena.js';
 import { createWorld, stepWorld, BOX } from '../src/world.js';
 import { CAR, forwardSpeed } from '../src/car.js';
 import { findBlockers, clearShare } from '../src/collisions.js';
-import { previewPath } from '../src/aim.js';
+import { helpAim, previewPath } from '../src/aim.js';
 import { launch, stepFlight } from '../src/flight.js';
 import { ITEMS } from '../src/items.js';
 import { report, finish } from './report.js';
@@ -141,7 +141,8 @@ function checkAimLine() {
     world.boxes = [];
     world.fighters[0].items = [item, null];
     const aim = { x: 17, y: 0, z: -9 };
-    const path = previewPath(arena, item, world.fighters[0].car, aim);
+    const { car } = world.fighters[0];
+    const path = previewPath(arena, item, car, helpAim(arena, item, car, [], aim));
     run(world, 0.8, useOnce(aim), () => {
       const [thrown] = world.thrown;
       const drawn = thrown && path[Math.round(thrown.age / DT)];
@@ -151,6 +152,40 @@ function checkAimLine() {
     });
   }
   report('the aim line is the real path', compared > 60 && worst < 0.01, `off by ${worst.toFixed(3)} m at most`);
+}
+
+/** Every mix of car speed, mouse direction and mouse distance. */
+function* everyAim() {
+  for (const speed of [0, 6, 13, CAR.topSpeed, 29]) {
+    for (let turn = 0; turn < 24; turn++) {
+      for (const distance of [2, 6, 15, 34, 60]) yield { speed, angle: (turn / 24) * Math.PI * 2, distance };
+    }
+  }
+}
+
+/** Wherever the mouse is and however fast the car goes, nothing is thrown behind it or lands behind it. */
+function checkThrowsAhead() {
+  const openYard = { ...arena, solids: [], ramps: [] }; // a wall may well stop a throw early
+  let backwards = 0;
+  let overtaken = 0;
+  let ownBlasts = 0;
+  let count = 0;
+  for (const item of THROWN) {
+    for (const { speed, angle, distance } of everyAim()) {
+      const car = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: speed }; // its nose points along z
+      const aim = { x: Math.sin(angle) * distance, z: Math.cos(angle) * distance };
+      const path = previewPath(openYard, item, car, helpAim(openYard, item, car, [], aim));
+      const end = path.at(-1);
+      count++;
+      if (end.z < -0.01) backwards++;
+      if (ITEMS[item].use !== 'lob') continue;
+      const carZ = speed * (path.length - 1) * DT;
+      if (end.z < carZ - 0.01) overtaken++;
+      if (speed >= 10 && Math.hypot(end.x, end.z - carZ) < ITEMS[item].reach) ownBlasts++;
+    }
+  }
+  report('no throw goes backwards', backwards === 0, `${backwards} of ${count}`);
+  report('no lob lands behind its own car or on it', overtaken + ownBlasts === 0, `${overtaken} behind, ${ownBlasts} too near`);
 }
 
 /** Six cars fighting at random: nobody may end up in a wall, outside, or with broken numbers. */
@@ -187,5 +222,6 @@ checkHits();
 checkSelfItems();
 checkFlights();
 checkAimLine();
+checkThrowsAhead();
 checkChaos();
 finish();

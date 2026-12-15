@@ -1,20 +1,17 @@
-// The match on the page: countdown, clock, score list, who wrecked whom, and the result with "Play again".
+// The match on the page: countdown, clock, score list and who wrecked whom.
 import { isFighting, ranking } from './match.js';
 
 const NEWS = { lines: 4, time: 5 }; // seconds
 const GO_TIME = 0.9; // seconds "GO!" stays up
 const PRAISE_TIME = 1.3; // seconds "HAWK WRECKED!" stays up
 const LAST_SECONDS = 10; // the clock turns red
-const RESULT_AFTER = 1.6; // seconds after the end: the last wreck is still worth a look
 
 const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-/** people: for each fighter's id { name, colour }. onAgain: called when the player wants another match. */
-export function createMatchHud(match, player, people, onAgain) {
+/** people: for each fighter's id { name, colour }. */
+export function createMatchHud(match, player, people) {
   const find = (id) => document.getElementById(id);
-  const [clock, list, news, big, result] = ['clock', 'scores', 'news', 'big', 'result'].map(find);
-  const title = result.querySelector('h1');
-  const table = result.querySelector('table');
+  const [clock, list, news, big] = ['clock', 'scores', 'news', 'big'].map(find);
   let shownScores = '';
   let runs = 0; // seconds since GO
   let lines = []; // { element, left }
@@ -83,32 +80,15 @@ export function createMatchHud(match, player, people, onAgain) {
     big.style.animation = '';
   }
 
-  function fillResult() {
-    title.textContent = match.winner === player ? 'YOU WIN!' : `${people[match.winner.id].name.toUpperCase()} WINS!`;
-    title.classList.toggle('won', match.winner === player);
-    table.replaceChildren();
-    const head = addText(table, 'tr', '');
-    for (const text of ['', 'Driver', 'Points', 'Times wrecked']) addText(head, 'th', text);
-    ranking(match).forEach(({ id }, i) => {
-      const row = addText(table, 'tr', '', people[id].colour);
-      row.classList.toggle('you', id === player.id);
-      for (const text of [i + 1, people[id].name, match.scores[id], match.wrecks[id]]) addText(row, 'td', text);
-    });
-  }
-
-  function showResult() {
-    const isDue = match.phase === 'over' && match.time > RESULT_AFTER;
-    if (isDue && result.hidden) fillResult();
-    result.hidden = !isDue;
-  }
-
-  const playAgain = () => {
-    if (!result.hidden) onAgain();
-  };
-  result.querySelector('button').addEventListener('click', playAgain);
-  addEventListener('keydown', ({ code }) => { if (code === 'Enter') playAgain(); });
-
   return {
+    /** For a new match: nothing of the last one stays up. */
+    reset() {
+      news.replaceChildren();
+      lines = [];
+      praise = { text: '', left: 0 };
+      shownScores = '';
+      runs = 0;
+    },
     /** After every simulation step. */
     notice(events) {
       for (const event of events) {
@@ -126,7 +106,6 @@ export function createMatchHud(match, player, people, onAgain) {
       ageNews(dt);
       praise.left -= dt;
       showBig();
-      showResult();
     },
   };
 }

@@ -73,7 +73,7 @@ function createBody(colours, name) {
   }
   const accent = new THREE.MeshStandardMaterial({ color: colours.accent, roughness: 0.35, emissive: colours.accent, emissiveIntensity: 0.15 });
   addExtras(name, add, { paint, stripe, glass, trim, accent });
-  return mergeMeshes(body);
+  return { body: mergeMeshes(body), paint, stripe };
 }
 
 /** Two flames at the tail, off until a boost. */
@@ -98,7 +98,7 @@ function createFlames() {
 export function createCarView(colours, name) {
   const group = new THREE.Group();
   group.rotation.order = 'YXZ'; // yaw first, then the tilt of the ground under it
-  const body = createBody(colours, name);
+  const { body, paint, stripe } = createBody(colours, name);
   const panels = [...body.children];
   const bumper = createBumper(colours);
   body.add(bumper);
@@ -118,7 +118,7 @@ export function createCarView(colours, name) {
     part.castShadow = true;
     if (part.isMesh) parts.push(part);
   });
-  const wearDamage = createCarDamage(body, panels, parts);
+  const wear = createCarDamage(body, panels, parts);
   let damage = DAMAGE.none;
   const flames = createFlames();
   body.add(flames);
@@ -147,13 +147,18 @@ export function createCarView(colours, name) {
 
   return {
     group,
+    /** colours: { paint, stripe }. */
+    repaint(colours) {
+      wear.repaint(paint, colours.paint);
+      wear.repaint(stripe, colours.stripe);
+    },
     /** The car came down at this many m/s: the body sinks on its springs. */
     land(strength) { bounce.speed -= strength * WEIGHT.landingDip; },
     /** level: one of DAMAGE. */
     showDamage(level) {
       if (level === damage) return;
       damage = level;
-      wearDamage(level);
+      wear.show(level);
       bumper.visible = level !== DAMAGE.wreck;
       wheels.forEach((wheel, i) => { wheel.visible = level !== DAMAGE.wreck || i === 0; }); // the others fly off
     },

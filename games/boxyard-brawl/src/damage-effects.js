@@ -79,7 +79,7 @@ export function createDamageEffects(paintOf) {
     const toss = (pool, colour) => pool.toss({
       x: x + spread(0.8), y, z: z + spread(0.8), vx: spread(8), vy: 6 + Math.random() * 6, vz: spread(8), life: 2.2 + Math.random() * 0.8, colour,
     });
-    for (let i = 0; i < 3; i++) toss(wheels, THEME.player.tyre);
+    for (let i = 0; i < 3; i++) toss(wheels, THEME.car.tyre);
     for (let i = 0; i < 8; i++) toss(panels, i % 4 === 3 ? THEME.soot : paint);
   }
 

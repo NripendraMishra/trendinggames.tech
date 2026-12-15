@@ -50,7 +50,7 @@ export function damageLevel(fighter) {
   return fighter.health < DENTED_BELOW ? DAMAGE.dented : DAMAGE.none;
 }
 
-/** Remembers a car's parts as new, puts its scars on the body and returns a function that shows a damage level. */
+/** Remembers a car's parts as new, puts its scars on the body, and shows the damage level it is told to. */
 export function createCarDamage(body, panels, allParts) {
   const scars = Object.entries(SCARS).map(([level, spots]) => ({ level: Number(level), model: createScars(spots) }));
   for (const { model } of scars) {
@@ -84,7 +84,10 @@ export function createCarDamage(body, panels, allParts) {
     normal.needsUpdate = true;
   }
 
-  return (level) => {
+  let shown = 0;
+
+  function show(level) {
+    shown = level;
     const look = LOOKS[level];
     for (const scar of scars) scar.model.visible = level >= scar.level && level !== DAMAGE.wreck; // a shell is black all over
     shapes.forEach((shape) => crumple(shape, look.depth));
@@ -92,5 +95,14 @@ export function createCarDamage(body, panels, allParts) {
       material.color.copy(colour).lerp(soot, look.soot);
       if (glow) material.emissiveIntensity = level === DAMAGE.wreck ? 0 : glow;
     }
+  }
+
+  return {
+    show,
+    /** Gives one of the car's materials another colour, under the soot it has now. */
+    repaint(material, colour) {
+      paints.find((paint) => paint.material === material).colour.set(colour);
+      show(shown);
+    },
   };
 }

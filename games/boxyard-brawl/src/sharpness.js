@@ -12,6 +12,7 @@ export function createSharpness(renderer) {
   let times = [];
   let smoothLooks = 0;
   let wait = FIRST_WAIT;
+  let isFixed = false;
   renderer.setPixelRatio(full);
 
   function change(newShare) {
@@ -21,8 +22,16 @@ export function createSharpness(renderer) {
   }
 
   return {
+    /** isLow: the fewest pixels, always; else as many as the chip keeps up with. */
+    setLow(isLow) {
+      if (isLow === isFixed) return;
+      isFixed = isLow;
+      wait = FIRST_WAIT;
+      change(isLow ? LEAST : 1);
+    },
     /** dt: the real length of the last frame, in seconds. */
     step(dt) {
+      if (isFixed) return;
       times.push(dt);
       if (times.length < FRAMES) return;
       const usual = times.sort((a, b) => a - b)[FRAMES / 2];

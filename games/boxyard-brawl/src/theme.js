@@ -17,7 +17,13 @@ export const THEME = {
   words: { 'BOOM!': ['#ffe45c', '#ff3d2e'], 'POW!': ['#ffffff', '#ff8a1f'], 'ZAP!': ['#ffe45c', '#b43cff'], 'SPLAT!': ['#ffffff', '#1fc8a0'], 'CRASH!': ['#ff4b4b', '#ffe45c'], 'BLOCK!': ['#ffffff', '#12b85c'] },
   blast: ['#fff3a0', '#ffb31f', '#ff6a2b', '#4a4658'], shield: '#6dffb0', magnetBeam: '#ff3d6e',
   healing: ['#2fe07a', '#b8ffd4'], soot: '#1d1a22', bareMetal: '#aab2c4',
+  // the player's colours in the garage, in the order they open (progress.js); none looks like a rival's
+  carPaints: [
+    { name: 'Cherry Red', paint: '#ff3d2e', stripe: '#ffffff' }, { name: 'Bubblegum', paint: '#ff5fb8', stripe: '#ffffff' },
+    { name: 'Turquoise', paint: '#12cfc4', stripe: '#ffffff' }, { name: 'Snow White', paint: '#f4f6ff', stripe: '#ff3d2e' },
+    { name: 'Toxic Lime', paint: '#c2f01f', stripe: '#1b2240' }, { name: 'Midnight', paint: '#262b45', stripe: '#ffd23f' },
+  ],
   rivals: ['#2f7dff', '#22c55e', '#a855f7', '#ffb020'],
   accents: ['#ff3d2e', '#b6ff3a', '#ffe45c', '#e8ecf8'], // the rivals' bolted-on parts
-  player: { paint: '#ff3d2e', stripe: '#ffffff', accent: '#ffe45c', glass: '#27395c', tyre: '#23252f', hub: '#ffd23f', trim: '#30364a' },
+  car: { stripe: '#ffffff', accent: '#ffe45c', glass: '#27395c', tyre: '#23252f', hub: '#ffd23f', trim: '#30364a' },
 };

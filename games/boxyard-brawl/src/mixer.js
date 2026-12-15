@@ -30,7 +30,13 @@ export function createMixer(context) {
 
   return {
     context, channels, hear,
-    setMuted(isMuted) { master.gain.setTargetAtTime(isMuted ? 0 : 1, context.currentTime, 0.03); },
+    /** music, effects: 0..1 as the player set them. isFightHeard: false behind the menus. */
+    setLevels({ music, effects, isMuted, isFightHeard }) {
+      const glide = (param, value) => param.setTargetAtTime(value, context.currentTime, 0.03);
+      const shares = { music, cues: effects, fight: isFightHeard ? effects : 0, cars: isFightHeard ? effects : 0 };
+      for (const [name, share] of Object.entries(shares)) glide(channels[name].gain, CHANNELS[name] * share ** 2); // squared: even steps to the ear
+      glide(master.gain, isMuted ? 0 : 1);
+    },
     /** camera: anything with a Three.js matrixWorld. */
     listenFrom({ matrixWorld: { elements } }) {
       const flat = Math.hypot(elements[0], elements[2]) || 1;

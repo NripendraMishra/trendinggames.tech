@@ -10,7 +10,8 @@
     "check-drive": "node scripts/check-drive.js",
     "check-fight": "node scripts/check-fight.js",
     "check-damage": "node scripts/check-damage.js",
-    "check-bots": "node scripts/check-bots.js"
+    "check-bots": "node scripts/check-bots.js",
+    "check-progress": "node scripts/check-progress.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"

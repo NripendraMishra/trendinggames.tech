@@ -9,6 +9,9 @@ export const TRAITS = [
   { name: 'Tank', healsBelow: 20, range: 8, rams: 0.8, hides: 0, likes: { nitro: 1.8, shield: 1.5 } }, // drives into you
 ];
 
+/** A plain driver for the player's own car: behind the menu, and in the checks. */
+export const STAND_IN = { name: 'You', healsBelow: 35, range: 15, rams: 0.2, hides: 0, likes: {} };
+
 // reacts: seconds from seeing a car to throwing at it. error: radians the aim is off, as a rule.
 // leads: share of the target's movement allowed for. gap: seconds between throws.
 // reach: metres it throws at most; a better driver waits for a surer throw.

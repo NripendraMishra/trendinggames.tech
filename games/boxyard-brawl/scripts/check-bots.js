@@ -3,7 +3,7 @@ import { createArena } from '../src/arena.js';
 import { createWorld } from '../src/world.js';
 import { createNav } from '../src/nav.js';
 import { createBot, controlBot } from '../src/bot-brain.js';
-import { SKILLS, TRAITS } from '../src/bot-traits.js';
+import { SKILLS, STAND_IN, TRAITS } from '../src/bot-traits.js';
 import { createMatch, ranking, restartMatch, stepMatch, MATCH } from '../src/match.js';
 import { look } from '../src/bot-eyes.js';
 import { findBlockers } from '../src/collisions.js';
@@ -14,8 +14,7 @@ const DT = 1 / 60;
 const MATCHES = 24;
 const LEVEL_MATCHES = 40;
 const LONGEST = 600; // seconds: a match that goes on for longer has failed
-const PLAYER_LIKE = { name: 'You', healsBelow: 35, range: 15, rams: 0.2, hides: 0, likes: {} }; // a bot in the player's seat
-const CAST = [PLAYER_LIKE, ...TRAITS];
+const CAST = [STAND_IN, ...TRAITS];
 const arena = createArena();
 const nav = createNav(arena);
 const sum = (list) => list.reduce((total, value) => total + value, 0);

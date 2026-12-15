@@ -60,8 +60,11 @@ function useItem(world, fighter, { aim, isAimExact }) {
     world.events.push({ type: 'use', item, fighter });
     return;
   }
-  const target = isAimExact ? aim : helpAim(world.arena, item, fighter.car, othersOf(world, fighter), aim);
-  const thrown = launch(item, fighter.car, target);
+  const { car } = fighter;
+  // an exact aim is worked out for a throw from a standing car, so it must not take the car's speed along
+  const thrown = isAimExact
+    ? launch(item, { ...car, vx: 0, vz: 0 }, aim)
+    : launch(item, car, helpAim(world.arena, item, car, othersOf(world, fighter), aim));
   world.thrown.push({ ...thrown, id: world.nextThrownId++, owner: fighter, before: placeOf(thrown) });
   world.events.push({ type: 'throw', item, fighter });
 }

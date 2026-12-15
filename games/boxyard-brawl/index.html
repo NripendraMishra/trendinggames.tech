@@ -9,19 +9,86 @@
   </head>
   <body>
     <canvas id="game"></canvas>
-    <div id="speed"><b>0</b> km/h</div>
-    <canvas id="paint"></canvas>
-    <div id="labels"></div>
-    <div id="arrows"></div>
-    <div id="health"><b>100</b></div>
-    <div id="clock" hidden></div>
-    <div id="side"><ol id="scores"></ol><div id="news"></div></div>
-    <div id="big"></div>
-    <div id="wrecked" hidden>WRECKED!<span>New car in <b>3</b></span></div>
-    <div id="items"><div class="slot hand"></div><div class="slot"></div></div>
-    <div id="result" hidden><h1></h1><table></table><button type="button">Play again</button></div>
+
+    <div id="hud" hidden>
+      <div id="speed"><b>0</b> km/h</div>
+      <canvas id="paint"></canvas>
+      <div id="labels"></div>
+      <div id="arrows"></div>
+      <div id="health"><b>100</b></div>
+      <div id="clock" hidden></div>
+      <div id="side"><ol id="scores"></ol><div id="news"></div></div>
+      <div id="big"></div>
+      <div id="wrecked" hidden>WRECKED!<span>New car in <b>3</b></span></div>
+      <div id="items"><div class="slot hand"></div><div class="slot"></div></div>
+      <button id="pause-button" type="button" tabindex="-1">❚❚ <kbd>Esc</kbd></button>
+      <div id="keys"><kbd>WASD</kbd> drive <kbd>Space</kbd> in a turn: drift <kbd>Mouse</kbd> aim, click to throw or use <kbd>Q</kbd> swap</div>
+    </div>
+
+    <section id="title" class="screen" hidden>
+      <h1 class="logo"><span>BOXYARD</span><span>BRAWL</span></h1>
+      <p class="tagline">Grab it. Throw it. Wreck them all!</p>
+      <button type="button" class="main" data-open="levels" data-primary>PLAY</button>
+      <button type="button" data-open="garage">Garage <span class="star-count"></span></button>
+      <button type="button" data-open="how">How to play</button>
+      <button type="button" data-open="settings">Settings</button>
+    </section>
+
+    <section id="levels" class="screen shade" hidden>
+      <h2>How tough are the others?</h2>
+      <div class="cards"></div>
+      <button type="button" data-back>Back</button>
+    </section>
+
+    <section id="how" class="screen shade" hidden>
+      <h2>How to play</h2>
+      <p class="goal">Wreck the most cars in 3 minutes. Drive into a box to pick up what is inside.</p>
+      <div class="columns"><dl class="keys"></dl><dl class="powers"></dl></div>
+      <ul class="tips"></ul>
+      <button type="button" data-back data-primary>Back</button>
+    </section>
+
+    <section id="settings" class="screen shade" hidden>
+      <h2>Settings</h2>
+      <form>
+        <label><span>Music</span><input type="range" name="music" min="0" max="100" step="5" /></label>
+        <label><span>Sounds</span><input type="range" name="effects" min="0" max="100" step="5" /></label>
+        <fieldset data-name="isMuted"><legend>All sound</legend></fieldset>
+        <fieldset data-name="shake"><legend>Camera shake</legend></fieldset>
+        <fieldset data-name="graphics"><legend>Graphics</legend></fieldset>
+      </form>
+      <button type="button" data-back data-primary>Back</button>
+    </section>
+
+    <section id="garage" class="screen" hidden>
+      <h2>Garage <span class="star-count"></span></h2>
+      <p class="paint-name"></p>
+      <div class="paints"></div>
+      <p class="hint">Win matches for stars: Easy ★1, Normal ★2, Hard ★3. They open new colours.</p>
+      <button type="button" data-back data-primary>Back</button>
+    </section>
+
+    <section id="pause" class="screen shade" hidden>
+      <h2>Paused</h2>
+      <button type="button" class="main" data-action="resume" data-primary>Resume</button>
+      <button type="button" data-action="restart">Restart</button>
+      <button type="button" data-open="settings">Settings</button>
+      <button type="button" data-open="how">How to play</button>
+      <button type="button" data-action="quit">Main menu</button>
+    </section>
+
+    <section id="result" class="screen shade" hidden>
+      <h2></h2>
+      <p class="reward"></p>
+      <table></table>
+      <button type="button" class="main" data-action="restart" data-primary>Play again</button>
+      <div class="row">
+        <button type="button" data-action="relevel">Change difficulty</button>
+        <button type="button" data-action="quit">Main menu</button>
+      </div>
+    </section>
+
     <canvas id="confetti" hidden></canvas>
-    <div id="keys">WASD: drive &nbsp;·&nbsp; Space in a turn: drift &nbsp;·&nbsp; Mouse: aim, click to throw or use &nbsp;·&nbsp; Q: swap &nbsp;·&nbsp; R: reset when stuck &nbsp;·&nbsp; M: sound off / on</div>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

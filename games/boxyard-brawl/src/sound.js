@@ -1,5 +1,5 @@
-// The game's sound as one thing: it starts with the first key or click (browsers allow none before), M turns it off
-// and on, and it falls silent while the page is hidden. Everything is made by code; there are no sound files.
+// The game's sound as one thing: it starts with the first key or click (browsers allow none before) and falls silent
+// while the page is hidden. Everything is made by code; there are no sound files.
 import { createCarSounds } from './car-sounds.js';
 import { createFightSounds } from './fight-sounds.js';
 import { createMatchSounds } from './match-sounds.js';
@@ -18,9 +18,10 @@ export function buildSound(context, match, player) {
   const cars = createCarSounds(mixer, synth, player);
   const signals = createMatchSounds(mixer, synth, match, player);
   const { fighters } = match.world;
-  if (match.phase !== 'over') music.start();
+  music.start();
   return {
-    context, setMuted: mixer.setMuted, restart: music.start,
+    context, setLevels: mixer.setLevels, restart: music.start,
+    sample() { synth.tone(mixer.channels.cues, { wave: 'triangle', from: 784, time: 0.2, volume: 0.45 }); },
     notice(worldEvents, matchEvents) {
       fight.notice(worldEvents, fighters);
       cars.notice(fighters);
@@ -28,18 +29,19 @@ export function buildSound(context, match, player) {
       if (matchEvents.some(({ phase }) => phase === 'running')) music.start(); // the tune begins on GO
       if (matchEvents.some(({ phase }) => phase === 'over')) music.stop();
     },
-    step(camera) {
+    /** isMatch: false while the bots only fight behind the menu, to the whole tune. */
+    step(camera, isMatch) {
       mixer.listenFrom(camera);
       cars.step(fighters);
       const isRush = match.phase === 'sudden' || (match.phase === 'running' && match.time < RUSH_FROM);
-      music.step({ isFull: match.phase !== 'countdown', isRush });
+      music.step({ isFull: !isMatch || match.phase !== 'countdown', isRush: isMatch && isRush });
     },
   };
 }
 
-export function createSound(match, player) {
+/** levels: see setLevels() in mixer.js. */
+export function createSound(match, player, levels) {
   let sound = null; // until the first key or click
-  let isMuted = false;
 
   function wake() {
     if (sound) {
@@ -47,24 +49,26 @@ export function createSound(match, player) {
       return;
     }
     sound = buildSound(new AudioContext(), match, player);
-    sound.setMuted(isMuted);
+    sound.setLevels(levels);
   }
   addEventListener('pointerdown', wake);
-  addEventListener('keydown', ({ code, repeat }) => {
-    wake();
-    if (code !== 'KeyM' || repeat) return;
-    isMuted = !isMuted;
-    sound.setMuted(isMuted);
-  });
+  addEventListener('keydown', wake);
   document.addEventListener('visibilitychange', () => {
     if (sound) document.hidden ? sound.context.suspend() : sound.context.resume();
   });
 
   return {
-    /** After every simulation step. */
+    setLevels(newLevels) {
+      levels = newLevels;
+      sound?.setLevels(levels);
+    },
+    /** One short note, to hear how loud the sounds are. */
+    sample() { sound?.sample(); },
+    /** After every simulation step of a match. */
     notice(worldEvents, matchEvents) { sound?.notice(worldEvents, matchEvents); },
     /** Each frame; camera: where the player hears from. */
-    step(camera) { sound?.step(camera); },
+    step(camera, isMatch) { sound?.step(camera, isMatch); },
+    /** The tune from its beginning. */
     restart() { sound?.restart(); },
   };
 }

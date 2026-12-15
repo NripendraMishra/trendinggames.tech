@@ -66,6 +66,7 @@ export function createFighterView(fighter, colours, name) {
   return {
     group,
     land: carView.land,
+    repaint: carView.repaint,
     show(pose, dt) {
       time += dt;
       carView.showDamage(damageLevel(fighter));

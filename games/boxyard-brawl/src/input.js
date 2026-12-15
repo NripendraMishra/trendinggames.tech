@@ -9,6 +9,7 @@ const KEYS = {
   reset: ['KeyR'],
 };
 
+let isListening = false; // only while the player drives; the menus need the same keys
 const held = new Set();
 // presses, not held keys: kept until they are taken
 let wasResetPressed = false;
@@ -17,7 +18,7 @@ let wasSwapPressed = false;
 const pointer = { x: 0, y: 0.1 }; // -1..1 across and up the screen; a little ahead of the car until the mouse moves
 
 addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey) return; // leave Ctrl+R and friends to the browser
+  if (!isListening || event.ctrlKey || event.metaKey) return; // leave Ctrl+R and friends to the browser
   if (Object.values(KEYS).flat().includes(event.code)) event.preventDefault(); // no page scroll on arrows / Space
   if (KEYS.reset.includes(event.code) && !event.repeat) wasResetPressed = true;
   if (KEYS.swap.includes(event.code) && !event.repeat) wasSwapPressed = true;
@@ -29,11 +30,19 @@ addEventListener('pointermove', (event) => {
   pointer.y = 1 - (event.clientY / innerHeight) * 2;
 });
 addEventListener('pointerdown', (event) => {
+  if (!isListening || event.target.id !== 'game') return; // a click on a button is no throw
   if (event.button === 0) wasUsePressed = true;
   if (event.button === 2) wasSwapPressed = true;
 });
 addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
+
+/** Turns the player's keys and clicks on or off; what was held or pressed is forgotten. */
+export function listen(isOn) {
+  isListening = isOn;
+  held.clear();
+  wasResetPressed = wasUsePressed = wasSwapPressed = false;
+}
 
 const isHeld = (action) => KEYS[action].some((code) => held.has(code));
 
