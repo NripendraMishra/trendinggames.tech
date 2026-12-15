@@ -40,6 +40,8 @@ import { createBatteryView } from './battery-view.js';
 import { createStalls, stepStalls } from './stall.js';
 import { createRun, beginRun, rememberLevelStart, stepRun, RUN } from './run.js';
 import { createScreens } from './screens.js';
+import { createAsh } from './ash.js';
+import { createDriftFog } from './drift-fog.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
@@ -128,6 +130,13 @@ const headlights = IS_HORROR ? createHeadlights() : null;
 if (headlights) carRig.add(headlights.group);
 scene.add(carRig);
 const run = createRun(Boolean(retry));
+const pyres = layout.filter((entry) => entry.kit === 'pyre').flatMap((entry) => entry.poses);
+const ash = createAsh(pyres, IS_HORROR);
+scene.add(ash.group);
+const driftFog = createDriftFog(course, 'khet', IS_HORROR);
+scene.add(driftFog.group);
+const fogColours = { plain: new THREE.Color(THEME.fog), ash: new THREE.Color(THEME.ashFog) };
+const eye = new THREE.Vector3();
 const screens = createScreens(IS_HORROR);
 let isLostScreenShown = false;
 if (retry) beginRun(run); // a retry goes straight back in
@@ -261,6 +270,13 @@ function updateFog(dt) {
   fogScale += (look.fogScale - fogScale) * Math.min(1, FOG_CHANGE_RATE * dt);
   scene.fog.near = THEME.fogNear * fogScale;
   scene.fog.far = THEME.fogFar * fogScale;
+  const colour = levelId() === 'shamshaan' ? fogColours.ash : fogColours.plain;
+  scene.fog.color.lerp(colour, Math.min(1, FOG_CHANGE_RATE * dt));
+}
+
+function updateAir(dt) {
+  ash.update(dt, car, levelId() === 'shamshaan');
+  driftFog.update(dt, carOnCourse.s, camera.getWorldPosition(eye));
 }
 
 // 0 on the road, rising to 1 as the car hits the river
@@ -367,6 +383,7 @@ function frame(now) {
   }
   placeCarRig(now / 1000, frameTime);
   updateFog(frameTime);
+  updateAir(frameTime);
   updateWindowLights(frameTime);
   creatures.update(chaser, course, now / 1000);
   scareView.update(lostScare() ?? scares.active, course, car);

@@ -16,12 +16,12 @@ const WATER_WIDTH = 60;
 const INNER_LIMIT = 0.9; // a strip on the inside of a bend stops at 90% of the bend's radius, or it folds over itself
 
 // Each level's own look (daytime colours: the theme's shade darkens them at night).
-// fogScale: how far one sees there (khet = thick fog). sides: where there is ground beside the road.
+// fogScale: how far one sees there (khet = thick fog, shamshaan = ash). sides: where there is ground beside the road.
 // water: which side has the river; waterHeight: its level below the road.
 export const LEVEL_LOOKS = {
   basti: { ground: '#8a7a55', road: '#7a6648', fogScale: 1, sides: [1, -1], water: null },
   khet: { ground: '#6f7a3e', road: '#7d6a4a', fogScale: 0.55, sides: [1, -1], water: null },
-  shamshaan: { ground: '#6b6560', road: '#5e5852', fogScale: 0.8, sides: [1, -1], water: null },
+  shamshaan: { ground: '#6b6560', road: '#5e5852', fogScale: 0.65, sides: [1, -1], water: null },
   nadi: { ground: '#6a5a3c', road: '#5c4a33', fogScale: 0.9, sides: [-1], water: 'left', waterHeight: -1.5 },
   pul: { ground: '#6a5a3c', road: '#7a5c3a', fogScale: 1, sides: [], water: 'under', waterHeight: -6 },
   highway: { ground: '#7d7a5a', road: '#3c3c3e', fogScale: 1.2, sides: [1, -1], water: null },
