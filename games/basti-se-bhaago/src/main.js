@@ -40,6 +40,7 @@ import { createBatteryView } from './battery-view.js';
 import { createStalls, stepStalls } from './stall.js';
 import { createRun, beginRun, rememberLevelStart, stepRun, RUN } from './run.js';
 import { createScreens } from './screens.js';
+import { createTouchControls } from './touch.js';
 import { createAsh } from './ash.js';
 import { createDriftFog } from './drift-fog.js';
 import { createNightSky, MOON_DIRECTION } from './sky.js';
@@ -150,6 +151,7 @@ scene.add(driftFog.group);
 const fogColours = { plain: new THREE.Color(THEME.fog), ash: new THREE.Color(THEME.ashFog) };
 const eye = new THREE.Vector3();
 const screens = createScreens(IS_HORROR);
+const touchControls = createTouchControls(IS_HORROR);
 let isLostScreenShown = false;
 const startLevelIndex = levelIndexAt(course, startDistance);
 if (retry) beginPlaying(); // a retry goes straight back in
@@ -399,6 +401,13 @@ function onScreenKey(event) {
   else if (event.code === 'Enter' || event.code === 'KeyN') playFromStart();
 }
 
+// the lost and won screens' buttons (tapped on a phone, or clicked)
+function onScreenButton(event) {
+  const action = event.target.closest('button')?.dataset.action;
+  if (action === 'retry') retryLevel();
+  if (action === 'restart') playFromStart();
+}
+
 let last = performance.now();
 let unsteppedTime = 0;
 
@@ -406,6 +415,8 @@ function frame(now) {
   const frameTime = Math.min((now - last) / 1000, 0.25); // a long pause (hidden tab) must not jump the car far
   unsteppedTime += frameTime;
   last = now;
+  touchControls.update(run.state === 'playing', stalls.isStalled);
+  if (touchControls.isTurnShown()) unsteppedTime = 0; // the phone is upright: the game waits until it is turned
   const controls = readControls();
   const isPlaying = run.state === 'playing';
   if (isPlaying && controls.switchLights) switchLights();
@@ -437,5 +448,6 @@ window.addEventListener('keydown', sound.start);
 window.addEventListener('pointerdown', sound.start);
 window.addEventListener('keydown', onScreenKey);
 screens.element.addEventListener('pointerdown', startPlaying); // the start screen: "or click" (not the page's text below)
+screens.element.addEventListener('click', onScreenButton);
 resize();
 renderer.setAnimationLoop(frame);

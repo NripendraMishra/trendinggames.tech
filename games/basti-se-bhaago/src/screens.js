@@ -1,5 +1,6 @@
 // The screens over the game (DOM): the start screen with the controls, the lost screen ("PAKDE GAYE" in red that
-// drips, and why) and the won screen ("BACH GAYE!" and the time). Only shows them; main.js decides when.
+// drips, and why) and the won screen ("BACH GAYE!" and the time), each with its buttons (data-action: retry,
+// restart). Only shows them; main.js decides when and handles the buttons.
 const DRIPS = 9; // drops of blood running down from the lost screen's title
 
 const REASONS = {
@@ -25,7 +26,7 @@ export function createScreens(isNight) {
       <p class="subtitle">${isNight ? 'Haunted Village Escape' : 'Village Escape'}</p>
       ${isNight ? '<p class="warning">16+: khoon aur gore. Bachche na khelein.</p>' : ''}
       <p class="story">Gaadi apne aap aage chalti hai. Koi peechhe aa raha hai. Basti se bhaago!</p>
-      <table class="controls">
+      <table class="controls keys-only">
         <tr><td>A / D &nbsp;·&nbsp; ← / →</td><td>steering</td></tr>
         <tr><td>W / ↑</td><td>tez (boost)</td></tr>
         <tr><td>S / ↓</td><td>brake</td></tr>
@@ -33,7 +34,8 @@ export function createScreens(isNight) {
         ${isNight ? '<tr><td>L</td><td>headlights</td></tr>' : ''}
         <tr><td>Space × 3</td><td>band engine chalao</td></tr>
       </table>
-      <p class="prompt">Enter dabao ya click karo</p>`);
+      <p class="touch-only">◀ ▶ neeche dono kono mein &nbsp;·&nbsp; BRAKE aur BOOST unke upar</p>
+      <p class="prompt"><span class="keys-only">Enter dabao ya click karo</span><span class="touch-only">Screen tap karo</span></p>`);
   }
 
   function showLost(reason) {
@@ -42,14 +44,17 @@ export function createScreens(isNight) {
     show('screen-lost', `
       <h1 class="dripping">PAKDE GAYE${drips}</h1>
       <p class="reason">${REASONS[reason][isNight ? 'night' : 'day']}</p>
-      <p class="prompt">Enter: isi level se &nbsp;·&nbsp; N: shuru se</p>`);
+      <p class="choices">
+        <button data-action="retry">Isi level se<span class="keys-only"> (Enter)</span></button>
+        <button data-action="restart">Shuru se<span class="keys-only"> (N)</span></button>
+      </p>`);
   }
 
   function showWon(seconds, isFromLevel) {
     show('screen-won', `
       <h1>BACH GAYE!</h1>
       <p class="time">${clockTime(seconds)}${isFromLevel ? ' <span class="from-level">(level se)</span>' : ''}</p>
-      <p class="prompt">Enter ya N: phir se khelo</p>`);
+      <p class="choices"><button data-action="restart">Phir se khelo<span class="keys-only"> (Enter)</span></button></p>`);
   }
 
   function hide() {

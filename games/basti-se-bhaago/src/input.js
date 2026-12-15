@@ -1,4 +1,4 @@
-// Keyboard controls (desktop; touch comes in the mobile step). Turns held keys into the car's controls.
+// Keyboard controls, and the touch buttons' presses (touch.js). Turns what is held into the car's controls.
 //   steer: A / ← left, D / → right     brake: S / ↓     boost: W / ↑     reverse (held): R
 //   headlights on / off: L     starter (the engine has stalled): Space, tapped
 const KEYS = {
@@ -12,6 +12,7 @@ const KEYS = {
 };
 
 const held = new Set();
+const touchHeld = new Set(); // actions held down by a finger on a touch button
 let lightPresses = 0; // a switch, not a held key: counted at the press and taken by readControls
 let starterTaps = 0; // the same: each tap of the starter counts
 
@@ -22,9 +23,24 @@ addEventListener('keydown', (event) => {
   held.add(event.code);
 });
 addEventListener('keyup', (event) => held.delete(event.code));
-addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
+addEventListener('blur', () => { // a key let go in another window would stay held
+  held.clear();
+  touchHeld.clear();
+});
 
-const isHeld = (action) => KEYS[action].some((code) => held.has(code));
+/** A touch button for a held action (steering, brake, boost, reverse) pressed (isDown) or let go. */
+export function holdAction(action, isDown) {
+  if (isDown) touchHeld.add(action);
+  else touchHeld.delete(action);
+}
+
+/** A touch button for a switch tapped: 'lights' or 'starter', counted like their keys. */
+export function tapAction(action) {
+  if (action === 'lights') lightPresses++;
+  if (action === 'starter') starterTaps++;
+}
+
+const isHeld = (action) => touchHeld.has(action) || KEYS[action].some((code) => held.has(code));
 
 /**
  * The car's controls from the keys held now. switchLights: the light key was pressed since the last call;
