@@ -1,0 +1,66 @@
+// The screens over the game (DOM): the start screen with the controls, the lost screen ("PAKDE GAYE" in red that
+// drips, and why) and the won screen ("BACH GAYE!" and the time). Only shows them; main.js decides when.
+const DRIPS = 9; // drops of blood running down from the lost screen's title
+
+const REASONS = {
+  caught: { night: 'Chudail ne pakad liya', day: 'Laal saree wali ne pakad liya' },
+  fell: { night: 'Pul se nadi mein gir gaye', day: 'Pul se nadi mein gir gaye' },
+};
+
+/** isNight: the horror version. Returns { showStart(), showLost(reason), showWon(seconds, isFromLevel), hide() }. */
+export function createScreens(isNight) {
+  const overlay = document.createElement('div');
+  overlay.className = 'screen';
+  document.body.append(overlay);
+
+  function show(className, html) {
+    overlay.className = `screen ${className}`;
+    overlay.innerHTML = html;
+    overlay.hidden = false;
+  }
+
+  function showStart() {
+    show('screen-start', `
+      <h1>BASTI SE BHAAGO</h1>
+      <p class="subtitle">${isNight ? 'Haunted Village Escape' : 'Village Escape'}</p>
+      <p class="story">Gaadi apne aap aage chalti hai. Koi peechhe aa raha hai. Basti se bhaago!</p>
+      <table class="controls">
+        <tr><td>A / D &nbsp;·&nbsp; ← / →</td><td>steering</td></tr>
+        <tr><td>W / ↑</td><td>tez (boost)</td></tr>
+        <tr><td>S / ↓</td><td>brake</td></tr>
+        <tr><td>R (dabaye rakho)</td><td>reverse</td></tr>
+        ${isNight ? '<tr><td>L</td><td>headlights</td></tr>' : ''}
+        <tr><td>Space × 3</td><td>band engine chalao</td></tr>
+      </table>
+      <p class="prompt">Enter dabao ya click karo</p>`);
+  }
+
+  function showLost(reason) {
+    const drips = Array.from({ length: DRIPS }, () =>
+      `<span class="drip" style="left:${5 + Math.random() * 90}%;animation-delay:${(Math.random() * 1.5).toFixed(2)}s;--length:${15 + Math.floor(Math.random() * 30)}px"></span>`).join('');
+    show('screen-lost', `
+      <h1 class="dripping">PAKDE GAYE${drips}</h1>
+      <p class="reason">${REASONS[reason][isNight ? 'night' : 'day']}</p>
+      <p class="prompt">Enter: isi level se &nbsp;·&nbsp; N: shuru se</p>`);
+  }
+
+  function showWon(seconds, isFromLevel) {
+    show('screen-won', `
+      <h1>BACH GAYE!</h1>
+      <p class="time">${clockTime(seconds)}${isFromLevel ? ' <span class="from-level">(level se)</span>' : ''}</p>
+      <p class="prompt">Enter ya N: phir se khelo</p>`);
+  }
+
+  function hide() {
+    overlay.hidden = true;
+  }
+
+  hide();
+  return { showStart, showLost, showWon, hide };
+}
+
+// m:ss
+function clockTime(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}

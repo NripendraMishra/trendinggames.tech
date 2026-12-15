@@ -5,6 +5,7 @@
 //   windscreen - (night only) her face pressed to the glass in front of the driver, hands either side
 //   ghostHit   - (night only) the same, as she lands on it from the road, sliding slowly down the glass
 //   sideWindow - (night only) her face and hands on the driver's window
+//   caught     - (night only, set by main.js when the run is lost) her face flying at the driver, filling the view
 import * as THREE from 'three';
 import { IS_HORROR } from './theme.js';
 import { makePs1 } from './ps1-material.js';
@@ -25,6 +26,9 @@ const FACE_AT = [DRIVER_X, 1.2, -1.15]; // in the car's space: on the windscreen
 const WINDOW_FACE_AT = [DOOR_X + 0.28, 1.2, -0.25];
 const LUNGE_TIME = 0.08; // seconds the face takes to fly at the glass
 const LUNGE_FROM = 3; // metres further out it comes from
+// in the car's space, just in front of the driver's eyes: her face fills the view (through the glass: the car is hers)
+const CAUGHT_AT = [DRIVER_X, 1.2, -0.5];
+const CAUGHT_LUNGE_TIME = 0.15; // slower than at the glass: it is seen coming, which is worse
 const SLIDE_DOWN = 0.12; // m/s she slides down the windscreen after landing on it from the road
 
 /** Returns { worldGroup (add to the scene), carGroup (add to the car's rig), update(active scare or null, course) }. */
@@ -49,7 +53,7 @@ export function createScareView(snapResolution) {
     roadGhost.visible = kind === 'roadGhost' || kind === 'reverseGhost';
     behind.visible = kind === 'backSeat';
     if (face) {
-      face.visible = kind === 'windscreen' || kind === 'ghostHit';
+      face.visible = kind === 'windscreen' || kind === 'ghostHit' || kind === 'caught';
       windowFace.visible = kind === 'sideWindow';
     }
     if (roadGhost.visible) {
@@ -57,7 +61,10 @@ export function createScareView(snapResolution) {
       roadGhost.position.set(pose.x, 0, pose.z);
       roadGhost.rotation.y = Math.atan2(pose.x - car.x, pose.z - car.z); // turned to the car (heading 0 faces -z)
     }
-    if (face?.visible) {
+    if (kind === 'caught') {
+      const [flight, tremble] = lunge(scare.age, CAUGHT_LUNGE_TIME);
+      face.position.set(CAUGHT_AT[0] + tremble, CAUGHT_AT[1] + tremble, CAUGHT_AT[2] - flight * LUNGE_FROM);
+    } else if (face?.visible) {
       const [flight, tremble] = lunge(scare.age);
       const slide = kind === 'ghostHit' ? scare.age * SLIDE_DOWN : 0;
       face.position.set(FACE_AT[0] + tremble, FACE_AT[1] + tremble - slide, FACE_AT[2] - flight * LUNGE_FROM);
@@ -73,8 +80,8 @@ export function createScareView(snapResolution) {
 }
 
 // [share of the flight still to go (1 = LUNGE_FROM away, 0 = on the glass), a tremble in metres]
-function lunge(age) {
-  return [Math.max(0, 1 - age / LUNGE_TIME), (Math.random() - 0.5) * 0.015];
+function lunge(age, time = LUNGE_TIME) {
+  return [Math.max(0, 1 - age / time), (Math.random() - 0.5) * 0.015];
 }
 
 function createFace(snapResolution, turn) {

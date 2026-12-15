@@ -8,6 +8,9 @@ import { createDetours, isInDetour } from './detours.js';
 export const SIDE_GROUND = 30; // metres of textured ground beside the road (crops fill it in the khet)
 const SCARECROW_REACH = 1.2; // metres either side of the centre line a scarecrow may stand: always one way past
 const POTHOLE_EDGE = 0.8; // metres a pothole keeps from the road edge
+// the bridge's railing is whole but for a few long stretches broken away, where the car can go over the edge
+const BRIDGE_BREAKS = { counts: [3, 4], length: [4, 8], margin: 30, apart: 30, seed: 571 };
+const RAILING_SPACING = 2; // metres between the railing's posts; each bar spans the gap between two
 
 /** Returns [{ kit, poses: [{ x, y, z, yaw, scale }] }] for the whole course. */
 export function createLayout(course) {
@@ -87,8 +90,8 @@ const PROPS = {
     }),
   ],
   pul: (course, span, random) => [
-    ['railingPost', line(course, span, random, { spacing: 2, sides: [1, -1], gap: 0.1, skip: 0.1 })],
-    ['railingBar', line(course, span, random, { spacing: 2, offset: 1, sides: [1, -1], gap: 0.1, skip: 0.3 })], // broken
+    ['railingPost', railing(course, span, 0)],
+    ['railingBar', railing(course, span, RAILING_SPACING / 2)],
     ['bridgeBeam', line(course, span, random, { spacing: 2, offset: 1, sides: [1, -1], gap: 0.15 })],
     ['bridgePillar', line(course, span, random, { spacing: 25, sides: [1, -1], gap: -0.3 })],
   ],
@@ -99,6 +102,42 @@ const PROPS = {
     ...scatter(course, span, random, { spacing: 30, sides: [1, -1], choices: [{ kit: 'peepal', weight: 1, gap: [8, 25] }] }),
   ],
 };
+
+/**
+ * The stretches of the bridge's railing that have broken away: [{ side (+1 left, -1 right), from, to }] in s,
+ * seeded, kept off the bridge's ends and apart from each other.
+ */
+export function bridgeBreaks(course) {
+  const levelIndex = course.levels.findIndex((level) => level.id === 'pul');
+  const from = course.levelStarts[levelIndex] + BRIDGE_BREAKS.margin;
+  const to = course.levelStarts[levelIndex + 1] - BRIDGE_BREAKS.margin;
+  const random = seededRandom(BRIDGE_BREAKS.seed);
+  const count = BRIDGE_BREAKS.counts[Math.floor(random() * BRIDGE_BREAKS.counts.length)];
+  const breaks = [];
+  while (breaks.length < count) {
+    const length = BRIDGE_BREAKS.length[0] + random() * (BRIDGE_BREAKS.length[1] - BRIDGE_BREAKS.length[0]);
+    const start = from + random() * (to - from - length);
+    const side = random() < 0.5 ? 1 : -1;
+    const isApart = breaks.every((other) => start > other.to + BRIDGE_BREAKS.apart || start + length < other.from - BRIDGE_BREAKS.apart);
+    if (isApart) breaks.push({ side, from: start, to: start + length });
+  }
+  return breaks.sort((a, b) => a.from - b.from);
+}
+
+// the railing's posts (offset 0) or bars (offset: half a spacing, between two posts) on both sides, none where a
+// stretch has broken away (a bar reaches half a spacing either way of its centre)
+function railing(course, span, offset) {
+  const breaks = bridgeBreaks(course);
+  const reach = offset === 0 ? 0 : RAILING_SPACING / 2;
+  const isBroken = (s, side) => breaks.some((stretch) => stretch.side === side && s + reach > stretch.from && s - reach < stretch.to);
+  const poses = [];
+  for (let s = span.from + offset; s < span.to; s += RAILING_SPACING) {
+    for (const side of [1, -1]) {
+      if (!isBroken(s, side)) poses.push(propPose(course, s, side, 0.1, 0));
+    }
+  }
+  return poses;
+}
 
 /** Props at a fixed spacing at gap metres beyond the road edge (side 0 = on the centre line). */
 function line(course, span, random, { spacing, sides, gap = 0, skip = 0, offset = 0 }) {

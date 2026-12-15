@@ -1,4 +1,4 @@
-// Core steps 1-7b: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
+// Core steps 1-7c: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
 // driven from the driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer, damage meter and a
 // rear mirror. The car crashes into the props and takes damage; the road is broken (potholes, mud by the river)
 // and blocked in places, with galis round the blocks. Someone follows the car down the road (the chudail at
@@ -10,8 +10,9 @@
 // the car comes out of a reverse, the house windows flicker as the power fails, and creepier sounds all round.
 // Step 7a: damage slows the car and at 100 kills its engine; she takes the car 1 m behind its bumper, never
 // while it reverses; the fear needle on the dashboard. Step 7b: the headlights' battery (night) with spares at
-// the road's edge, and the engine stalling in the shamshaan until the starter is tapped three times. Losing and
-// winning come next.
+// the road's edge, and the engine stalling in the shamshaan until the starter is tapped three times. Step 7c: the
+// start screen, falling off the bridge where its railing is broken, losing (her face at night first) and winning,
+// and a retry from the level lost in.
 import './style.css';
 import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
@@ -37,9 +38,16 @@ import { createSound } from './sound.js';
 import { createBattery, stepBattery, hasCharge } from './battery.js';
 import { createBatteryView } from './battery-view.js';
 import { createStalls, stepStalls } from './stall.js';
+import { createRun, beginRun, rememberLevelStart, stepRun, RUN } from './run.js';
+import { createScreens } from './screens.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
+const RETRY_KEY = 'basti-se-bhaago-retry'; // sessionStorage: the level to retry, kept over the page reload
+const OFF_DECK = 0.4; // metres past the bridge's edge at which the car goes over (only a broken railing lets it)
+const FALL = { drop: 6, pitch: -0.6 }; // metres the car drops to the river, and radians it tips nose-down (~35°)
+// seconds from losing to the lost screen: at night her face and scream come first
+const LOST_SCREEN_AFTER = IS_HORROR ? 1.2 : 0.3;
 const FOG_CHANGE_RATE = 0.5; // per second: the fog thickens or clears over a few seconds at a level change
 const FACE_JOLT = 8; // m/s of impact the driver's head jolts as if hit when her face hits the windscreen
 // the head whips right to her at the window (camera study: a whip pan to a sudden new threat, used rarely):
@@ -83,10 +91,13 @@ scene.add(scenery.group);
 const windowLights = IS_HORROR ? createWindowLights() : null; // by day the windows are not lit
 const colliders = createColliders(layout);
 
-const startDistance = testStartDistance();
+const retry = readRetry();
+sessionStorage.removeItem(RETRY_KEY); // once: a later reload starts afresh
+const startDistance = retry ? course.levelStarts[retry.levelIndex] + START_DISTANCE : testStartDistance();
 const startPose = poseAt(course, startDistance);
 const car = createCar(startPose.x, startPose.z);
 car.heading = startPose.heading;
+if (retry) car.damage = retry.damage;
 let carOnCourse = locate(course, car.x, car.z, startDistance);
 let fogScale = 1;
 let lastPothole = null; // a pothole shakes the car once, as the wheels drop in
@@ -102,18 +113,31 @@ scene.add(scareView.worldGroup);
 const goreView = IS_HORROR ? createGoreView() : null;
 const sound = createSound(IS_HORROR);
 const carRig = new THREE.Group(); // the car's own space: follows the car, holds the cockpit, mirror and head
+carRig.rotation.order = 'YXZ'; // turned to the heading first, so a fall tips the car about its own axle line
 const cockpit = createCockpit(ps1Screen.resolution);
 const rearMirror = createRearMirror(ps1Screen.resolution);
 const driverHead = createDriverHead(camera);
 carRig.add(cockpit.group, rearMirror.mesh, rearMirror.camera, camera, scareView.carGroup);
 if (goreView) carRig.add(goreView.group);
 const battery = IS_HORROR ? createBattery(course) : null; // by day there are no headlights to power
+if (battery && retry) battery.charge = retry.charge;
 const batteryView = battery ? createBatteryView(battery, ps1Screen.resolution) : null;
 if (batteryView) scene.add(batteryView.group);
 const stalls = createStalls(course, startDistance);
 const headlights = IS_HORROR ? createHeadlights() : null;
 if (headlights) carRig.add(headlights.group);
 scene.add(carRig);
+const run = createRun(Boolean(retry));
+const screens = createScreens(IS_HORROR);
+let isLostScreenShown = false;
+if (retry) beginRun(run); // a retry goes straight back in
+else screens.showStart();
+
+// a retry after losing ({ levelIndex, damage, charge }, from the lost screen's Enter), or null
+function readRetry() {
+  const saved = sessionStorage.getItem(RETRY_KEY);
+  return saved ? JSON.parse(saved) : null;
+}
 
 // testing aid: ?level=3 starts at the 3rd level, to check a level without driving all the ones before it
 function testStartDistance() {
@@ -124,6 +148,11 @@ function testStartDistance() {
 
 function isOffRoad() {
   return Math.abs(carOnCourse.lateral) > roadWidthAt(course, carOnCourse.s) / 2;
+}
+
+// on the bridge and past its edge: only where the railing has broken away
+function isOffBridge() {
+  return levelId() === 'pul' && Math.abs(carOnCourse.lateral) > roadWidthAt(course, carOnCourse.s) / 2 + OFF_DECK;
 }
 
 function levelId() {
@@ -216,9 +245,7 @@ function stepAnimalsAndChaser() {
     sound.play('thud');
     goreView?.splash('animal'); // at night it is run over (animals.js)
   }
-  const wasCaught = chaser.isCaught;
   stepChaser(chaser, course, carOnRoad(), DT);
-  if (chaser.isCaught && !wasCaught) console.info('caught'); // a stand-in until the lose screen (step 7)
 }
 
 // the power fails now and then; the hum and crackle only where the houses are
@@ -236,9 +263,17 @@ function updateFog(dt) {
   scene.fog.far = THEME.fogFar * fogScale;
 }
 
+// 0 on the road, rising to 1 as the car hits the river
+function fallShare() {
+  if (run.state === 'falling') return Math.min(1, run.stateAge / RUN.fallSeconds);
+  return run.state === 'lost' && run.reason === 'fell' ? 1 : 0;
+}
+
 function placeCarRig(time, dt) {
-  carRig.position.set(car.x, 0, car.z);
+  const fall = fallShare();
+  carRig.position.set(car.x, -FALL.drop * fall * fall, car.z); // falling faster and faster
   carRig.rotation.y = car.heading;
+  carRig.rotation.x = FALL.pitch * Math.min(1, fall * 1.5); // the nose goes over first
   cockpit.update(car, isLit(), chaserFear(chaser, carOnCourse.s, scene.fog.far), battery ? battery.charge : 1);
   driverHead.update(car, time, dt);
 }
@@ -249,6 +284,71 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
+function stepWorld(controls) {
+  const surface = surfaceUnder(colliders, car);
+  dropIntoPothole(surface.pothole);
+  stepCar(car, controls, DT, { isOffRoad: isOffRoad(), isOnMud: surface.isOnMud, isStalled: stalls.isStalled });
+  collide();
+  carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
+  stepAnimalsAndChaser();
+  drainBattery(controls);
+  const startedScare = stepScares(scares, carOnRoad(), DT);
+  if (startedScare) startScare(startedScare);
+  if (lastScare && scares.active !== lastScare) endScare(lastScare);
+  lastScare = scares.active;
+}
+
+function updateRun() {
+  rememberLevelStart(run, levelIndexAt(course, carOnCourse.s), car.damage, battery ? battery.charge : 1);
+  const events = { isCaught: chaser.isCaught, isOffBridge: isOffBridge(), isAtEnd: carOnCourse.s >= course.length - RUN.finishBefore };
+  const changedTo = stepRun(run, DT, events);
+  if (changedTo) reactToRun(changedTo);
+  if (run.state === 'lost' && !isLostScreenShown && run.stateAge >= LOST_SCREEN_AFTER) {
+    isLostScreenShown = true;
+    screens.showLost(run.reason);
+  }
+}
+
+function reactToRun(state) {
+  if (state === 'falling') sound.play('whoosh');
+  if (state === 'lost' && run.reason === 'fell') sound.play('splash');
+  if (state === 'lost' && IS_HORROR) {
+    sound.play('jumpScreech');
+    sound.play('scream');
+  }
+  if (state === 'won') screens.showWon(run.time, run.isFromLevel);
+}
+
+// night: her face flying at the driver once the run is lost
+function lostScare() {
+  return IS_HORROR && run.state === 'lost' ? { kind: 'caught', age: run.stateAge } : null;
+}
+
+function startPlaying() {
+  if (run.state !== 'start') return;
+  beginRun(run);
+  screens.hide();
+}
+
+function retryLevel() {
+  const levelIndex = levelIndexAt(course, carOnCourse.s);
+  sessionStorage.setItem(RETRY_KEY, JSON.stringify({ levelIndex, ...run.levelStarts[levelIndex] }));
+  location.reload();
+}
+
+function playFromStart() {
+  location.href = location.pathname; // without ?level: from the very beginning
+}
+
+// the screens' keys: Enter starts; after losing, Enter retries the level and N starts over; after winning, both start over
+function onScreenKey(event) {
+  if (run.state === 'start' && event.code === 'Enter') startPlaying();
+  const isLostScreen = run.state === 'lost' && isLostScreenShown;
+  if (!isLostScreen && run.state !== 'won') return;
+  if (event.code === 'Enter' && isLostScreen) retryLevel();
+  else if (event.code === 'Enter' || event.code === 'KeyN') playFromStart();
+}
+
 let last = performance.now();
 let unsteppedTime = 0;
 
@@ -257,31 +357,23 @@ function frame(now) {
   unsteppedTime += frameTime;
   last = now;
   const controls = readControls();
-  if (controls.switchLights) switchLights();
-  updateStalls(controls.starterTaps);
+  const isPlaying = run.state === 'playing';
+  if (isPlaying && controls.switchLights) switchLights();
+  if (isPlaying) updateStalls(controls.starterTaps);
   while (unsteppedTime >= DT) {
-    const surface = surfaceUnder(colliders, car);
-    dropIntoPothole(surface.pothole);
-    stepCar(car, controls, DT, { isOffRoad: isOffRoad(), isOnMud: surface.isOnMud, isStalled: stalls.isStalled });
-    collide();
-    carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
-    stepAnimalsAndChaser();
-    drainBattery(controls);
-    const startedScare = stepScares(scares, carOnRoad(), DT);
-    if (startedScare) startScare(startedScare);
-    if (lastScare && scares.active !== lastScare) endScare(lastScare);
-    lastScare = scares.active;
+    if (run.state === 'playing') stepWorld(controls);
+    if (run.state !== 'start') updateRun();
     unsteppedTime -= DT;
   }
   placeCarRig(now / 1000, frameTime);
   updateFog(frameTime);
   updateWindowLights(frameTime);
   creatures.update(chaser, course, now / 1000);
-  scareView.update(scares.active, course, car);
+  scareView.update(lostScare() ?? scares.active, course, car);
   goreView?.update(frameTime);
   batteryView?.update();
   updateHeadlights();
-  sound.update(chaserNearness(chaser, carOnCourse.s), levelId());
+  sound.update(isPlaying ? chaserNearness(chaser, carOnCourse.s) : 0, levelId()); // no steps or heartbeat on a screen
   rearMirror.setStatic(mirrorStatic());
   rearMirror.render(renderer, scene);
   ps1Screen.render(scene, camera);
@@ -291,5 +383,7 @@ window.addEventListener('resize', resize);
 // browsers allow sound only after the player presses something
 window.addEventListener('keydown', sound.start);
 window.addEventListener('pointerdown', sound.start);
+window.addEventListener('keydown', onScreenKey);
+window.addEventListener('pointerdown', startPlaying); // the start screen: "or click"
 resize();
 renderer.setAnimationLoop(frame);

@@ -4,7 +4,8 @@
 //   everything, whispers from one side or the other, knocking on wood far off, and wood creaking in the shamshaan
 //   the scares: scream, whoosh, thud, whisper, glass cracking, a jump screech (night); a burst of payal (day)
 //   the house windows' power failing (night): an electric hum and crackle while they flicker
-//   the car: a spare battery clicking in (night), the engine coughing out, the starter, the engine catching
+//   the car: a spare battery clicking in (night), the engine coughing out, the starter, the engine catching,
+//   and the splash as it falls off the bridge into the river
 // Browsers keep sound off until the player presses something: start() is called on the first key or tap.
 const VOLUME = 0.8;
 const HOWL_EVERY = [12, 25]; // seconds between far-off dog howls, at random
@@ -86,7 +87,7 @@ export function createSound(isNight) {
   function play(name, seconds) {
     if (!context) return;
     const now = context.currentTime;
-    ({ scream, whoosh, thud, whisper, payalBurst, crack, jumpScreech, powerFlicker, click, cough, starter, engineCatch })[name](now, seconds);
+    ({ scream, whoosh, thud, whisper, payalBurst, crack, jumpScreech, powerFlicker, click, cough, starter, engineCatch, splash })[name](now, seconds);
   }
 
   // --- the parts ---
@@ -374,6 +375,27 @@ export function createSound(isNight) {
     roar.connect(muffle).connect(envelope(time + 0.3, 0.5, 0.08, 1.1)).connect(master);
     roar.start(time + 0.3);
     roar.stop(time + 1.6);
+  }
+
+  // the car hitting the river: a deep boom, a roar of water, then bubbling as it goes under
+  function splash(time) {
+    const boom = context.createOscillator();
+    boom.frequency.setValueAtTime(55, time);
+    boom.frequency.exponentialRampToValueAtTime(25, time + 0.6);
+    boom.connect(envelope(time, 0.9, 0.005, 0.7)).connect(master);
+    boom.start(time);
+    boom.stop(time + 0.8);
+    filteredNoise(time, 900, 0.5, 0.7, 0.01, 1.2);
+    filteredNoise(time, 2500, 0.8, 0.35, 0.01, 0.6);
+    for (let i = 0; i < 10; i++) {
+      const at = time + 0.5 + i * 0.12 + Math.random() * 0.08;
+      const bubble = context.createOscillator();
+      bubble.frequency.setValueAtTime(300 + Math.random() * 300, at);
+      bubble.frequency.exponentialRampToValueAtTime(700 + Math.random() * 400, at + 0.05);
+      bubble.connect(envelope(at, 0.1, 0.005, 0.05)).connect(master);
+      bubble.start(at);
+      bubble.stop(at + 0.08);
+    }
   }
 
   // --- helpers ---
