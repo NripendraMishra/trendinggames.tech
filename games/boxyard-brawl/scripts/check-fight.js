@@ -156,7 +156,7 @@ function checkAimLine() {
 /** Six cars fighting at random: nobody may end up in a wall, outside, or with broken numbers. */
 function checkChaos() {
   const random = createRandom(5);
-  const world = createWorld(arena, [...arena.starts, { x: 10, z: 2, yaw: 0 }, { x: -10, z: -2, yaw: 2 }]);
+  const world = createWorld(arena, [...arena.starts.slice(0, 4), { x: 10, z: 2, yaw: 0 }, { x: -10, z: -2, yaw: 2 }]);
   const counts = {};
   let controls = [];
   let badSteps = 0;

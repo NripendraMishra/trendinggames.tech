@@ -1,4 +1,4 @@
-// Drawn on the page over the cars: a small health bar above each rival and the health each hit costs.
+// Drawn on the page over the cars: a name and a small health bar above each rival and the health each hit costs.
 // Only for cars in plain sight, or hiding behind a container would be pointless.
 import * as THREE from 'three';
 import { clearShare } from './collisions.js';
@@ -8,7 +8,7 @@ import { isWrecked } from './fighter.js';
 const BAR = { height: 2.7, range: 60 }; // metres above the wheels; metres from the camera
 const NUMBER = { life: 0.9, rise: 1.6, height: 2.2 }; // seconds, metres, metres
 
-export function createCarLabels(arena, camera, player) {
+export function createCarLabels(arena, camera, player, people) {
   const layer = document.getElementById('labels');
   const bars = new Map(); // rival → its element
   let numbers = []; // { element, x, y, z, age }
@@ -37,7 +37,10 @@ export function createCarLabels(arena, camera, player) {
   }
 
   function showBar(fighter, pose) {
-    if (!bars.has(fighter)) bars.set(fighter, addElement('bar'));
+    if (!bars.has(fighter)) {
+      bars.set(fighter, addElement('bar'));
+      bars.get(fighter).dataset.name = people[fighter.id].name;
+    }
     const bar = bars.get(fighter);
     if (isWrecked(fighter) || !isInSight(pose)) {
       bar.hidden = true;

@@ -19,7 +19,8 @@ const QUARTER = [
   { x: 14, z: 20, yaw: Math.PI / 4 },
   { x: 2, z: 44, yaw: Math.PI / 2 },
 ];
-const START = { x: 6.5, z: 47, yaw: Math.PI }; // straight down the lane beside the ramp, into the middle
+// straight down the lane beside the ramp, into the middle; and out of each corner along the yard's edge
+const STARTS = [{ x: 6.5, z: 47, yaw: Math.PI }, { x: 50, z: 56, yaw: -Math.PI / 2 }];
 
 // Power-up boxes in each quarter. Two names take turns round the yard, so the middle holds two barrels and two magnets.
 const BOXES = [
@@ -87,7 +88,7 @@ export function createArena() {
   return {
     containers,
     ramps: RAMPS.map((ramp) => ({ ...makeShape(ramp, RAMP.halfX, RAMP.halfZ), yaw: ramp.yaw, height: RAMP.height })),
-    starts: allQuarters([START]),
+    starts: STARTS.flatMap((start) => allQuarters([start])),
     boxes: boxSpots(),
     solids: [...containers.flatMap(solidsOfContainer), ...borderSolids()],
   };

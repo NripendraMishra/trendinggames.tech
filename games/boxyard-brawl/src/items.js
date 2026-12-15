@@ -7,7 +7,7 @@ export const ITEMS = {
   paint: { use: 'lob', damage: 10, radius: 0.4, reach: 4.5, paintTime: 5 },
   nitro: { use: 'self', boostTime: 2 },
   shield: { use: 'self', shieldTime: 5 },
-  repair: { use: 'self', heal: 50, healTime: 3, returnsAfter: 16 }, // a rare box, or nobody would ever be wrecked
+  repair: { use: 'self', heal: 50, healTime: 3, returnsAfter: 30 }, // a rare box, or nobody would ever be wrecked
 };
 
 export const JACKPOT = ['barrel', 'magnet']; // the roof box fills both hands at once

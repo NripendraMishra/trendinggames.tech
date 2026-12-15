@@ -1,11 +1,14 @@
-// Steps 1-3: a car in the container yard, power-ups to throw, damage, healing and wrecks, and four parked cars, one of
-// which throws back.
+// Steps 1-4: a three-minute match in the container yard, the player against four bots.
 // The simulation (world.js and below) runs in fixed steps and knows nothing of the screen; this file feeds it
 // the keys and the mouse and draws the result.
 import './style.css';
 import * as THREE from 'three';
 import { createArena } from './arena.js';
-import { createWorld, stepWorld, othersOf } from './world.js';
+import { createWorld, othersOf } from './world.js';
+import { createMatch, isFighting, restartMatch, stepMatch } from './match.js';
+import { createNav } from './nav.js';
+import { clearMind, controlBot, createBot } from './bot-brain.js';
+import { SKILLS, TRAITS } from './bot-traits.js';
 import { isWrecked } from './fighter.js';
 import { resetCar, forwardSpeed, CAR } from './car.js';
 import { isThrown } from './items.js';
@@ -26,7 +29,7 @@ import { createHud } from './hud.js';
 import { createHealthHud } from './health-hud.js';
 import { createCarLabels } from './car-labels.js';
 import { createDamageEffects } from './damage-effects.js';
-import { createSparring } from './sparring.js';
+import { createMatchHud } from './match-hud.js';
 import { THEME } from './theme.js';
 
 const DT = 1 / 60; // the same fight on every screen's frame rate
@@ -38,14 +41,16 @@ const SHAKE = { perHit: 0.045, perLanding: 0.05, softest: 4, blast: 0.9, blastFa
 const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk round the player's wreck
 const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
-// parked cars to throw at, until the bots come in step 4
-const PARKED = [{ x: 3, z: 3, yaw: 1 }, { x: -8, z: -12, yaw: 2.4 }, { x: 43, z: 34, yaw: 0 }, { x: -16, z: 2, yaw: 0.6 }];
+const LEVEL = 'normal'; // the menu of step 6 will choose it
+const RESET_BELOW = 4; // m/s: the reset key is for a stuck car, not a way out of a fight
 
 const arena = createArena();
-const world = createWorld(arena, [arena.starts[0], ...PARKED]);
+const world = createWorld(arena, arena.starts.slice(0, 1 + TRAITS.length));
+const match = createMatch(world);
 const player = world.fighters[0];
 let carsBefore = world.fighters.map(({ car }) => ({ ...car })); // the cars one simulation step ago
-const spar = createSparring(arena, world.fighters[1], player);
+const nav = createNav(arena);
+const bots = TRAITS.map((trait, i) => createBot(world.fighters[i + 1], trait, SKILLS[LEVEL], nav, Math.random));
 let chaseCamera = createChaseCamera(player.car);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
@@ -66,7 +71,9 @@ const thrownView = createThrownView(world);
 const aimView = createAimView();
 const hud = createHud(drawItemIcons());
 const healthHud = createHealthHud(player);
-const carLabels = createCarLabels(arena, camera, player);
+const people = world.fighters.map((fighter) => ({ name: fighter === player ? 'You' : TRAITS[fighter.id - 1].name, colour: paintOf(fighter) }));
+const carLabels = createCarLabels(arena, camera, player, people);
+const matchHud = createMatchHud(match, player, people, playAgain);
 const sun = createSun();
 scene.add(
   yardView.group, createContainerView(arena), ...fighterViews.map((view) => view.group),
@@ -120,6 +127,17 @@ function shakeFromStep() {
   }
 }
 
+function playAgain() {
+  restartMatch(match);
+  bots.forEach(clearMind);
+  carsBefore = world.fighters.map(({ car }) => ({ ...car }));
+  chaseCamera = createChaseCamera(player.car);
+}
+
+function everyonesControls(playerControls) {
+  return [playerControls, ...bots.map((bot) => controlBot(bot, bots, world, DT))];
+}
+
 /** New cars stand somewhere else: nothing may glide there from the wreck. */
 function noticeNewCars() {
   for (const { type, fighter } of world.events) {
@@ -131,7 +149,9 @@ function noticeNewCars() {
 
 function simulate() {
   carsBefore = world.fighters.map(({ car }) => ({ ...car }));
-  stepWorld(world, [{ ...readControls(), ...takeItemPresses(), aim: aimedSpot() }, spar(DT)], DT);
+  const playerControls = { ...readControls(), ...takeItemPresses(), aim: aimedSpot() }; // read in every phase: a click before GO is no throw
+  stepMatch(match, () => everyonesControls(playerControls), DT);
+  matchHud.notice(match.events);
   noticeNewCars();
   carEffects.notice(player.car);
   for (const watcher of [fightEffects, damageEffects, healthHud, carLabels]) watcher.notice(world.events);
@@ -202,6 +222,7 @@ function draw(share, dt) {
   showAim(pose, dt);
   hud.show(player);
   healthHud.show(chaseCamera.yaw, dt);
+  matchHud.show(dt);
   carLabels.show(world.fighters, poses, dt);
   renderer.render(scene, camera);
 }
@@ -213,7 +234,8 @@ let unsimulated = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(LONGEST_FRAME, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
-  if (takeResetPress() && !isWrecked(player)) {
+  const canReset = isFighting(match) && !isWrecked(player) && Math.hypot(player.car.vx, player.car.vz) < RESET_BELOW;
+  if (takeResetPress() && canReset) {
     resetCar(player.car, arena);
     player.pull = null;
     carsBefore[0] = { ...player.car };
