@@ -3,6 +3,7 @@
 //
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, llms.txt, llms-full.txt, img/   ← from site/ (+ generated files)
+//   boxyard-brawl/                                           ← games/boxyard-brawl build (no horror version)
 //   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
 //   snake-mela-io/                                           ← its classic page (dist/classic/), under its own name
 //   midnight-wicket/                                         ← games/midnight-wicket build (horror only, one page)
@@ -30,7 +31,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
@@ -92,6 +93,12 @@ for (const file of htmlFiles(OUT)) {
 
 // VideoGame + BreadcrumbList structured data (JSON-LD) on every game page, built from the page's own title / description / image
 const INFO = {
+  'boxyard-brawl': {
+    name: 'Boxyard Brawl',
+    genre: ['Action', 'Driving', 'Vehicular Combat', 'Battle'],
+    category: { name: 'Car Games', url: '/car-games/' },
+    keywords: 'car crash games, 3d car games, online car games, demolition derby games, car fighting games, free car game no download',
+  },
   'basti-se-bhaago': {
     name: 'Basti Se Bhaago',
     genre: ['Driving', 'Racing', 'Escape', 'Action'],

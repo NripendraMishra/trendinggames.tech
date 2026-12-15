@@ -48,7 +48,7 @@ addEventListener('pointerdown', (event) => {
   if (event.button === 0) wasUsePressed = true;
   if (event.button === 2) wasSwapPressed = true;
 });
-addEventListener('contextmenu', (event) => event.preventDefault());
+addEventListener('contextmenu', (event) => { if (isListening) event.preventDefault(); }); // the right button swaps
 addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
 
 /** Turns the player's keys and clicks on or off; what was held or pressed is forgotten. */

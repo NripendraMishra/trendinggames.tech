@@ -27,6 +27,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #4db8ff; fon
 #wrecked { position: fixed; left: 0; right: 0; top: 17vh; text-align: center; color: #ff4a3d; font-size: 76px; font-weight: 900; -webkit-text-stroke: 10px #1b2240; paint-order: stroke fill; pointer-events: none; animation: pop 0.25s ease-out; }
 #wrecked span { display: block; color: #fff; font-size: 26px; -webkit-text-stroke-width: 6px; }
 [hidden] { display: none !important; }
+html.in-match, html.in-match body { overflow: hidden; } /* on the website a text follows under the game: the mouse wheel must not bring it up in a fight */
 .bar::before { content: attr(data-name); position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); color: #fff; font-size: 14px; font-weight: 800; -webkit-text-stroke: 4px #1b2240; paint-order: stroke fill; }
 #clock { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 4px 20px; border-radius: 16px; background: rgba(27, 34, 64, 0.72); color: #fff; font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 #clock.last { background: #e0283c; }
@@ -153,7 +154,7 @@ body.touch #keys { bottom: auto; top: calc(var(--top) + 54px); font-size: 14px; 
 
 #turn-phone { display: none; }
 @media (orientation: portrait) and (pointer: coarse) {
-  #turn-phone { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: #2f6bff; color: #fff; font-size: 24px; font-weight: 900; }
+  #turn-phone { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: #2f6bff; color: #fff; font-size: 24px; font-weight: 900; }
   #turn-phone i { width: 62px; height: 112px; border: 7px solid #fff; border-radius: 16px; animation: turn 1.8s infinite ease-in-out; }
 }
 @keyframes turn { 0%, 20% { transform: none; } 65%, 100% { transform: rotate(-90deg); } }
@@ -236,3 +237,4 @@ body.touch #keys { bottom: auto; top: calc(var(--top) + 54px); font-size: 14px; 
 }
 .bar.target { border-color: #fff; box-shadow: 0 0 0 2px #1b2240; }
 .bar.target::before { content: "▼ " attr(data-name) " ▼"; color: #ffe45c; font-size: 17px; white-space: nowrap; }
+@media (max-height: 520px) { html .tg-hint { left: auto; right: max(14px, env(safe-area-inset-right)); bottom: 14px; } } /* the website's link to its text: the left side is full of buttons */

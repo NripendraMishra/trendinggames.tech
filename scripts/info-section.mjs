@@ -65,11 +65,11 @@ const CSS = `
     </style>`;
 
 // Space / arrows / Page keys would scroll the page while playing; they belong to the game.
-// Inside the text section (a focused link) they keep working normally.
+// Inside the text section (a focused link) and on a game's own buttons and sliders they keep working normally.
 const KEY_GUARD = `
     <script>
       addEventListener('keydown', function (e) {
-        if (e.target && e.target.closest && e.target.closest('.tg-info')) return;
+        if (e.target && e.target.closest && e.target.closest(e.key === ' ' ? '.tg-info, button, input' : '.tg-info, input')) return;
         if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].indexOf(e.key) >= 0) e.preventDefault();
       });
     </script>`;
@@ -163,6 +163,9 @@ const HINT_SCRIPT = `
             playing = true;
             update();
           }
+        });
+        addEventListener('click', function (e) { // games whose menus are buttons on the page
+          if (e.target.closest('button')) { playing = true; update(); }
         });
         addEventListener('scroll', update, { passive: true });
         hint.addEventListener('click', function (e) {

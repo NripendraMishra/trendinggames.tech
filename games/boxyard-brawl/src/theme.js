@@ -1,4 +1,4 @@
-// The look's colours in one place, so the horror version (step 7) can swap them.
+// The look's colours in one place.
 export const THEME = {
   skyTop: '#0a78ff', skyLow: '#b5ecff', cloud: '#ffffff',
   sun: '#fff1d6', sunLight: 2.9, skyLight: '#dff3ff', bounceLight: '#e6d3cc', ambient: 2.2,

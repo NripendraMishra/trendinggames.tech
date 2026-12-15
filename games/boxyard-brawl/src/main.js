@@ -5,7 +5,7 @@ import './style.css';
 import * as THREE from 'three';
 import { createArena } from './arena.js';
 import { createWorld, othersOf } from './world.js';
-import { createMatch, isFighting, restartMatch, stepMatch } from './match.js';
+import { createMatch, isFighting, ranking, restartMatch, stepMatch } from './match.js';
 import { createNav } from './nav.js';
 import { clearMind, controlBot, createBot } from './bot-brain.js';
 import { SKILLS, STAND_IN, TRAITS } from './bot-traits.js';
@@ -18,6 +18,7 @@ import { createShowCamera, stepGarageCamera, stepTitleCamera } from './show-came
 import { isTouch, listen, pressReset, readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
 import { createTouchControls } from './touch.js';
 import { hasPlayed, recordMatch } from './progress.js';
+import { matchEnd, matchStart } from './track.js';
 import { loadProgress, saveProgress } from './save.js';
 import { createScreens } from './screens.js';
 import { createMenu } from './menu.js';
@@ -164,10 +165,17 @@ function startOver(level) {
   chaseCamera = createChaseCamera(player.car);
 }
 
+/** The keys and the mouse belong to the fight, or to the menus and the page. */
+function giveControl(isToFight) {
+  listen(isToFight);
+  document.documentElement.classList.toggle('in-match', isToFight);
+  if (isToFight) scrollTo(0, 0); // a page scrolled down a little would stay so
+}
+
 function enter(newMode) {
   mode = newMode;
   hudLayer.hidden = mode === 'title';
-  listen(mode === 'playing');
+  giveControl(mode === 'playing');
   sound.setLevels(soundLevels());
 }
 
@@ -180,6 +188,7 @@ function play(level) {
   sound.restart();
   enter('playing');
   screens.set();
+  matchStart(level);
 }
 
 function restart() {
@@ -218,10 +227,13 @@ function resetFromPause() {
 function finishMatch() {
   reward = recordMatch(progress, progress.level, { isWon: match.winner === player, wrecks: match.scores[player.id] });
   saveProgress(progress);
+  matchEnd(progress.level, {
+    place: ranking(match).indexOf(player) + 1, wrecks: match.scores[player.id], wrecked: match.wrecks[player.id],
+  });
 }
 
 function showResult() {
-  listen(false);
+  giveControl(false);
   fillResult(match, player, people, reward);
   screens.set('result');
 }

@@ -45,7 +45,7 @@ export function createScreens(actions, onChange) {
   });
   addEventListener('keydown', (event) => {
     if (event.code !== 'Enter' || event.repeat || !current()) return;
-    if (document.activeElement?.matches('button')) return; // the browser presses that one
+    if (document.activeElement?.matches('button, a')) return; // the browser presses that one
     event.preventDefault(); // no sending of the settings form
     sections.get(current()).querySelector('[data-primary]')?.click();
   });

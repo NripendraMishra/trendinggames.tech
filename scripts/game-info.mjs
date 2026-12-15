@@ -38,6 +38,16 @@ const SAND_POUR_HOW_TO = [
   'Every level has a move budget. Use fewer moves for up to 3 stars. Run out of moves and the level is lost. Earn at least 1 star to unlock the next level.',
 ];
 
+const BOXYARD_HOW_TO = [
+  'A match lasts 3 minutes: you against four computer-driven cars in a harbour yard full of containers. Wreck the most cars to win. If two cars share the lead when time runs out, sudden death goes on until one of them is ahead.',
+  'Drive into a box to pick up what is inside. You can carry two items and swap between them; a box is full again a few seconds later.',
+  'Throw tyres (they roll fast and bounce off walls), barrels (they fly over containers and blow up), magnets (they pull a car to you) and paint bombs (they cover a windscreen).',
+  'Use nitro for a burst of speed and ram someone with it, or a shield that blocks hits for 5 seconds.',
+  'Every car has 100 health. A repair kit heals 50 over 3 seconds, but a hit stops it, so hide behind a container first. A wrecked car is back after 3 seconds.',
+  'Hold a long drift for a free boost when you let go. The yellow ramps lead to a jackpot box on a container roof: a barrel and a magnet at once.',
+  'Win matches for stars: 1 on Easy, 2 on Normal and 3 on Hard. Stars open new car colours in the garage.',
+];
+
 const KART_CLASH_HOW_TO = [
   'Every match is 3 minutes in an arena with 8 karts: you and 7 rival karts.',
   'Ram other karts to damage them. The kart that pushes into the other deals the damage, and a boosting ram hits harder. At 0 HP a kart is knocked out.',
@@ -76,6 +86,46 @@ const BASTI_HOW_TO = [
 ];
 
 export const GAME_INFO = {
+  'boxyard-brawl': {
+    howTo: BOXYARD_HOW_TO,
+    controls: [
+      ['WASD or arrow keys', 'drive'],
+      ['Space', 'hold in a turn to drift'],
+      ['Mouse', 'aim; click to throw or use an item'],
+      ['Q or right click', 'swap your two items'],
+      ['R', 'reset the car when it is stuck'],
+      ['Touch', 'left thumb drives; THROW (it picks the target for you), SWAP and DRIFT buttons on the right'],
+      ['Esc or P', 'pause'],
+      ['M', 'sound on / off'],
+    ],
+    normal: {
+      h1: 'Boxyard Brawl – Free 3D Car Crash & Derby Game Online',
+      facts: [
+        ['Genre', '3D Car Crash, Car Battle, Demolition Derby'],
+        ['Match', '3 minutes, you against 4 computer-driven cars; the most wrecks wins'],
+        ['Multiplayer', 'Coming soon; for now you play against the computer'],
+        ['Levels', 'Easy, Normal and Hard'],
+        ['Power-ups', '7: tyre, barrel, magnet, paint bomb, nitro, shield, repair kit'],
+        ['Controls', 'WASD or arrows and the mouse, or touch stick and buttons'],
+        ['Platforms', 'Web browser on PC, laptop, Chromebook, phone or tablet (phones held sideways)'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+      ],
+      intro: [
+        'Boxyard Brawl is a free 3D car crash game you play online in your browser. Ram your rivals until their cars fall apart, or race between the shipping containers of a colourful harbour yard, hide round a corner, grab a barrel, and blow up the car that comes looking for you. No download and no sign-up, on PC, Chromebook or phone.',
+        'It is a cartoon car battle with the crashes of a demolition derby and the tricks of a game of hide and seek. Four rivals share the yard with you, and each drives its own way: Boomer is always on the attack, Shadow hits and hides, Hawk throws from afar and Tank simply drives into you. Cars dent, smoke and fall apart, and three minutes later one of you is the winner.',
+      ],
+      faq: [
+        ['Is Boxyard Brawl free?', 'Yes. It is a free online car game. There is nothing to download and no account to create.'],
+        ['Is Boxyard Brawl multiplayer?', 'Not yet. Online multiplayer is planned and coming soon. For now you fight four computer-driven cars, so a match starts at once with no waiting for other players.'],
+        ['Can I play it on my phone?', 'Yes. Hold the phone sideways: your left thumb drives, and the THROW, SWAP and DRIFT buttons are under your right. A throw aims itself at the car with the ring round it.'],
+        ['Is it a car crash game?', 'Yes. Hard crashes cost the other car health, dent it and make it smoke, and at zero it blows up. The style is colourful and cartoon-like: it is a fight, not a realistic crash simulator.'],
+        ['Is it a demolition derby game?', 'Much like one: you win by wrecking the other cars, and ramming them works. But you also throw barrels, tyres, magnets and paint bombs, and you can hide and repair your car.'],
+        ['How do I heal my car?', 'Pick up a repair kit; the boxes are in the four corners of the yard. It heals 50 health over 3 seconds. Use it out of sight, because being hit stops the repair.'],
+        ['What are the stars for?', 'They open new car colours in the garage. The colours change only the look, not how the car drives.'],
+        ['Does the game save my progress?', 'Yes. Your stars, car colour, best results and settings are saved in your browser on that device.'],
+      ],
+    },
+  },
   'basti-se-bhaago': {
     howTo: BASTI_HOW_TO,
     controls: [
