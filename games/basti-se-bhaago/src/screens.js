@@ -1,7 +1,12 @@
 // The screens over the game (DOM): the start screen with the controls, the lost screen ("PAKDE GAYE" in red that
 // drips, and why) and the won screen ("BACH GAYE!" and the time), each with its buttons (data-action: retry,
 // restart). Only shows them; main.js decides when and handles the buttons.
+import { IS_ITCH, MORE_GAMES_URL } from './itch.js';
+
 const DRIPS = 9; // drops of blood running down from the lost screen's title
+
+// itch build only: a link to the site, under each screen's buttons
+const MORE_GAMES = IS_ITCH ? `<a class="more-games" href="${MORE_GAMES_URL}" target="_blank" rel="noopener">More free games ↗</a>` : '';
 
 const REASONS = {
   caught: { night: 'Chudail ne pakad liya', day: 'Laal saree wali ne pakad liya' },
@@ -13,6 +18,8 @@ export function createScreens(isNight) {
   const overlay = document.createElement('div');
   overlay.className = 'screen';
   document.body.append(overlay);
+  // a tap on the link must not also start the game (main.js listens for pointerdown on the overlay)
+  overlay.addEventListener('pointerdown', (event) => event.target.closest('a') && event.stopImmediatePropagation());
 
   function show(className, html) {
     overlay.className = `screen ${className}`;
@@ -35,7 +42,8 @@ export function createScreens(isNight) {
         <tr><td>Space × 3</td><td>band engine chalao</td></tr>
       </table>
       <p class="touch-only">◀ ▶ neeche dono kono mein &nbsp;·&nbsp; BRAKE aur BOOST unke upar</p>
-      <p class="prompt"><span class="keys-only">Enter dabao ya click karo</span><span class="touch-only">Screen tap karo</span></p>`);
+      <p class="prompt"><span class="keys-only">Enter dabao ya click karo</span><span class="touch-only">Screen tap karo</span></p>
+      ${MORE_GAMES}`);
   }
 
   function showLost(reason) {
@@ -47,14 +55,16 @@ export function createScreens(isNight) {
       <p class="choices">
         <button data-action="retry">Isi level se<span class="keys-only"> (Enter)</span></button>
         <button data-action="restart">Shuru se<span class="keys-only"> (N)</span></button>
-      </p>`);
+      </p>
+      ${MORE_GAMES}`);
   }
 
   function showWon(seconds, isFromLevel) {
     show('screen-won', `
       <h1>BACH GAYE!</h1>
       <p class="time">${clockTime(seconds)}${isFromLevel ? ' <span class="from-level">(level se)</span>' : ''}</p>
-      <p class="choices"><button data-action="restart">Phir se khelo<span class="keys-only"> (Enter)</span></button></p>`);
+      <p class="choices"><button data-action="restart">Phir se khelo<span class="keys-only"> (Enter)</span></button></p>
+      ${MORE_GAMES}`);
   }
 
   function hide() {

@@ -1,5 +1,5 @@
 // Builds the itch.io upload of one game:
-//   node scripts/build-itch.mjs <name>          name = tractor-haul-horror | midnight-wicket
+//   node scripts/build-itch.mjs <name>          name = tractor-haul-horror | midnight-wicket | basti-se-bhaago-horror
 //   → itch-dist/<name>/      the files, to test locally
 //   → itch-dist/<name>.zip   upload this on itch.io (Kind of project: HTML)
 //
@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 const BUILDS = {
   'tractor-haul-horror': { game: 'tractor-haul', title: 'Tractor Haul Horror', page: 'horror/index.html' },
   'midnight-wicket': { game: 'midnight-wicket', title: 'Midnight Wicket', page: 'index.html' },
+  'basti-se-bhaago-horror': { game: 'basti-se-bhaago', title: 'Basti Se Bhaago: Haunted Village Escape', page: 'horror/index.html' },
 };
 
 const NAME = process.argv[2];

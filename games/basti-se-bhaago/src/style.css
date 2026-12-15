@@ -255,3 +255,10 @@ body:not(.touch) .touch-controls,
     transform: rotate(-90deg);
   }
 }
+
+/* itch build only (itch.js): the link to the site */
+.screen .more-games {
+  margin-top: 0.8rem;
+  color: #f0b040;
+  font-size: 1rem;
+}
