@@ -1,6 +1,6 @@
 // Keyboard controls (desktop; touch comes in the mobile step). Turns held keys into the car's controls.
 //   steer: A / ← left, D / → right     brake: S / ↓     boost: W / ↑     reverse (held): R
-//   headlights on / off: L
+//   headlights on / off: L     starter (the engine has stalled): Space, tapped
 const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
@@ -8,14 +8,17 @@ const KEYS = {
   boost: ['KeyW', 'ArrowUp'],
   reverse: ['KeyR'],
   lights: ['KeyL'],
+  starter: ['Space'],
 };
 
 const held = new Set();
 let lightPresses = 0; // a switch, not a held key: counted at the press and taken by readControls
+let starterTaps = 0; // the same: each tap of the starter counts
 
 addEventListener('keydown', (event) => {
   if (Object.values(KEYS).flat().includes(event.code)) event.preventDefault(); // no page scroll on arrows
   if (KEYS.lights.includes(event.code) && !event.repeat) lightPresses++;
+  if (KEYS.starter.includes(event.code) && !event.repeat) starterTaps++;
   held.add(event.code);
 });
 addEventListener('keyup', (event) => held.delete(event.code));
@@ -23,15 +26,21 @@ addEventListener('blur', () => held.clear()); // a key let go in another window 
 
 const isHeld = (action) => KEYS[action].some((code) => held.has(code));
 
-/** The car's controls from the keys held now. switchLights: the light key was pressed since the last call. */
+/**
+ * The car's controls from the keys held now. switchLights: the light key was pressed since the last call;
+ * starterTaps: times Space was tapped since the last call.
+ */
 export function readControls() {
   const switchLights = lightPresses % 2 === 1; // pressed twice in one frame = no change
   lightPresses = 0;
+  const taps = starterTaps;
+  starterTaps = 0;
   return {
     steer: (isHeld('left') ? 1 : 0) - (isHeld('right') ? 1 : 0),
     isBraking: isHeld('brake'),
     isBoosting: isHeld('boost'),
     isReversing: isHeld('reverse'),
     switchLights,
+    starterTaps: taps,
   };
 }

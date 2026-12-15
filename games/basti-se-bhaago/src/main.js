@@ -1,4 +1,4 @@
-// Core steps 1-7a: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
+// Core steps 1-7b: a Three.js scene in the PS1 look, the 6 levels as one road with their scenery, and the car
 // driven from the driver's seat with the keyboard: bonnet, dashboard, wheel, speedometer, damage meter and a
 // rear mirror. The car crashes into the props and takes damage; the road is broken (potholes, mud by the river)
 // and blocked in places, with galis round the blocks. Someone follows the car down the road (the chudail at
@@ -9,7 +9,9 @@
 // driver's window, the gore (night), and a reverse gear. Step 6d (night): she waits on the road just ahead when
 // the car comes out of a reverse, the house windows flicker as the power fails, and creepier sounds all round.
 // Step 7a: damage slows the car and at 100 kills its engine; she takes the car 1 m behind its bumper, never
-// while it reverses; the fear needle on the dashboard. Battery, stalls, losing and winning come next.
+// while it reverses; the fear needle on the dashboard. Step 7b: the headlights' battery (night) with spares at
+// the road's edge, and the engine stalling in the shamshaan until the starter is tapped three times. Losing and
+// winning come next.
 import './style.css';
 import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
@@ -32,6 +34,9 @@ import { createScares, stepScares, SCARE } from './scares.js';
 import { createScareView } from './scare-view.js';
 import { createGoreView } from './gore-view.js';
 import { createSound } from './sound.js';
+import { createBattery, stepBattery, hasCharge } from './battery.js';
+import { createBatteryView } from './battery-view.js';
+import { createStalls, stepStalls } from './stall.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
@@ -102,6 +107,10 @@ const rearMirror = createRearMirror(ps1Screen.resolution);
 const driverHead = createDriverHead(camera);
 carRig.add(cockpit.group, rearMirror.mesh, rearMirror.camera, camera, scareView.carGroup);
 if (goreView) carRig.add(goreView.group);
+const battery = IS_HORROR ? createBattery(course) : null; // by day there are no headlights to power
+const batteryView = battery ? createBatteryView(battery, ps1Screen.resolution) : null;
+if (batteryView) scene.add(batteryView.group);
+const stalls = createStalls(course, startDistance);
 const headlights = IS_HORROR ? createHeadlights() : null;
 if (headlights) carRig.add(headlights.group);
 scene.add(carRig);
@@ -145,15 +154,35 @@ function collide() {
   if (impact) driverHead.jolt(impact);
 }
 
+// a flat battery: the switch does nothing (it is left on, so the lights come back with the next spare)
 function switchLights() {
-  if (headlights) isLightOn = !isLightOn;
+  if (headlights && hasCharge(battery)) isLightOn = !isLightOn;
 }
 
-// the switch's state, with the scares' flicker on top
+// the lights are switched on and have power
+function isLit() {
+  return isLightOn && (!battery || hasCharge(battery));
+}
+
+// lit or not, with the scares' flicker on top
 function updateHeadlights() {
   if (!headlights) return;
   const isFlickeredOut = scares.flickerLeft > 0 && Math.random() < FLICKER_DARK;
-  headlights.setOn(isLightOn && !isFlickeredOut);
+  headlights.setOn(isLit() && !isFlickeredOut);
+}
+
+const STALL_SOUNDS = { stall: 'cough', tap: 'starter', start: 'engineCatch' };
+
+// once a frame, not a step: the starter's taps are counted per frame
+function updateStalls(starterTaps) {
+  const happened = stepStalls(stalls, carOnCourse.s, starterTaps);
+  if (happened) sound.play(STALL_SOUNDS[happened]);
+}
+
+function drainBattery(controls) {
+  if (!battery) return;
+  const taken = stepBattery(battery, car, { isLit: isLit(), isBoosting: controls.isBoosting }, DT);
+  if (taken) sound.play('click');
 }
 
 function startScare(scare) {
@@ -182,7 +211,7 @@ function mirrorStatic() {
 }
 
 function stepAnimalsAndChaser() {
-  for (const knock of stepAnimals(animals, car, DT, { isLightOn, isDay: !IS_HORROR })) {
+  for (const knock of stepAnimals(animals, car, DT, { isLightOn: isLit(), isDay: !IS_HORROR })) {
     driverHead.jolt(takeKnock(car, knock));
     sound.play('thud');
     goreView?.splash('animal'); // at night it is run over (animals.js)
@@ -210,7 +239,7 @@ function updateFog(dt) {
 function placeCarRig(time, dt) {
   carRig.position.set(car.x, 0, car.z);
   carRig.rotation.y = car.heading;
-  cockpit.update(car, isLightOn, chaserFear(chaser, carOnCourse.s, scene.fog.far));
+  cockpit.update(car, isLit(), chaserFear(chaser, carOnCourse.s, scene.fog.far), battery ? battery.charge : 1);
   driverHead.update(car, time, dt);
 }
 
@@ -229,13 +258,15 @@ function frame(now) {
   last = now;
   const controls = readControls();
   if (controls.switchLights) switchLights();
+  updateStalls(controls.starterTaps);
   while (unsteppedTime >= DT) {
     const surface = surfaceUnder(colliders, car);
     dropIntoPothole(surface.pothole);
-    stepCar(car, controls, DT, { isOffRoad: isOffRoad(), isOnMud: surface.isOnMud });
+    stepCar(car, controls, DT, { isOffRoad: isOffRoad(), isOnMud: surface.isOnMud, isStalled: stalls.isStalled });
     collide();
     carOnCourse = locate(course, car.x, car.z, carOnCourse.index);
     stepAnimalsAndChaser();
+    drainBattery(controls);
     const startedScare = stepScares(scares, carOnRoad(), DT);
     if (startedScare) startScare(startedScare);
     if (lastScare && scares.active !== lastScare) endScare(lastScare);
@@ -248,6 +279,7 @@ function frame(now) {
   creatures.update(chaser, course, now / 1000);
   scareView.update(scares.active, course, car);
   goreView?.update(frameTime);
+  batteryView?.update();
   updateHeadlights();
   sound.update(chaserNearness(chaser, carOnCourse.s), levelId());
   rearMirror.setStatic(mirrorStatic());

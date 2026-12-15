@@ -46,11 +46,11 @@ export function createCar(x, z) {
 
 /**
  * controls: { steer: -1..1 (+1 = left), isBraking, isBoosting, isReversing }. dt in seconds.
- * ground: { isOffRoad: off the road surface, isOnMud }.
+ * ground: { isOffRoad: off the road surface, isOnMud, isStalled: the engine has stalled (stall.js) }.
  */
 export function stepCar(car, controls, dt, ground) {
   const isSlowing = controls.isBraking || controls.isReversing;
-  car.speed = approach(car.speed, targetSpeed(car, controls, ground.isOffRoad), (isSlowing ? CAR.braking : CAR.acceleration) * dt);
+  car.speed = approach(car.speed, targetSpeed(car, controls, ground), (isSlowing ? CAR.braking : CAR.acceleration) * dt);
   car.steer = approach(car.steer, controls.steer, CAR.steerResponse * dt);
   const grip = ground.isOnMud ? CAR.mudGrip : 1;
   car.heading += car.steer * turnRateAt(car.speed) * grip * dt;
@@ -98,8 +98,8 @@ function turnRateAt(speed) {
   return speed < 0 ? -rate : rate;
 }
 
-function targetSpeed(car, controls, isOffRoad) {
-  if (isEngineDead(car)) return 0; // it coasts to a stop (at the acceleration rate: no brake held)
+function targetSpeed(car, controls, { isOffRoad, isStalled }) {
+  if (isEngineDead(car) || isStalled) return 0; // it coasts to a stop (at the acceleration rate: no brake held)
   if (controls.isReversing) return -CAR.reverseSpeed;
   const share = 1 - CAR.damageSlowdown * (car.damage / CAR.maxDamage);
   if (controls.isBraking) return Math.min(CAR.brakeSpeed, CAR.cruiseSpeed * share);

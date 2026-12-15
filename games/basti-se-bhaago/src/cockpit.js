@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { THEME, IS_HORROR } from './theme.js';
 import { makePs1 } from './ps1-material.js';
 import { CAR, isEngineDead } from './car.js';
+import { BATTERY } from './battery.js';
 
 export const INTERIOR_LAYER = 1;
 export const DRIVER_X = 0.35; // metres right of the car's centre line
@@ -25,8 +26,10 @@ const FEAR_SWEEP = Math.PI * 0.8; // the fear needle's travel, from calm (left) 
 const FEAR_SHAKE = 0.35; // radians the fear needle shakes either way when she has the car
 const FEAR_FACE = '#d8c8a0';
 const FEAR_RED = '#c01810';
+const BATTERY_FULL = '#40d060';
+const BATTERY_LOW = '#e02818';
 
-/** Returns { group, update(car, isLightOn) }: add group to the car's rig, call update every frame. */
+/** Returns { group, update(car, isLightOn, fear, batteryCharge) }: add group to the car's rig, call update every frame. */
 export function createCockpit(snapResolution) {
   const lambert = (colour) => makePs1(new THREE.MeshLambertMaterial({ color: colour }), snapResolution);
   const glowing = (colour) => makePs1(new THREE.MeshBasicMaterial({ color: colour, fog: false }), snapResolution);
@@ -70,6 +73,16 @@ export function createCockpit(snapResolution) {
   damageMeter.add(damageFill);
   group.add(damageMeter);
 
+  // the battery's charge, just above the damage meter (night only: by day there are no headlights)
+  const batteryMeter = new THREE.Group();
+  batteryMeter.position.set(0.05, 0.998, -0.67);
+  batteryMeter.rotation.x = -0.35;
+  batteryMeter.add(box([DAMAGE_BAR_LENGTH + 0.01, 0.016, 0.001], [0, 0, 0], glowing(THEME.trim)));
+  const batteryFill = box([DAMAGE_BAR_LENGTH, 0.009, 0.001], [0, 0, 0.001], glowing(BATTERY_FULL));
+  batteryMeter.add(batteryFill);
+  batteryMeter.visible = IS_HORROR;
+  group.add(batteryMeter);
+
   // the fear needle, left of the damage meter in the middle of the dashboard, where it is seen without looking down
   const fearDial = new THREE.Group();
   fearDial.position.set(-0.11, 0.99, -0.67);
@@ -93,8 +106,8 @@ export function createCockpit(snapResolution) {
 
   group.traverse((object) => object.layers.set(INTERIOR_LAYER));
 
-  // fear: chaserFear, 0 (she is not to be seen) to 1 (she has the car)
-  function update(car, isLightOn, fear) {
+  // fear: chaserFear, 0 (she is not to be seen) to 1 (she has the car). batteryCharge: 0..1 (by day, any)
+  function update(car, isLightOn, fear, batteryCharge) {
     lightTellTale.material.color.set(isLightOn ? LIGHT_ON : LIGHT_OFF);
     reverseTellTale.material.color.set(car.speed < 0 ? REVERSE_ON : LIGHT_OFF);
     wheelMount.children.forEach((part) => (part.rotation.z = car.steer * WHEEL_TURN));
@@ -103,14 +116,20 @@ export function createCockpit(snapResolution) {
     dialFace.material.color.set(isEngineDead(car) ? LIGHT_OFF : THEME.gauge); // a dead engine: the dial goes dark
     const shake = (Math.random() * 2 - 1) * FEAR_SHAKE * fear * fear; // hardly at all far off, wild at the end
     fearNeedle.rotation.z = FEAR_SWEEP / 2 - fear * FEAR_SWEEP + shake;
-    // grows from the left end
-    const damageShare = Math.max(car.damage / CAR.maxDamage, 0.001);
-    damageFill.scale.x = damageShare;
-    damageFill.position.x = -DAMAGE_BAR_LENGTH / 2 * (1 - damageShare);
+    fillFromLeft(damageFill, car.damage / CAR.maxDamage);
+    fillFromLeft(batteryFill, batteryCharge);
+    batteryFill.material.color.set(batteryCharge < BATTERY.low ? BATTERY_LOW : BATTERY_FULL);
   }
 
-  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 }, IS_HORROR, 0);
+  update({ steer: 0, speed: CAR.cruiseSpeed, damage: 0 }, IS_HORROR, 0, 1);
   return { group, update };
+}
+
+// a bar's fill, share 0..1 of its length, growing from the left end
+function fillFromLeft(fill, share) {
+  const visibleShare = Math.max(share, 0.001); // a scale of 0 would break the matrix
+  fill.scale.x = visibleShare;
+  fill.position.x = -DAMAGE_BAR_LENGTH / 2 * (1 - visibleShare);
 }
 
 function box(size, position, material, tiltX = 0) {

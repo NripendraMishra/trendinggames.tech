@@ -4,6 +4,7 @@
 //   everything, whispers from one side or the other, knocking on wood far off, and wood creaking in the shamshaan
 //   the scares: scream, whoosh, thud, whisper, glass cracking, a jump screech (night); a burst of payal (day)
 //   the house windows' power failing (night): an electric hum and crackle while they flicker
+//   the car: a spare battery clicking in (night), the engine coughing out, the starter, the engine catching
 // Browsers keep sound off until the player presses something: start() is called on the first key or tap.
 const VOLUME = 0.8;
 const HOWL_EVERY = [12, 25]; // seconds between far-off dog howls, at random
@@ -85,7 +86,7 @@ export function createSound(isNight) {
   function play(name, seconds) {
     if (!context) return;
     const now = context.currentTime;
-    ({ scream, whoosh, thud, whisper, payalBurst, crack, jumpScreech, powerFlicker })[name](now, seconds);
+    ({ scream, whoosh, thud, whisper, payalBurst, crack, jumpScreech, powerFlicker, click, cough, starter, engineCatch })[name](now, seconds);
   }
 
   // --- the parts ---
@@ -318,6 +319,61 @@ export function createSound(isNight) {
       const at = time + i * 0.22 + Math.random() * 0.05;
       filteredNoise(at, 2400 + Math.random() * 1600, 4, 0.25, 0.04, 0.16, side);
     }
+  }
+
+  // a spare battery clipped in: two quick metal clicks
+  function click(time) {
+    filteredNoise(time, 3500, 3, 0.4, 0.001, 0.03);
+    filteredNoise(time + 0.07, 2800, 3, 0.35, 0.001, 0.04);
+  }
+
+  // the engine dying: a few rough, falling coughs, the last one weak
+  function cough(time) {
+    [0, 0.28, 0.62].forEach((offset, i) => {
+      const at = time + offset;
+      const rumble = context.createOscillator();
+      rumble.type = 'sawtooth';
+      rumble.frequency.setValueAtTime(48 - i * 8, at);
+      rumble.frequency.exponentialRampToValueAtTime(22, at + 0.22);
+      const muffle = context.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = 500;
+      rumble.connect(muffle).connect(envelope(at, 0.5 - i * 0.13, 0.01, 0.22)).connect(master);
+      rumble.start(at);
+      rumble.stop(at + 0.3);
+      filteredNoise(at, 250, 1, 0.25 - i * 0.06, 0.005, 0.18);
+    });
+  }
+
+  // one try of the starter motor: a whirring grind that does not catch
+  function starter(time) {
+    const motor = context.createOscillator();
+    motor.type = 'square';
+    motor.frequency.setValueAtTime(22, time);
+    motor.frequency.linearRampToValueAtTime(30, time + 0.4);
+    const grind = context.createBiquadFilter();
+    grind.type = 'bandpass';
+    grind.frequency.value = 700;
+    grind.Q.value = 1.2;
+    motor.connect(grind).connect(envelope(time, 0.4, 0.02, 0.4)).connect(master);
+    motor.start(time);
+    motor.stop(time + 0.5);
+  }
+
+  // the engine catching: the starter, then a roar that settles into a running note
+  function engineCatch(time) {
+    starter(time);
+    const roar = context.createOscillator();
+    roar.type = 'sawtooth';
+    roar.frequency.setValueAtTime(35, time + 0.3);
+    roar.frequency.exponentialRampToValueAtTime(95, time + 0.6);
+    roar.frequency.exponentialRampToValueAtTime(55, time + 1.3);
+    const muffle = context.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 600;
+    roar.connect(muffle).connect(envelope(time + 0.3, 0.5, 0.08, 1.1)).connect(master);
+    roar.start(time + 0.3);
+    roar.stop(time + 1.6);
   }
 
   // --- helpers ---
