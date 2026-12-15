@@ -42,6 +42,7 @@ import { createRun, beginRun, rememberLevelStart, stepRun, RUN } from './run.js'
 import { createScreens } from './screens.js';
 import { createAsh } from './ash.js';
 import { createDriftFog } from './drift-fog.js';
+import { createNightSky, MOON_DIRECTION } from './sky.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
@@ -53,6 +54,7 @@ const LOST_SCREEN_AFTER = IS_HORROR ? 1.2 : 0.3;
 const FOG_CHANGE_RATE = 0.5; // per second: the fog thickens or clears over a few seconds at a level change
 // the screen's dark edges and grain: [calm, her in full view] (by day just a touch)
 const SCREEN_MOOD = IS_HORROR ? { vignette: [0.5, 0.9], grain: [0.4, 1] } : { vignette: [0.12, 0.3], grain: [0.08, 0.2] };
+const MOON_LIGHT_COLOUR = '#8fa6d8'; // cold blue: the roofs and trees just show against the dark
 const FACE_JOLT = 8; // m/s of impact the driver's head jolts as if hit when her face hits the windscreen
 // the head whips right to her at the window (camera study: a whip pan to a sudden new threat, used rarely):
 // 72°, so she is a little right of the middle of the screen, with the door's frame round her
@@ -88,6 +90,13 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
 camera.layers.enable(INTERIOR_LAYER);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, THEME.light));
+const nightSky = IS_HORROR ? createNightSky(THEME.horizon, THEME.sky) : null; // by day the plain sky is enough
+if (nightSky) {
+  scene.add(nightSky.group);
+  const moonLight = new THREE.DirectionalLight(MOON_LIGHT_COLOUR, THEME.moonLight);
+  moonLight.position.copy(MOON_DIRECTION); // a directional light shines from its position towards the origin
+  scene.add(moonLight);
+}
 const course = createCourse();
 const layout = createLayout(course);
 const scenery = createScenery(course, layout, ps1Screen.resolution);
@@ -277,8 +286,10 @@ function updateFog(dt) {
 }
 
 function updateAir(dt) {
+  camera.getWorldPosition(eye);
   ash.update(dt, car, levelId() === 'shamshaan');
-  driftFog.update(dt, carOnCourse.s, camera.getWorldPosition(eye));
+  nightSky?.update(eye);
+  driftFog.update(dt, carOnCourse.s, eye);
 }
 
 // 0 on the road, rising to 1 as the car hits the river

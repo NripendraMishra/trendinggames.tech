@@ -69,17 +69,19 @@ function levelStrips(course, span, look) {
   const shade = THEME.shade;
   const groundTexture = createPixelTexture(new THREE.Color(look.ground).multiplyScalar(shade), 0.25, 11 + span.from);
   const roadTexture = createPixelTexture(new THREE.Color(look.road).multiplyScalar(shade), 0.3, 23 + span.from);
+  // ripples: brighter and darker specks, which catch the moon at night
+  const waterTexture = createPixelTexture(new THREE.Color(WATER_COLOUR).multiplyScalar(shade), 0.4, 31 + span.from);
   const strips = [{ side: 1, inner: -1, outer: 0, y: [0.01, 0.01], texture: roadTexture, columns: 2, isRoad: true }];
   for (const side of look.sides) {
     strips.push({ side, inner: 0, outer: SIDE_GROUND, y: [0, 0], texture: groundTexture, columns: 6 });
   }
   if (look.water === 'left') {
     strips.push({ side: 1, inner: 0, outer: 3, y: [0, look.waterHeight - 0.1], texture: groundTexture, columns: 1 }); // the bank
-    strips.push({ side: 1, inner: 2.5, outer: WATER_WIDTH, y: [look.waterHeight, look.waterHeight], colour: WATER_COLOUR, columns: 6 });
+    strips.push({ side: 1, inner: 2.5, outer: WATER_WIDTH, y: [look.waterHeight, look.waterHeight], waterTexture, columns: 6 });
   }
   if (look.water === 'under') {
-    strips.push({ side: 1, inner: -1, outer: WATER_WIDTH, y: [look.waterHeight, look.waterHeight], colour: WATER_COLOUR, columns: 6 });
-    strips.push({ side: -1, inner: 0, outer: WATER_WIDTH, y: [look.waterHeight, look.waterHeight], colour: WATER_COLOUR, columns: 6 });
+    strips.push({ side: 1, inner: -1, outer: WATER_WIDTH, y: [look.waterHeight, look.waterHeight], waterTexture, columns: 6 });
+    strips.push({ side: -1, inner: 0, outer: WATER_WIDTH, y: [look.waterHeight, look.waterHeight], waterTexture, columns: 6 });
   }
   return strips;
 }
@@ -138,7 +140,7 @@ function createStrip(course, span, strip, snapResolution) {
   geometry.computeVertexNormals();
   const material = strip.texture
     ? new THREE.MeshLambertMaterial({ map: strip.texture })
-    : new THREE.MeshLambertMaterial({ color: new THREE.Color(strip.colour).multiplyScalar(THEME.shade) });
+    : new THREE.MeshLambertMaterial({ map: strip.waterTexture, emissive: THEME.waterGlow });
   return new THREE.Mesh(geometry, makePs1(material, snapResolution));
 }
 
