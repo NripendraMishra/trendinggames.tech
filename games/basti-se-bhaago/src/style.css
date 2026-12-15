@@ -48,6 +48,13 @@ body {
   font-size: 1.2rem;
   opacity: 0.75;
 }
+.screen .warning {
+  margin-top: 0.4rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid #b00c06;
+  color: #ff5a4a;
+  font-weight: bold;
+}
 .screen .story {
   max-width: 30rem;
   margin: 0.6rem 1rem;

@@ -30,6 +30,9 @@ const CSS = `
       .tg-info ol, .tg-info ul:not(.tg-more) { margin: 0; padding-left: 22px; }
       .tg-info li { margin: 4px 0; }
       .tg-info a { color: #ffd36e; }
+      .tg-warning { margin: 0 0 16px; padding: 12px 16px; border: 2px solid #c0281c; border-radius: 10px; background: #2a0c0a; }
+      .tg-info .tg-warning p { margin: 0; color: #ffd8cc; }
+      .tg-warning strong { color: #ff5a3c; }
       .tg-cover { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 16 / 9; margin: 4px 0 16px; border-radius: 12px; }
       .tg-play { display: inline-block; margin-top: 8px; padding: 10px 24px; border-radius: 10px; background: #ffd36e;
         color: #2a1d14 !important; font-weight: 800; text-decoration: none; }
@@ -99,9 +102,16 @@ function versionsHtml(page, other, horror) {
         <p><a href="${other.url}">Play ${esc(other.name)} →</a></p>`;
 }
 
+function warningHtml(warning) {
+  if (!warning) return '';
+  const [label, text] = warning;
+  return `\n        <div class="tg-warning" role="note"><p><strong>${esc(label)}</strong> ${esc(text)}</p></div>`;
+}
+
 /**
  * The visible section under the game.
- * page: { h1, intro: [paragraphs], facts?: [[label, value]], faq, howTo, controls, versions?, effects? (horror) }
+ * page: { h1, intro: [paragraphs], facts?: [[label, value]], faq, howTo, controls, versions?, effects? (horror),
+ *   warning? [label, text]: an age warning in a red box under the h1 (e.g. a gory horror page) }
  * others: [{ name, url, img }] — the other game pages to link to
  * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this a horror page
  * cover: { img, alt } — this game's own picture, shown under the h1 so search engines pick it as the page's thumbnail
@@ -121,7 +131,7 @@ export function body(page, others, other, horror, cover, crumb) {
     : '';
   return `    <section class="tg-info" aria-labelledby="tg-title">
       <div class="tg-wrap">${crumbHtml}
-        <h1 id="tg-title">${esc(page.h1)}</h1>
+        <h1 id="tg-title">${esc(page.h1)}</h1>${warningHtml(page.warning)}
         <img class="tg-cover" src="${cover.img}" width="1200" height="675" loading="lazy" alt="${esc(cover.alt)}" />
         ${page.intro.map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
         <a class="tg-play" href="#">▶ Play now</a>${factsHtml}

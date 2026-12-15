@@ -30,9 +30,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
-const HORROR = ['kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
+const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
 const HORROR_ONLY = ['midnight-wicket'];
 // horror games whose classic version has its own name and URL: built from the same game (its dist/classic/ page);
@@ -92,6 +92,12 @@ for (const file of htmlFiles(OUT)) {
 
 // VideoGame + BreadcrumbList structured data (JSON-LD) on every game page, built from the page's own title / description / image
 const INFO = {
+  'basti-se-bhaago': {
+    name: 'Basti Se Bhaago',
+    genre: ['Driving', 'Racing', 'Escape', 'Action'],
+    category: { name: 'Car Games', url: '/car-games/' },
+    keywords: 'car escape game, 3d car driving game online, first person driving game, indian village game, chase game, free car game no download',
+  },
   'soul-serpent-io': {
     name: 'Soul Serpent .io',
     genre: ['Horror', 'Action', 'Snake', 'Multiplayer'],
@@ -275,6 +281,7 @@ const fullGameDocs = gamePages.map(([g, horror]) => {
     `- Modes: ${modes}`,
     `- Platforms: Web browser (phone, tablet, PC — touch, mouse, keyboard${g.includes('serpent') || g.includes('mela') ? ', gamepad' : ''})`,
     '',
+    ...(page.warning ? [`**${page.warning[0]}** ${page.warning[1]}`, ''] : []),
     ...page.intro,
   ];
   if (page.facts?.length) {

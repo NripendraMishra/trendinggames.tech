@@ -64,7 +64,95 @@ const TRACTOR_HAUL_HOW_TO = [
   'Stars: 1 for finishing, more for delivering every pumpkin, and one for beating the target time.',
 ];
 
+const BASTI_HOW_TO = [
+  'Your car drives forward on its own. Steer it through the village lanes, and brake or boost to keep ahead of whoever is following you in the rear mirror.',
+  'Escape through 6 levels in one run: the basti (village), the khet (fields), the shamshaan (cremation ground), the riverbank, the bridge and the highway. Reach the end of the highway to win.',
+  'She catches you if she gets right behind your car. Every crash into walls, trees or animals damages the car and slows it down; at full damage the engine dies.',
+  'Some village lanes are dead ends. Hold R to reverse out of a wrong lane or off a wall: she cannot catch you while you reverse.',
+  'In the shamshaan the engine stalls a few times. Tap Space 3 times to start it again, fast.',
+  'The bridge has broken railings. Drive off the deck where the railing is gone and the car falls into the river.',
+  'The fear needle on the dashboard moves only while she can be seen behind you: the nearer she is, the higher it goes.',
+  'Lost? Press Enter to try again from the level you were in, or N to start from the beginning.',
+];
+
 export const GAME_INFO = {
+  'basti-se-bhaago': {
+    howTo: BASTI_HOW_TO,
+    controls: [
+      ['A / D or Left / Right arrows', 'steer'],
+      ['W or Up arrow', 'boost'],
+      ['S or Down arrow', 'brake'],
+      ['R (hold)', 'reverse'],
+      ['L', 'headlights on / off (night version)'],
+      ['Space x 3', 'restart a stalled engine'],
+      ['Enter / N', 'start; after losing, retry the level / start over'],
+    ],
+    normal: {
+      h1: 'Basti Se Bhaago: Village Escape – Free 3D Car Escape Game',
+      facts: [
+        ['Genre', 'First-person 3D Car Escape, Chase, Driving'],
+        ['Levels', '6 levels in one run: village, fields, cremation ground, riverbank, bridge, highway'],
+        ['Controls', 'Keyboard: A / D or arrows to steer, W boost, S brake, R reverse'],
+        ['Platforms', 'Web browser on PC, laptop or Chromebook (touch controls for phones are coming)'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+        ['Scares', 'Light: a woman in a red saree follows your car by day, with no blood or gore'],
+      ],
+      intro: [
+        'Basti Se Bhaago: Village Escape is a free first-person 3D car escape game you play online in your browser. You are in the driver\'s seat of an old car on a sunny day in an Indian village, and a woman in a red saree is following you in the rear mirror. Get out of the basti, across the fields and the bridge, and onto the highway — no download or sign-up.',
+        'The car drives forward by itself, so every second is about steering: narrow lanes and dead ends in the village, goats, dogs and buffaloes running across the road, an engine that stalls in the cremation ground and a bridge with broken railings. Crashes slow the car down, and she never stops coming. The low-poly retro look is made in the style of old PS1 games.',
+      ],
+      versions:
+        'Basti Se Bhaago comes in two versions. Village Escape is the day version: the same road with a woman in a red saree following you and no gore. Haunted Village Escape is the night version for older players (16+), with a chudail, headlights on a dying battery, blood and jump scares.',
+      faq: [
+        ['Is Basti Se Bhaago free?', 'Yes. It is a free online car game. There is nothing to download and no account to create.'],
+        ['How do I win?', 'Drive through all 6 levels without being caught or falling off the bridge, and reach the end of the highway. The win screen shows your time.'],
+        ['What happens when I take a wrong lane?', 'Some village lanes are dead ends. Hold R to reverse out quickly: she cannot catch you while you are reversing.'],
+        ['Why did my car stop in the cremation ground?', 'The engine stalls there a few times. Tap Space 3 times to start it again.'],
+        ['Do I have to start from the beginning when I lose?', 'No. Press Enter to try again from the level you lost in, or N to start the whole run again.'],
+        ['Can I play it on my phone?', 'Not yet: it is played with a keyboard on PC, laptop or Chromebook. Touch controls for phones are coming.'],
+        ['Is there a scarier version?', 'Yes. Basti Se Bhaago: Haunted Village Escape is the night version, with a chudail, gore and jump scares. It is for players aged 16 and over.'],
+      ],
+    },
+    horror: {
+      h1: 'Basti Se Bhaago: Haunted Village Escape – Scary Horror Car Game',
+      warning: ['16+ only.', 'This version has blood, gore and loud jump scares. It is not for children: younger players should play the day version, Village Escape, instead.'],
+      howTo: [
+        ...BASTI_HOW_TO,
+        'At night your headlights run on a battery that drains while they are on, twice as fast while you boost. Pick up the spare batteries lying on the road to recharge, or press L to save power — and drive in the dark.',
+      ],
+      facts: [
+        ['Genre', 'First-person Horror Car Escape, Chase, Survival Driving'],
+        ['Levels', '6 night levels in one run: village, fields, cremation ground, riverbank, bridge, highway'],
+        ['Controls', 'Keyboard: A / D or arrows to steer, W boost, S brake, R reverse, L headlights'],
+        ['Platforms', 'Web browser on PC, laptop or Chromebook (touch controls for phones are coming)'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+        ['Age', '16+: blood, gore and jump scares'],
+        ['Scares', 'A chudail in the rear mirror, gore by the road, jump scares, a scream when you are caught'],
+      ],
+      intro: [
+        'Basti Se Bhaago: Haunted Village Escape is a free horror car game you play online in your browser. It is night in a haunted Indian village, the power keeps failing, and a chudail is coming after your car. Drive out through the fog, the fields, a burning shamshaan and a broken bridge before she reaches you — no download or sign-up.',
+        'You see everything from the driver\'s seat: the road only as far as your headlights reach, her shape growing in the rear mirror, and the fear needle climbing on the dashboard. The headlight battery runs down, the engine stalls among the pyres, and she does not always stay behind the car. Made in a retro PS1 horror style for players who love scary chase games.',
+      ],
+      effects: [
+        'Night in a haunted village: thick fog, flickering windows, ash falling over the burning pyres, a pale moon and drifting mist in the fields.',
+        'Only your headlights light the road, and their battery runs out. With the lights off you drive in near darkness.',
+        'A chudail chases your car: you see her in the rear mirror, and sometimes she is suddenly on the road, at the windscreen, at your window or in the back seat.',
+        'Gore: bodies and blood by the road, and blood on the glass after she hits the car.',
+        'Night sounds: wind, dogs howling far off, your heartbeat and her payal (anklet bells) ringing faster as she nears, whispers, creaking wood and screams.',
+        'The jump scare: when she catches you or you fall from the bridge, her face flies at the screen with a scream.',
+      ],
+      versions:
+        'Too scary? Basti Se Bhaago: Village Escape is the same road by day, with a woman in a red saree following your car and no blood, gore or jump scares.',
+      faq: [
+        ['Is Basti Se Bhaago: Haunted Village Escape free?', 'Yes. It is a free online horror car game you play in your browser, with no download and no account.'],
+        ['How scary is it?', 'Very. It has blood, gore and loud jump scares, so it is for players aged 16 and over. Children should play the day version, Village Escape.'],
+        ['What does the battery on the dashboard do?', 'It powers your headlights. It drains while they are on, faster while you boost, and spare batteries on the road give some of it back. When it is empty the lights go out until you pick up the next one.'],
+        ['How do I win?', 'Survive all 6 levels without being caught or falling off the bridge, and reach the end of the highway.'],
+        ['Is it the same game as Village Escape?', 'The road, the levels and the rules are the same. The night version adds the headlight battery, the chudail\'s scares, gore and the jump scare when you lose.'],
+        ['Can I play it on my phone?', 'Not yet: it is played with a keyboard on PC, laptop or Chromebook. Touch controls for phones are coming.'],
+      ],
+    },
+  },
   // a horror game whose classic version has its own name and page (Snake Mela .io, below); build-site TWINS
   'soul-serpent-io': {
     howTo: [

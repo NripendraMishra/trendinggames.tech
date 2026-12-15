@@ -43,6 +43,7 @@ import { createScreens } from './screens.js';
 import { createAsh } from './ash.js';
 import { createDriftFog } from './drift-fog.js';
 import { createNightSky, MOON_DIRECTION } from './sky.js';
+import { runStart, runEnd } from './track.js';
 
 const DT = 1 / 60; // fixed simulation step: the same drive on every screen's frame rate
 const START_DISTANCE = 8; // metres into the course where the car starts
@@ -150,7 +151,8 @@ const fogColours = { plain: new THREE.Color(THEME.fog), ash: new THREE.Color(THE
 const eye = new THREE.Vector3();
 const screens = createScreens(IS_HORROR);
 let isLostScreenShown = false;
-if (retry) beginRun(run); // a retry goes straight back in
+const startLevelIndex = levelIndexAt(course, startDistance);
+if (retry) beginPlaying(); // a retry goes straight back in
 else screens.showStart();
 
 // a retry after losing ({ levelIndex, damage, charge }, from the lost screen's Enter), or null
@@ -357,6 +359,9 @@ function reactToRun(state) {
     sound.play('scream');
   }
   if (state === 'won') screens.showWon(run.time, run.isFromLevel);
+  if (state === 'won' || state === 'lost') {
+    runEnd(course.levels[startLevelIndex].id, levelId(), state === 'won', run.reason, run.time, car.damage);
+  }
 }
 
 // night: her face flying at the driver once the run is lost
@@ -364,9 +369,14 @@ function lostScare() {
   return IS_HORROR && run.state === 'lost' ? { kind: 'caught', age: run.stateAge } : null;
 }
 
+function beginPlaying() {
+  beginRun(run);
+  runStart(startLevelIndex, course.levels[startLevelIndex].id);
+}
+
 function startPlaying() {
   if (run.state !== 'start') return;
-  beginRun(run);
+  beginPlaying();
   screens.hide();
 }
 
@@ -426,6 +436,6 @@ window.addEventListener('resize', resize);
 window.addEventListener('keydown', sound.start);
 window.addEventListener('pointerdown', sound.start);
 window.addEventListener('keydown', onScreenKey);
-window.addEventListener('pointerdown', startPlaying); // the start screen: "or click"
+screens.element.addEventListener('pointerdown', startPlaying); // the start screen: "or click" (not the page's text below)
 resize();
 renderer.setAnimationLoop(frame);

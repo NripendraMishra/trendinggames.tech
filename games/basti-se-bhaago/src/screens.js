@@ -7,7 +7,7 @@ const REASONS = {
   fell: { night: 'Pul se nadi mein gir gaye', day: 'Pul se nadi mein gir gaye' },
 };
 
-/** isNight: the horror version. Returns { showStart(), showLost(reason), showWon(seconds, isFromLevel), hide() }. */
+/** isNight: the horror version. Returns { element (the overlay), showStart(), showLost(reason), showWon(seconds, isFromLevel), hide() }. */
 export function createScreens(isNight) {
   const overlay = document.createElement('div');
   overlay.className = 'screen';
@@ -23,6 +23,7 @@ export function createScreens(isNight) {
     show('screen-start', `
       <h1>BASTI SE BHAAGO</h1>
       <p class="subtitle">${isNight ? 'Haunted Village Escape' : 'Village Escape'}</p>
+      ${isNight ? '<p class="warning">16+: khoon aur gore. Bachche na khelein.</p>' : ''}
       <p class="story">Gaadi apne aap aage chalti hai. Koi peechhe aa raha hai. Basti se bhaago!</p>
       <table class="controls">
         <tr><td>A / D &nbsp;·&nbsp; ← / →</td><td>steering</td></tr>
@@ -56,7 +57,7 @@ export function createScreens(isNight) {
   }
 
   hide();
-  return { showStart, showLost, showWon, hide };
+  return { element: overlay, showStart, showLost, showWon, hide };
 }
 
 // m:ss
