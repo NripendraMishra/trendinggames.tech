@@ -24,6 +24,7 @@ import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.
 import { createShowCamera, stepGarageCamera, stepTitleCamera } from './show-camera.js';
 import { isTouch, listen, pressReset, readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
 import { createTouchControls } from './touch.js';
+import { goFullScreen, goFullScreenOnFirstTap } from './fullscreen.js';
 import { hasPlayed, recordMatch } from './progress.js';
 import { matchEnd, matchStart } from './track.js';
 import { loadProgress, saveProgress } from './save.js';
@@ -139,6 +140,7 @@ const onlineView = createOnlineView({
   onJoin: (code, name) => enterRoom(name, () => session.join(code, name, progress.paint)),
 });
 createTouchControls();
+goFullScreenOnFirstTap();
 const sun = createSun();
 scene.add(
   scenery.group, ...fighterViews.map((view) => view.group), garage.group,
@@ -227,6 +229,7 @@ function enter(newMode) {
 }
 
 function play(level) {
+  goFullScreen();
   progress.level = level;
   saveProgress(progress);
   startOver(level);
@@ -245,6 +248,7 @@ function beginMatch(level) {
 
 /** ask(): tells the server which room. */
 function enterRoom(name, ask) {
+  goFullScreen(); // now: the server starts the match without a tap
   progress.name = name.trim();
   saveProgress(progress);
   showWaiting();
@@ -284,6 +288,7 @@ function restart() {
     play(progress.level);
     return;
   }
+  goFullScreen();
   toTitle();
   showWaiting();
   session.again();
