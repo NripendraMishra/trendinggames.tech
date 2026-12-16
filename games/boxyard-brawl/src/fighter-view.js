@@ -44,14 +44,15 @@ function createBeam() {
   return beam;
 }
 
-export function createFighterView(fighter, colours, name) {
-  const carView = createCarView(colours, name);
+/** Without a car until dress() gives it one. */
+export function createFighterView(fighter) {
+  let carView = null;
+  let shownLook = '';
   const shield = createShield();
   const coat = createPaintCoat();
-  carView.group.add(shield, coat);
   const beam = createBeam();
   const group = new THREE.Group();
-  group.add(carView.group, beam);
+  group.add(beam);
   let time = 0;
 
   function showBeam(pose) {
@@ -66,8 +67,21 @@ export function createFighterView(fighter, colours, name) {
 
   return {
     group,
-    land: carView.land,
-    repaint: carView.repaint,
+    /** The car of another driver, { kit, colours } as in cast.js; the same one stays as it is. */
+    dress({ kit, colours }) {
+      const look = JSON.stringify([kit, colours]);
+      if (look === shownLook) return;
+      shownLook = look;
+      if (carView) {
+        carView.group.remove(shield, coat); // these are kept
+        group.remove(carView.group);
+        carView.dispose();
+      }
+      carView = createCarView(colours, kit);
+      carView.group.add(shield, coat);
+      group.add(carView.group);
+    },
+    land(strength) { carView.land(strength); },
     show(pose, dt) {
       time += dt;
       carView.showDamage(damageLevel(fighter));

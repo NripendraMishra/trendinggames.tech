@@ -43,7 +43,7 @@ function createBumper(colours) {
   return bumper;
 }
 
-function createBody(colours, name) {
+function createBody(colours, kit) {
   const body = new THREE.Group();
   const add = (geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -73,7 +73,7 @@ function createBody(colours, name) {
     for (const z of [WHEEL.front, WHEEL.back]) add(box(0.4, 0.28, 1.2, 0.13), paint, side * 0.84, 0.94, z); // wheel arches
   }
   const accent = new THREE.MeshStandardMaterial({ color: colours.accent, roughness: 0.35, emissive: colours.accent, emissiveIntensity: 0.15 });
-  addExtras(name, add, { paint, stripe, glass, trim, accent });
+  addExtras(kit, add, { paint, stripe, glass, trim, accent });
   return { body: mergeMeshes(body), paint, stripe };
 }
 
@@ -95,11 +95,11 @@ function createFlames() {
   return flames;
 }
 
-/** name: whose car it is, for the parts bolted on. */
-export function createCarView(colours, name) {
+/** kit: whose parts are bolted on, see car-extras.js. */
+export function createCarView(colours, kit) {
   const group = new THREE.Group();
   group.rotation.order = 'YXZ'; // yaw first, then the tilt of the ground under it
-  const { body, paint, stripe } = createBody(colours, name);
+  const { body, paint, stripe } = createBody(colours, kit);
   const panels = [...body.children];
   const bumper = createBumper(colours);
   body.add(bumper);
@@ -174,6 +174,13 @@ export function createCarView(colours, name) {
       wheels.forEach((wheel, i) => {
         wheel.rotation.x += (speed / WHEEL.radius) * dt;
         if (i < 2) wheel.rotation.y = pose.steer * WHEEL.turn - pose.driftSide * DRIFT_COUNTER_STEER;
+      });
+    },
+    /** Frees the graphics chip's memory: another car takes this one's place. */
+    dispose() {
+      group.traverse(({ geometry, material }) => {
+        geometry?.dispose();
+        material?.dispose();
       });
     },
   };

@@ -9,19 +9,22 @@ const addText = (parent, tag, text) => {
   return element;
 };
 
-/** people: for each fighter's id { name, colour }. reward: see recordMatch() in progress.js. */
-export function fillResult(match, player, people, { stars, isNewBest, newPaints }) {
+const NO_REWARD = { stars: 0, isNewBest: false, newPaints: [] };
+
+/** people: for each fighter's id { name, colour }. reward: see recordMatch() in progress.js; null online. */
+export function fillResult(match, player, people, reward) {
+  const { stars, isNewBest, newPaints } = reward ?? NO_REWARD;
   const screen = document.getElementById('result');
   const title = screen.querySelector('h2');
   const table = screen.querySelector('table');
-  const reward = screen.querySelector('.reward');
+  const praise = screen.querySelector('.reward');
   title.textContent = match.winner === player ? 'YOU WIN!' : `${people[match.winner.id].name.toUpperCase()} WINS!`;
   title.classList.toggle('won', match.winner === player);
 
-  reward.replaceChildren();
-  if (stars > 0) addText(reward, 'b', '★'.repeat(stars)).className = 'stars';
-  if (isNewBest) addText(reward, 'b', `NEW BEST! ${match.scores[player.id]} wrecked`);
-  for (const paint of newPaints) addText(reward, 'b', `New colour in the garage: ${THEME.carPaints[paint].name}`);
+  praise.replaceChildren();
+  if (stars > 0) addText(praise, 'b', '★'.repeat(stars)).className = 'stars';
+  if (isNewBest) addText(praise, 'b', `NEW BEST! ${match.scores[player.id]} wrecked`);
+  for (const paint of newPaints) addText(praise, 'b', `New colour in the garage: ${THEME.carPaints[paint].name}`);
 
   table.replaceChildren();
   const head = addText(table, 'tr', '');

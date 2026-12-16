@@ -11,28 +11,29 @@
 //                                                [throttle, steer, buttons] or [throttle, steer, buttons, x, z];
 //                                                buttons: see BUTTONS; x, z = the aimed spot, none on a phone
 //                 ['ping', clientTime]
-// server → page:  ['room', code | null, names, you, secondsLeft | null]   waiting; the first name is the host.
-//                                                code: friends' room only, secondsLeft: quick match only
-//                 ['no', reason]                 'server' = no room left, 'code' = no such room,
-//                                                'full' = that room is, 'playing' = its match is on
+// server → page:  ['room', people, you, code, host, secondsLeft, matchLeft]   waiting; people: [name, paint, where],
+//                                                where: see AT; you and host: places in that list. Quick match: code,
+//                                                host and matchLeft are null. Friends' room: secondsLeft is null, and
+//                                                matchLeft is the time of the match that is on, null if there is none
+//                 ['no', reason]                 'server' = no room left, 'code' = no such room, 'full' = that room is
 //                 ['start', you, people]         people: [name, paint, isBot] for each seat
 //                 ['who', people]                somebody left and a bot drives on
 //                 ['s', answered, match, events]   SNAPSHOT_EVERY steps: the match (snapshot.js) after the input with
 //                                                the number `answered`, and what happened since the last one
 //                 ['over', winner, scores, wrecks]   a seat, then a number for each seat
 //                 ['pong', clientTime]
-import { PAINT_STARS } from './progress.js';
+import { NAME_MAX, PAINT_STARS } from './progress.js';
 
 export const PATH = '/boxyard-brawl-ws';
 export const SEATS = 5;
 export const QUICK_WAIT = 10; // seconds a quick match waits for more players before bots fill it
 export const SNAPSHOT_EVERY = 3; // steps, so 20 a second
+export const AT = { ready: 0, playing: 1, result: 2 }; // where somebody in a room is
 export const PING_EVERY = 2; // seconds between a page's pings
 export const SILENT_LIMIT = 20; // seconds a page may say nothing before the server drops it
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read out to a friend
-const CODE_LENGTH = 4;
-const NAME_MAX = 12;
+export const CODE_LENGTH = 4;
 const NO_NAME = 'Player';
 const AIM_LIMIT = 500; // metres: far past the yard, so only a broken message is cut
 

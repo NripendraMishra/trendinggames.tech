@@ -2,6 +2,7 @@
 export const LEVELS = ['easy', 'normal', 'hard'];
 export const STARS = { easy: 1, normal: 2, hard: 3 }; // for a win
 export const PAINT_STARS = [0, 2, 5, 9, 14, 20]; // stars it takes for each car colour; they are counted, not spent
+export const NAME_MAX = 12; // letters of the name the others see online
 export const CHOICES = { shake: ['full', 'low', 'off'], graphics: ['auto', 'low'] };
 
 const isObject = (value) => typeof value === 'object' && value !== null;
@@ -27,11 +28,12 @@ export const hasPlayed = ({ records }) => LEVELS.some((level) => records[level].
 
 /** A whole progress from whatever was saved: anything missing or broken starts fresh. */
 export function readProgress(saved) {
-  const { stars, level, paint, records, settings } = isObject(saved) ? saved : {};
+  const { stars, level, paint, name, records, settings } = isObject(saved) ? saved : {};
   const progress = {
     stars: asCount(stars),
     level: asOneOf(LEVELS, level, 'normal'), // the one last played
     paint: 0, // which of the car colours is on
+    name: typeof name === 'string' ? name.slice(0, NAME_MAX) : '', // for playing online; '' until one is chosen
     records: Object.fromEntries(LEVELS.map((name) => [name, cleanRecord(isObject(records) ? records[name] : null)])),
     settings: cleanSettings(settings),
   };

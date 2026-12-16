@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, quickMatch, startByHost, stepRooms } from '../server/rooms.js';
 import { drive } from '../server/bout.js';
 import { startServer } from '../server/index.js';
-import { cleanName, cleanPaint, PATH, QUICK_WAIT, readInputs } from '../src/protocol.js';
+import { AT, cleanName, cleanPaint, PATH, QUICK_WAIT, readInputs } from '../src/protocol.js';
 import { MATCH } from '../src/match.js';
 import { report, finish } from './report.js';
 
@@ -21,6 +21,7 @@ function createRandom(seed) {
 const fakePlayer = (name, paint = 0) => ({ room: null, name, paint, got: [], send(message) { this.got.push(message); } });
 const last = ({ got }, type) => got.findLast((message) => message[0] === type);
 const count = ({ got }, type) => got.filter((message) => message[0] === type).length;
+const codeOf = (player) => last(player, 'room')[3];
 const row = (throttle, buttons = 0, ...aim) => [throttle, 0, buttons, ...aim];
 const [USE, SWAP, RESET] = [2, 4, 8];
 const newLobby = (maxRooms) => createLobby(createRandom(7), maxRooms);
@@ -49,19 +50,20 @@ function checkQuickMatch() {
   quickMatch(lobby, ann);
   run(lobby, 4);
   quickMatch(lobby, bob);
-  const [, code, names, you, secondsLeft] = last(bob, 'room');
-  const isTold = last(ann, 'room')[2].length === 2 && names.join() === 'Ann,Bob' && you === 1;
+  const [, people, you, code, , secondsLeft] = last(bob, 'room');
+  const names = people.map(([name]) => name);
+  const isTold = last(ann, 'room')[1].length === 2 && names.join() === 'Ann,Bob' && you === 1;
   report('quick players meet in one room', lobby.rooms.size === 1 && isTold && code === null, `${names.join(' and ')}, ${secondsLeft} s left`);
 
   run(lobby, QUICK_WAIT - 4 - 0.1);
   const isEarly = count(ann, 'start') > 0;
   run(lobby, 0.2);
-  const [, seat, people] = last(bob, 'start');
-  const bots = people.filter(([, , isBot]) => isBot === 1).map(([name]) => name);
-  report('after the wait bots take the free seats', !isEarly && seat === 1 && people.length === 5 && new Set(bots).size === 3 && people[1][1] === 1, people.map(([name]) => name).join(', '));
+  const [, seat, drivers] = last(bob, 'start');
+  const bots = drivers.filter(([, , isBot]) => isBot === 1).map(([name]) => name);
+  report('after the wait bots take the free seats', !isEarly && seat === 1 && drivers.length === 5 && new Set(bots).size === 3 && drivers[1][1] === 1, drivers.map(([name]) => name).join(', '));
 
   quickMatch(lobby, cat);
-  report('a match that is on is left alone', cat.room !== ann.room && last(cat, 'room')[2].length === 1, 'the next player waits in a new room');
+  report('a match that is on is left alone', cat.room !== ann.room && last(cat, 'room')[1].length === 1, 'the next player waits in a new room');
 
   const full = newLobby();
   const five = ['a', 'b', 'c', 'd', 'e'].map((name) => fakePlayer(name));
@@ -74,7 +76,7 @@ function checkFriends() {
   const lobby = newLobby();
   const [host, friend, stranger] = ['Host', 'Friend', 'Stranger'].map((name) => fakePlayer(name));
   createPrivate(lobby, host);
-  const [, code] = last(host, 'room');
+  const code = codeOf(host);
   quickMatch(lobby, stranger);
   joinByCode(lobby, friend, ` ${code.toLowerCase()} `);
   const isPrivate = stranger.room !== host.room && friend.room === host.room;
@@ -84,21 +86,65 @@ function checkFriends() {
   startByHost(lobby, host);
   report('a code brings friends together', isPrivate && isWaiting && count(friend, 'start') === 1, `${code}; only the host starts it`);
 
-  const reasons = [['XXXX', 'code'], [code, 'playing']].map(([text, reason]) => {
-    const late = fakePlayer('late');
-    joinByCode(lobby, late, text);
-    return last(late, 'no')?.[1] === reason && late.room === null;
-  });
+  const lost = fakePlayer('lost');
+  joinByCode(lobby, lost, 'XXXX');
   const crowded = newLobby();
   const owner = fakePlayer('owner');
   createPrivate(crowded, owner);
   const crowd = ['b', 'c', 'd', 'e', 'f'].map((name) => fakePlayer(name));
   crowd.forEach((player) => joinByCode(crowded, player, owner.room.code));
-  report('a wrong code says why', reasons.every(Boolean) && last(crowd[4], 'no')?.[1] === 'full', 'no such room, playing, full');
+  report('a wrong code says why', last(lost, 'no')?.[1] === 'code' && lost.room === null && last(crowd[4], 'no')?.[1] === 'full', 'no such room, or it is full');
 
   leaveRoom(crowded, owner);
   startByHost(crowded, crowd[0]);
   report('the next one becomes the host', last(crowd[0], 'start')?.[1] === 0, 'when the host leaves');
+}
+
+/** Friends who come while the others play, and who stays the host through it all. */
+function checkNextMatch() {
+  const lobby = newLobby();
+  const [host, friend, late] = ['Host', 'Friend', 'Late'].map((name) => fakePlayer(name));
+  createPrivate(lobby, host);
+  const { room } = host;
+  startByHost(lobby, host);
+  const isWithBots = last(host, 'start')[2].filter(([, , isBot]) => isBot).length === 4;
+  report('a host alone plays against bots', isWithBots, 'START needs no second player');
+
+  leaveRoom(lobby, host);
+  createPrivate(lobby, host);
+  const next = host.room;
+  joinByCode(lobby, friend, next.code);
+  startByHost(lobby, host);
+  run(lobby, MATCH.countdown + 20);
+  joinByCode(lobby, late, next.code);
+  const [, people, you, , hostPlace, , matchLeft] = last(late, 'room');
+  const isShown = people.map(([name, , at]) => name + at).join() === `Late${AT.ready},Host${AT.playing},Friend${AT.playing}`;
+  report('a friend who comes late waits in the room', room !== next && isShown && you === 0 && hostPlace === 1 && Math.abs(matchLeft - MATCH.length + 20) <= 1, `${matchLeft} s left`);
+  startByHost(lobby, late);
+  startByHost(lobby, host);
+  report('nobody can start over a match that is on', count(late, 'start') === 0 && count(host, 'start') === 2, 'not the host either');
+
+  runToEnd(lobby, next);
+  const isTold = last(late, 'room').at(-1) === null && last(late, 'room')[1].slice(1).every(([, , at]) => at === AT.result);
+  startByHost(lobby, late);
+  const isKept = count(late, 'start') === 0;
+  askAgain(lobby, host);
+  startByHost(lobby, host);
+  const seats = last(late, 'start')[2].map(([name]) => name);
+  report('the late one is in the next match', isTold && isKept && seats.includes('Late') && seats.includes('Host') && !seats.includes('Friend'), seats.join(', '));
+
+  askAgain(lobby, friend);
+  report('slow at the result: in the match after', friend.room === next && last(friend, 'room').at(-1) > 0, 'no new code needed');
+  const crowd = ['a', 'b', 'c'].map((name) => fakePlayer(name));
+  crowd.forEach((player) => joinByCode(lobby, player, next.code));
+  report('five at most, playing or waiting', crowd.map(({ room: at }) => at === next).join() === 'true,true,false' && last(crowd[2], 'no')[1] === 'full', 'so each has a seat next time');
+
+  leaveRoom(lobby, host);
+  const [, after, place, , newHost] = last(friend, 'room');
+  leaveRoom(lobby, late); // the last one in the match
+  const isFree = last(friend, 'room').at(-1) === null;
+  startByHost(lobby, next.host);
+  report('the room outlives its host and its match', newHost === 0 && after[0][0] === 'Friend' && place === 0 && isFree && count(friend, 'start') === 2, `${after[0][0]} is the host now`);
 }
 
 function checkDriving() {
@@ -175,13 +221,13 @@ function checkWholeMatches() {
   const [ann, bob] = pairs[0];
   const { room } = ann;
   askAgain(lobby, ann);
-  const isBack = room.waiting.length === 1 && last(ann, 'room')[2].join() === 'Ann';
+  const isBack = room.waiting.length === 1 && last(ann, 'room')[1].map(([name]) => name).join() === 'Ann';
   const dan = fakePlayer('Dan');
   quickMatch(lobby, dan);
   run(lobby, QUICK_WAIT + 0.1);
   report('play again takes newcomers along', isBack && dan.room === room && last(dan, 'start')[1] === 1, last(dan, 'start')[2].map(([name]) => name).join(', '));
   askAgain(lobby, bob);
-  report('too late for that room, into another', bob.room !== room && last(bob, 'room')[2].includes('Bob'), 'Bob was still looking at the result');
+  report('too late for that room, into another', bob.room !== room && last(bob, 'room')[1].some(([name]) => name === 'Bob'), 'Bob was still looking at the result');
 }
 
 function checkLeaving() {
@@ -257,8 +303,8 @@ async function checkServer() {
   const pinging = setInterval(() => [host, friend].forEach((page) => { if (!page.isClosed) page.say('ping', 1); }), 500);
   host.say('create', 'Host', 3);
   await until(() => last(host, 'room'));
-  friend.say('join', last(host, 'room')[1], 'Friend', 99);
-  await until(() => last(host, 'room')[2].length === 2);
+  friend.say('join', codeOf(host), 'Friend', 99);
+  await until(() => last(host, 'room')[1].length === 2);
   host.say('start');
   const isStarted = await until(() => last(friend, 'start'));
   report('two pages start a match', isStarted && last(friend, 'start')[2][0].join() === 'Host,3,0', last(friend, 'start')?.[2].map(([name]) => name).join(', '));
@@ -298,6 +344,7 @@ async function checkServer() {
 
 checkQuickMatch();
 checkFriends();
+checkNextMatch();
 checkDriving();
 checkWholeMatches();
 checkLeaving();

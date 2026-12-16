@@ -8,6 +8,10 @@ import { createWorld, othersOf } from './world.js';
 import { createMatch, isFighting, ranking, restartMatch, stepMatch } from './match.js';
 import { createNav } from './nav.js';
 import { createOnlineMatch } from './online-match.js';
+import { createOnlineSession } from './online-session.js';
+import { createOnlineView } from './online-view.js';
+import { takeInvite } from './invite.js';
+import { offlineCast, onlineCast } from './cast.js';
 import { connect } from './connection.js';
 import { clearMind, controlBot, createBot } from './bot-brain.js';
 import { SKILLS, STAND_IN, TRAITS } from './bot-traits.js';
@@ -59,7 +63,6 @@ const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk
 const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
 const SHAKE_SHARE = { full: 1, low: 0.4, off: 0 }; // the player's setting
 const RESULT_AFTER = 1.6; // seconds after the end: the last wreck is still worth a look
-const ONLINE_RESULT_FOR = 5; // seconds after the end of an online match
 const SHOW_AGAIN_AFTER = 4; // seconds after the end of a fight behind the menu
 const HINT_TIME = 16; // seconds the keys are shown in the very first match
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
@@ -71,14 +74,14 @@ const arena = createArena();
 const world = createWorld(arena, arena.starts.slice(0, 1 + TRAITS.length));
 const match = createMatch(world);
 const player = world.fighters[0];
-const onlineMatch = createOnlineMatch(match, (message) => connection?.send(message));
+const onlineMatch = createOnlineMatch(match, (message) => session.send(message));
 let carsBefore = world.fighters.map(({ car }) => ({ ...car })); // the cars one simulation step ago
 const nav = createNav(arena);
 const drivers = [STAND_IN, ...TRAITS].map((trait, i) => createBot(world.fighters[i], trait, SKILLS[SHOW_LEVEL], nav, Math.random));
 const bots = drivers.slice(1); // without the one that drives the player's car behind the menu
 let mode = 'title'; // → 'playing' ⇄ 'paused'
-let connection = null; // to the server, while the player is online
 let isOnline = false; // is the match on the screen the server's?
+let seat = 0; // the player's in an online match
 let wantsReset = false; // online: goes to the server with the next step
 let reward = null; // what the match brought, once it is over
 let hintLeft = 0; // seconds
@@ -94,19 +97,13 @@ renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 900);
 const scenery = createSceneryView(arena);
-const ownPaint = () => THEME.carPaints[progress.paint];
-const paintOf = ({ id }) => (id === 0 ? ownPaint().paint : THEME.rivals[id - 1]);
-const coloursOf = (fighter) => ({ ...THEME.car, ...(fighter === player ? ownPaint() : { paint: paintOf(fighter), accent: THEME.accents[fighter.id - 1] }) });
-const people = world.fighters.map((fighter) => ({
-  name: drivers[fighter.id].trait.name,
-  get colour() { return paintOf(fighter); }, // the player's can change in the garage
-}));
-const fighterViews = world.fighters.map((fighter) => createFighterView(fighter, coloursOf(fighter), people[fighter.id].name));
-const effects = createEffects(world, camera, paintOf);
+const people = offlineCast(progress.paint); // who sits in each car; castDrivers() puts others in
+const fighterViews = world.fighters.map(createFighterView);
+const effects = createEffects(world, camera, ({ id }) => people[id].colour);
 const slowMotion = createSlowMotion();
 const confetti = createConfetti();
 const sound = createSound(match, player, soundLevels());
-const garage = createGarageView(coloursOf(player));
+const garage = createGarageView(people[player.id].colours);
 const speedLines = createSpeedLines();
 const boxView = createBoxView(world.boxes);
 const thrownView = createThrownView(world);
@@ -120,10 +117,26 @@ const carLabels = createCarLabels(arena, camera, player, people);
 const matchHud = createMatchHud(match, player, people);
 const hudLayer = document.getElementById('hud');
 const keyHint = document.getElementById('keys');
-const screens = createScreens({ resume, restart, reset: resetFromPause, quit: () => toTitle(), relevel: () => toTitle('levels') }, (id) => menu.refresh(id));
+const screens = createScreens(
+  { resume, restart, reset: resetFromPause, quit, relevel: () => toTitle('levels'), leaveRoom },
+  (id) => [menu, onlineView].forEach((view) => view.refresh(id)),
+);
 const menu = createMenu({
   progress, icons, onLevel: play, onSettings: changeSettings,
   onPaint: (paint) => garage.repaint(THEME.carPaints[paint]), onWear: wearPaint,
+});
+const session = createOnlineSession(connect, {
+  room: (room) => onlineView.showRoom(room),
+  start: playOnline,
+  state: onlineMatch.receive,
+  who: renameDrivers,
+  end: endOnline,
+});
+const onlineView = createOnlineView({
+  progress, onStart: session.startMatch,
+  onQuick: (name) => enterRoom(name, () => session.quick(name, progress.paint)),
+  onCreate: (name) => enterRoom(name, () => session.create(name, progress.paint)),
+  onJoin: (code, name) => enterRoom(name, () => session.join(code, name, progress.paint)),
 });
 createTouchControls();
 const sun = createSun();
@@ -158,8 +171,21 @@ function changeSettings(isSound) {
 }
 
 function wearPaint() {
-  fighterViews[player.id].repaint(ownPaint());
+  castDrivers(offlineCast(progress.paint));
   saveProgress(progress);
+}
+
+/** Puts these drivers and their cars in the yard. */
+function castDrivers(cast) {
+  cast.forEach((driver, i) => {
+    Object.assign(people[i], driver);
+    fighterViews[i].dress(driver);
+  });
+}
+
+/** Online a bot took over: it drives on in the same car, under its own name. */
+function renameDrivers(seats) {
+  onlineCast(seats, seat).forEach(({ name }, i) => { people[i].name = name; });
 }
 
 /** A match from the beginning, with bots of this level. */
@@ -167,8 +193,14 @@ function startOver(level) {
   for (const bot of drivers) bot.skill = SKILLS[level];
   drivers.forEach(clearMind);
   restartMatch(match);
-  isOnline = false;
+  castDrivers(offlineCast(progress.paint));
+  setOnline(false);
   clearScreen();
+}
+
+function setOnline(isOn) {
+  isOnline = isOn;
+  document.documentElement.classList.toggle('online', isOn); // the pause menu and the result read differently
 }
 
 /** Nothing of the last match stays on the screen; the cars are on their first spots. */
@@ -195,46 +227,71 @@ function enter(newMode) {
 }
 
 function play(level) {
-  hintLeft = hasPlayed(progress) ? 0 : HINT_TIME;
   progress.level = level;
   saveProgress(progress);
-  garage.hide();
   startOver(level);
+  beginMatch(level);
+}
+
+/** level: a difficulty, or 'online'. */
+function beginMatch(level) {
+  hintLeft = hasPlayed(progress) ? 0 : HINT_TIME;
+  garage.hide();
   sound.restart();
   enter('playing');
   screens.set();
   matchStart(level);
 }
 
-function goOnline() {
-  connection = connect({ onMessage: hearServer, onClose: leaveOnline });
-  connection.send(['quick', 'Player', progress.paint]);
+/** ask(): tells the server which room. */
+function enterRoom(name, ask) {
+  progress.name = name.trim();
+  saveProgress(progress);
+  showWaiting();
+  ask();
 }
 
-function hearServer(message) {
-  const [type, seat] = message;
-  if (type === 'start') playOnline(seat);
-  if (type === 's') onlineMatch.receive(message);
+function showWaiting() {
+  onlineView.showConnecting();
+  screens.set('title', 'online', 'waiting');
 }
 
-function playOnline(seat) {
+function leaveRoom() {
+  session.leave();
+  screens.set('title', 'online');
+}
+
+/** The server starts the match. seats: who sits where, see 'start' in protocol.js. */
+function playOnline(ownSeat, seats) {
+  seat = ownSeat;
   onlineMatch.start(seat);
-  isOnline = true;
-  garage.hide();
+  castDrivers(onlineCast(seats, seat));
+  setOnline(true);
   clearScreen();
-  sound.restart();
-  enter('playing');
-  screens.set();
+  beginMatch('online');
 }
 
-function leaveOnline() {
-  connection.hangUp();
-  connection = null;
+/** It is over, but not because the player left. */
+function endOnline(reason) {
   if (isOnline) toTitle();
+  screens.set('title', 'online');
+  onlineView.say(reason);
 }
 
+/** Once more: the same level, or online the next match in the same room. */
 function restart() {
-  play(progress.level);
+  if (!isOnline) {
+    play(progress.level);
+    return;
+  }
+  toTitle();
+  showWaiting();
+  session.again();
+}
+
+function quit() {
+  session.leave();
+  toTitle();
 }
 
 function startShow() {
@@ -250,10 +307,24 @@ function toTitle(...then) {
   screens.set('title', ...then);
 }
 
-function pause() {
-  if (mode !== 'playing' || match.phase === 'over' || isOnline) return; // online nobody waits
-  enter('paused');
+/** The player wants the menu. An online match goes on behind it. */
+function openPause() {
+  if (mode !== 'playing' || match.phase === 'over') return;
+  if (isOnline) giveControl(false);
+  else enter('paused');
   screens.set('pause');
+}
+
+/** The page is out of sight: the match waits, if it can. */
+function pauseIfOffline() {
+  if (!isOnline) openPause();
+}
+
+/** One step back, or the pause menu. */
+function goBack() {
+  if (screens.current() === 'waiting') leaveRoom();
+  else if (!screens.current()) openPause();
+  else if (!screens.back() && screens.current() === 'pause') resume();
 }
 
 function resume() {
@@ -266,10 +337,13 @@ function resetFromPause() {
   pressReset();
 }
 
+/** Stars and records are for matches against the bots only. */
 function finishMatch() {
-  reward = recordMatch(progress, progress.level, { isWon: match.winner === player, wrecks: match.scores[player.id] });
-  saveProgress(progress);
-  matchEnd(progress.level, {
+  if (!isOnline) {
+    reward = recordMatch(progress, progress.level, { isWon: match.winner === player, wrecks: match.scores[player.id] });
+    saveProgress(progress);
+  }
+  matchEnd(isOnline ? 'online' : progress.level, {
     place: ranking(match).indexOf(player) + 1, wrecks: match.scores[player.id], wrecked: match.wrecks[player.id],
   });
 }
@@ -280,21 +354,20 @@ function showResult() {
   screens.set('result');
 }
 
-addEventListener('keydown', ({ code, repeat }) => {
-  if (repeat) return;
+addEventListener('keydown', ({ code, repeat, target }) => {
+  const isTyping = target.matches?.('input[type=text]');
+  if (repeat || (isTyping && code !== 'Escape')) return;
   if (code === 'KeyM') {
     settings.isMuted = !settings.isMuted;
     changeSettings(false);
     menu.refresh(screens.current());
   }
-  if (code !== 'Escape' && code !== 'KeyP') return;
-  if (mode === 'playing') pause();
-  else if (!screens.back() && mode === 'paused') resume();
+  if (code === 'Escape' || code === 'KeyP') goBack();
 });
-document.getElementById('pause-button').addEventListener('click', pause);
+document.getElementById('pause-button').addEventListener('click', openPause);
 const uprightPhone = matchMedia('(orientation: portrait) and (pointer: coarse)'); // style.css asks to turn it
-uprightPhone.addEventListener('change', () => { if (uprightPhone.matches) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+uprightPhone.addEventListener('change', () => { if (uprightPhone.matches) pauseIfOffline(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfOffline(); });
 
 function createSun() {
   const light = new THREE.DirectionalLight(THEME.sun, THEME.sunLight);
@@ -364,7 +437,7 @@ function noticeMoments() {
   for (const event of match.events) {
     if (event.type === 'wrecked' && event.isPoint && event.by === player && !isOnline) slowMotion.start(); // online the clock is everyone's
     if (event.type !== 'phase' || event.phase !== 'over') continue;
-    if (!isOnline) finishMatch();
+    finishMatch();
     if (match.winner === player) confetti.start();
   }
 }
@@ -503,8 +576,21 @@ function drawBehindMenu(poses, dt) {
 
 applySettings();
 toTitle();
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('online')) goOnline(); // until step 8C brings the button
+acceptInvite();
 renderer.compile(scene, camera); // hidden things too: the first blast or dent must not make the game stutter
+
+/** A friend's link: straight into the room, or to the name first if there is none yet. */
+function acceptInvite() {
+  const code = takeInvite();
+  if (code === null) return;
+  onlineView.setCode(code);
+  if (progress.name) {
+    enterRoom(progress.name, () => session.join(code, progress.name, progress.paint));
+    return;
+  }
+  screens.set('title', 'online');
+  onlineView.say('invited');
+}
 
 let lastTime = performance.now();
 let unsimulated = 0;
@@ -515,6 +601,7 @@ renderer.setAnimationLoop((now) => {
   const dt = mode === 'paused' ? 0 : slowMotion.step(Math.min(LONGEST_FRAME, realTime));
   if (isOnline) onlineMatch.fadeGlides(dt);
   if (takeResetPress()) resetIfStuck();
+  if (screens.current() === 'waiting') onlineView.tick();
   for (unsimulated += dt; unsimulated >= DT; unsimulated -= DT) simulate();
   if (match.phase === 'over') leaveOldMatch();
   draw(unsimulated / DT, dt);
@@ -531,10 +618,6 @@ function resetIfStuck() {
 }
 
 function leaveOldMatch() {
-  if (isOnline) {
-    if (match.time > ONLINE_RESULT_FOR) leaveOnline();
-    return;
-  }
   if (mode === 'title' && match.time > SHOW_AGAIN_AFTER) startShow();
-  if (mode === 'playing' && match.time > RESULT_AFTER && !screens.current()) showResult();
+  if (mode === 'playing' && match.time > RESULT_AFTER && screens.current() !== 'result') showResult(); // online the pause menu may still be open
 }

@@ -19,6 +19,9 @@ export const isFighting = ({ phase }) => phase === 'running' || phase === 'sudde
 export const ranking = ({ world, scores, wrecks }) =>
   [...world.fighters].sort((a, b) => scores[b.id] - scores[a.id] || wrecks[a.id] - wrecks[b.id]);
 
+/** Seconds until it can be over; 0 in sudden death, which takes as long as it takes. */
+export const timeLeft = ({ phase, time }) => (phase === 'countdown' ? time + MATCH.length : phase === 'running' ? time : 0);
+
 function setPhase(match, phase, time) {
   Object.assign(match, { phase, time });
   match.events.push({ type: 'phase', phase });

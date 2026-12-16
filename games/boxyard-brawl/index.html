@@ -41,6 +41,7 @@
       <div class="logo"><span>BOXYARD</span><span>BRAWL</span></div>
       <p class="tagline">Grab it. Throw it. Wreck them all!</p>
       <button type="button" class="main" data-open="levels" data-primary>PLAY</button>
+      <button type="button" class="main online" data-open="online">PLAY ONLINE</button>
       <button type="button" data-open="garage">Garage <span class="star-count"></span></button>
       <button type="button" data-open="how">How to play</button>
       <button type="button" data-open="settings">Settings</button>
@@ -50,6 +51,27 @@
       <h2>How tough are the others?</h2>
       <div class="cards"></div>
       <button type="button" data-back>Back</button>
+    </section>
+
+    <section id="online" class="screen shade" hidden>
+      <h2>Play online</h2>
+      <label class="name"><span>Your name</span><input type="text" name="player" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>
+      <p class="notice" role="alert" hidden></p>
+      <div class="ways">
+        <div><button type="button" class="main quick" data-primary>QUICK MATCH</button><p>With whoever is there. Bots take the free seats.</p></div>
+        <div><button type="button" class="main create">WITH FRIENDS</button><p>A room of your own: send them the link.</p></div>
+      </div>
+      <div class="by-code"><label><span>Got a code?</span><input type="text" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" /></label><button type="button" class="join">JOIN</button></div>
+      <button type="button" data-back>Back</button>
+    </section>
+
+    <section id="waiting" class="screen shade" hidden>
+      <h2></h2>
+      <div class="code"><span>Code</span><b></b><button type="button" class="invite">Send link</button></div>
+      <ol class="seats"></ol>
+      <p class="status" role="status"></p>
+      <button type="button" class="main start" data-primary>START</button>
+      <button type="button" data-action="leaveRoom">Leave</button>
     </section>
 
     <section id="how" class="screen shade" hidden>
@@ -81,13 +103,13 @@
     </section>
 
     <section id="pause" class="screen shade" hidden>
-      <h2>Paused</h2>
+      <h2><span class="offline-only">Paused</span><span class="online-only">The fight goes on!</span></h2>
       <button type="button" class="main" data-action="resume" data-primary>Resume</button>
-      <button type="button" data-action="restart">Restart</button>
+      <button type="button" class="offline-only" data-action="restart">Restart</button>
       <button type="button" class="touch-only" data-action="reset">Reset stuck car</button>
       <button type="button" data-open="settings">Settings</button>
       <button type="button" data-open="how">How to play</button>
-      <button type="button" data-action="quit">Main menu</button>
+      <button type="button" data-action="quit"><span class="offline-only">Main menu</span><span class="online-only">Leave match</span></button>
     </section>
 
     <section id="result" class="screen shade" hidden>
@@ -96,7 +118,7 @@
       <table></table>
       <button type="button" class="main" data-action="restart" data-primary>Play again</button>
       <div class="row">
-        <button type="button" data-action="relevel">Change difficulty</button>
+        <button type="button" class="offline-only" data-action="relevel">Change difficulty</button>
         <button type="button" data-action="quit">Main menu</button>
       </div>
     </section>

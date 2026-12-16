@@ -15,7 +15,8 @@
     "check-progress": "node scripts/check-progress.js",
     "check-rooms": "node scripts/check-rooms.js",
     "server": "node server/main.js",
-    "check-net": "node scripts/check-net.js"
+    "check-net": "node scripts/check-net.js",
+    "check-session": "node scripts/check-session.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"

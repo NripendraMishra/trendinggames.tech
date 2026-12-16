@@ -39,11 +39,10 @@ export function createCarLabels(arena, camera, player, people) {
   }
 
   function showBar(fighter, pose) {
-    if (!bars.has(fighter)) {
-      bars.set(fighter, addElement('bar'));
-      bars.get(fighter).dataset.name = people[fighter.id].name;
-    }
+    if (!bars.has(fighter)) bars.set(fighter, addElement('bar'));
     const bar = bars.get(fighter);
+    const { name } = people[fighter.id];
+    if (bar.dataset.name !== name) bar.dataset.name = name; // online it changes
     if (isWrecked(fighter) || !isInSight(pose)) {
       bar.hidden = true;
       return;

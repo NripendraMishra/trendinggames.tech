@@ -1,10 +1,11 @@
 // GA4 game events: Google's recommended level_start / level_end, plus the game and the version, as in the other games.
 // window.gtag only exists on the real domain, where scripts/build-site.mjs adds the GA tag; elsewhere nothing is sent.
-// One "level" here is a match at one difficulty.
+// One "level" here is a match at one difficulty; online matches are a level of their own.
 import { LEVELS } from './progress.js';
 
 const GAME = 'boxyard-brawl';
 const VERSION = 'normal';
+const NAMES = [...LEVELS, 'online'];
 let startedAt = 0;
 
 function send(name, params) {
@@ -13,7 +14,7 @@ function send(name, params) {
   if (import.meta.env.DEV) console.debug('[track]', name, all);
 }
 
-const describe = (level) => ({ level_name: level, level: LEVELS.indexOf(level) + 1 });
+const describe = (level) => ({ level_name: level, level: NAMES.indexOf(level) + 1 });
 
 export function matchStart(level) {
   startedAt = performance.now();

@@ -27,12 +27,13 @@ export function createMatchHud(match, player, people) {
 
   function showScores() {
     const order = ranking(match);
-    const state = order.map(({ id }) => `${id}:${match.scores[id]}`).join();
+    const state = order.map(({ id }) => `${people[id].name}:${match.scores[id]}`).join(); // online a name changes when a bot takes over
     if (state === shownScores) return;
     shownScores = state;
     list.replaceChildren();
     for (const { id } of order) {
-      const row = addText(list, 'li', people[id].name, people[id].colour);
+      const row = addText(list, 'li', '', people[id].colour);
+      addText(row, 'span', people[id].name);
       row.classList.toggle('you', id === player.id);
       addText(row, 'b', match.scores[id]);
     }
