@@ -392,8 +392,8 @@ async function until(isDone, longest = 5000) {
   return false;
 }
 
-async function openPage(port) {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}${PATH}`);
+async function openPage(port, address) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${PATH}`, { headers: address ? { 'x-real-ip': address } : {} });
   const page = { socket, got: [], isClosed: false, say: (...message) => socket.send(JSON.stringify(message)) };
   socket.on('message', (data) => page.got.push(JSON.parse(String(data))));
   socket.on('close', () => { page.isClosed = true; });
@@ -461,6 +461,32 @@ async function checkServer() {
   await server.close();
 }
 
+/** Pages that send too much, and too many pages. */
+async function checkCrowds() {
+  const server = await startServer(0, { maxPages: 6, maxFromOne: 2 });
+  const { port } = server;
+  const flooder = await openPage(port);
+  const lagging = await openPage(port); // ten seconds' worth at once, after a hole in the line
+  lagging.say('quick', 'Lag', 0);
+  for (let i = 0; i < 310; i++) lagging.say('drive', i * 2 + 1, row(1), row(1));
+  for (let i = 0; i < 5000; i++) flooder.socket.send('["ping",1]');
+  const isCut = await until(() => flooder.isClosed);
+  lagging.say('ping', 7);
+  const isSpared = await until(() => last(lagging, 'pong')?.[1] === 7);
+  report('a flood closes the page', isCut && isSpared && count(flooder, 'pong') < 600, `after ${count(flooder, 'pong')} of 5000; a late bunch does not`);
+
+  const family = [await openPage(port, '1.1.1.1'), await openPage(port, '1.1.1.1'), await openPage(port, '1.1.1.1')];
+  const isThirdOut = await until(() => family[2].isClosed);
+  const neighbour = await openPage(port, '2.2.2.2');
+  neighbour.say('ping', 1);
+  const isNeighbourIn = await until(() => last(neighbour, 'pong'));
+  report('one address cannot take every line', isThirdOut && last(family[2], 'no')[1] === 'server' && !family[0].isClosed && isNeighbourIn, 'the others still get in');
+  const more = [await openPage(port), await openPage(port), await openPage(port)];
+  const isFull = await until(() => more[2].isClosed);
+  report('too many pages are turned away', isFull && last(more[2], 'no')[1] === 'server' && !more[0].isClosed && !neighbour.isClosed, 'and told why');
+  await server.close();
+}
+
 checkQuickMatch();
 checkFriends();
 checkNextMatch();
@@ -471,4 +497,5 @@ checkBrokenLines();
 checkSleepers();
 checkCleaning();
 await checkServer();
+await checkCrowds();
 finish();

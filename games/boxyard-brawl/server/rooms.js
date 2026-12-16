@@ -9,7 +9,7 @@ import { timeLeft } from '../src/match.js';
 import { AT, AWAY_LIMIT, cleanCode, makeCode, QUICK_WAIT, SEATS, SNAPSHOT_EVERY } from '../src/protocol.js';
 import { createBout, leaveBout, peopleOf, playersOf, sendSnapshot, sendSnapshotTo, sendStart, stepBout } from './bout.js';
 
-export const MAX_ROOMS = 20; // a first guess; the load test in step 8D decides
+export const MAX_ROOMS = 20; // a fast computer carries 80 (npm run check-load); the live one is small and shared
 const RESULT_LIMIT = 120; // seconds a player may look at a result: an open page must not keep a room for ever
 const HOST_LIMIT = 15; // seconds friends who are ready wait for a host who is not
 
