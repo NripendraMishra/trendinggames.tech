@@ -22,7 +22,7 @@ const fakePlayer = (name, paint = 0) => ({ room: null, name, paint, got: [], sen
 const last = ({ got }, type) => got.findLast((message) => message[0] === type);
 const count = ({ got }, type) => got.filter((message) => message[0] === type).length;
 const codeOf = (player) => last(player, 'room')[3];
-const row = (throttle, buttons = 0, ...aim) => [throttle, 0, buttons, ...aim];
+const row = (throttle, buttons = 0, ...ahead) => [throttle, 0, buttons, ...ahead];
 const [USE, SWAP, RESET] = [2, 4, 8];
 const newLobby = (maxRooms) => createLobby(createRandom(7), maxRooms);
 
@@ -183,7 +183,7 @@ function checkDriving() {
   say(row(0, USE));
   run(lobby, DT * 3);
   const isUsedOnce = fighter.shieldTime > 0 && fighter.items[0] === 'tyre';
-  say(row(0, USE, car.x, car.z - 30));
+  say(row(0, USE, 30));
   run(lobby, DT);
   report('a press counts once', isSwapped && isUsedOnce && world.thrown.some(({ owner }) => owner === fighter), 'swap, use, throw');
 
@@ -271,10 +271,10 @@ function checkLeaving() {
 function checkCleaning() {
   const names = ['', '   ', null, 'A\n\tB', '‮evil', 'abcdefghijklmnop', { x: 1 }].map(cleanName);
   const isNameSafe = names.every((name) => name.length > 0 && name.length <= 12 && !/[\p{C}\n]/u.test(name));
-  const [wild] = readInputs([1, [1e9, 'left', 'yes', 1e12, 0]]);
-  const isDriveSafe = wild.throttle === 1 && wild.steer === 0 && !wild.isDrifting && !wild.isUsing && wild.aim.x < 1000;
+  const [wild] = readInputs([1, [1e9, 'left', 'yes', 1e12]]);
+  const isDriveSafe = wild.throttle === 1 && wild.steer === 0 && !wild.isDrifting && !wild.isUsing && wild.ahead <= 100;
   const isJunkSkipped = readInputs(['a', [1, 0, 0]]).length === 0 && readInputs([1, null, 5]).length === 0 && readInputs([]).length === 0;
-  const isAimSafe = isJunkSkipped && readInputs([1, [0, 0, 2, 'a', 1]])[0].aim === null;
+  const isAimSafe = isJunkSkipped && readInputs([1, [0, 0, 2, 'a']])[0].ahead === null;
   report('nonsense from a page does no harm', isNameSafe && isDriveSafe && isAimSafe && [99, -1, 1.5, '2'].every((paint) => cleanPaint(paint) === 0), names.join(' | '));
 }
 

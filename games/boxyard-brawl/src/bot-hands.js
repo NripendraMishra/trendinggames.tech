@@ -78,5 +78,5 @@ export function useItems(bot, world) {
     bot.throwsIn = bot.skill.gap * (0.7 + bot.random() * 0.6);
     bot.hidesFor = bot.trait.hides;
   }
-  return { isUsing: true, aim: way.aim, isAimExact: true }; // its misses are its own
+  return { isUsing: true, aim: way.aim };
 }

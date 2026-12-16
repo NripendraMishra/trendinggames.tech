@@ -23,9 +23,8 @@ function createDuel(item, starts, yard = arena) {
 
 /** Fires in the first step. onStep(events) after each; driving: the target's controls. */
 function fire(world, seconds, driving = IDLE, onStep = () => {}) {
-  const { x, z } = world.fighters[1].car;
   for (let step = 0; step < Math.round(seconds / DT); step++) {
-    stepWorld(world, [{ ...IDLE, isUsing: step === 0, aim: { x, z } }, driving], DT);
+    stepWorld(world, [{ ...IDLE, isUsing: step === 0, ahead: 30 }, driving], DT);
     onStep(world.events);
   }
 }

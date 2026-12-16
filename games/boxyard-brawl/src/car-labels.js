@@ -64,7 +64,7 @@ export function createCarLabels(arena, camera, player, people) {
         numbers.push({ element, x, y: y + NUMBER.height, z, age: 0 });
       }
     },
-    /** target: the car a phone's own aim has picked, if any; its name stands out. */
+    /** target: the car with the target mark, if any; its name stands out. */
     show(fighters, poses, dt, target) {
       fighters.forEach((fighter, i) => {
         if (fighter === player) return;

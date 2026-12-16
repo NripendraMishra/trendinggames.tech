@@ -19,7 +19,7 @@ import { isWrecked, rescueFighter } from './fighter.js';
 import { forwardSpeed, CAR } from './car.js';
 import { isHelpless } from './helpless.js';
 import { isThrown } from './items.js';
-import { autoTarget, helpAim, lockOn, previewPath } from './aim.js';
+import { autoTarget, lockOn, previewPath, spotAhead, throwSpot } from './aim.js';
 import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.js';
 import { createShowCamera, stepGarageCamera, stepTitleCamera } from './show-camera.js';
 import { isTouch, listen, pressReset, readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
@@ -60,7 +60,7 @@ const SHADOW_PIXELS = isPhone ? 1024 : 2048;
 const SHARPNESS = isPhone ? { start: 0.6, least: 0.45 } : { start: 1, least: 0.75 };
 const SHAKE = { perHit: 0.045, glancing: 0.4, perLanding: 0.05, softest: 4, blast: 0.9, blastFades: 30, hurtLeast: 0.3, perHealth: 0.018 }; // per m/s; m/s; metres
 const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk round the player's wreck
-const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
+const AIM_FAR = 60; // metres: the throw when the mouse is up in the sky
 const SHAKE_SHARE = { full: 1, low: 0.4, off: 0 }; // the player's setting
 const RESULT_AFTER = 1.6; // seconds after the end: the last wreck is still worth a look
 const SHOW_AGAIN_AFTER = 4; // seconds after the end of a fight behind the menu
@@ -391,15 +391,16 @@ resize();
 const aimRay = new THREE.Raycaster();
 const yardFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-/** The spot on the yard's floor under the mouse; null on a touch screen, where the aim picks a car itself. */
-function aimedSpot() {
+/** How far ahead to throw, by how high up the screen the mouse is; null on a touch screen, where the throw picks a car
+ *  itself. The direction is never the mouse's: the camera swings in a bend, the throw goes where the car points. */
+function metresAimed() {
   if (isTouch()) return null;
-  aimRay.setFromCamera(readPointer(), camera);
-  const { origin, direction } = aimRay.ray;
+  aimRay.setFromCamera({ x: 0, y: readPointer().y }, camera);
   const spot = aimRay.ray.intersectPlane(yardFloor, new THREE.Vector3());
-  if (spot && origin.distanceTo(spot) < AIM_FAR) return { x: spot.x, z: spot.z };
-  const flat = Math.hypot(direction.x, direction.z) || 1;
-  return { x: origin.x + (direction.x / flat) * AIM_FAR, z: origin.z + (direction.z / flat) * AIM_FAR };
+  if (!spot) return AIM_FAR;
+  const { x, z } = camera.getWorldDirection(new THREE.Vector3());
+  const ahead = ((spot.x - player.car.x) * x + (spot.z - player.car.z) * z) / Math.hypot(x, z);
+  return Math.max(0, Math.min(AIM_FAR, ahead));
 }
 
 function knockView(strength) {
@@ -448,7 +449,7 @@ function simulate() {
   if (mode === 'title') {
     stepMatch(match, () => drivers.map((bot) => controlBot(bot, drivers, world, DT)), DT);
   } else {
-    const playerControls = { ...readControls(), ...takeItemPresses(), aim: aimedSpot(), isResetting: wantsReset }; // read in every phase: a click before GO is no throw
+    const playerControls = { ...readControls(), ...takeItemPresses(), ahead: metresAimed(), isResetting: wantsReset }; // read in every phase: a click before GO is no throw
     wantsReset = false;
     if (isOnline) onlineMatch.step(playerControls, DT);
     else stepMatch(match, () => everyonesControls(playerControls), DT);
@@ -516,12 +517,10 @@ function showAim(pose, dt) {
     return;
   }
   const others = othersOf(world, player);
-  const aim = aimedSpot();
-  const locked = lockOn(arena, item, pose, others, aim);
-  target = aim ? locked : autoTarget(arena, item, pose, others)?.car;
+  const ahead = metresAimed();
+  target = ahead === null ? autoTarget(arena, item, pose, others)?.car : lockOn(arena, item, pose, others, spotAhead(pose, ahead));
   targetView.show(target, dt);
-  const spot = helpAim(arena, item, pose, others, aim);
-  aimView.show(item, previewPath(arena, item, pose, spot, locked), dt);
+  aimView.show(item, previewPath(arena, item, pose, throwSpot(arena, item, pose, others, ahead), ahead === null ? target : null), dt);
 }
 
 /** 0 up to near top speed, 1 in a boost. */

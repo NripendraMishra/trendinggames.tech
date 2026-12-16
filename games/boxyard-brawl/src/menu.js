@@ -11,7 +11,8 @@ const LEVEL_TEXT = {
 const KEY_TEXT = [
   [['W', 'A', 'S', 'D'], 'drive (or the arrow keys)'],
   [['Space'], 'hold in a turn to drift'],
-  [['Mouse'], 'aim; click to throw or use'],
+  [['Click'], 'throw straight ahead, or use an item'],
+  [['Mouse'], 'up or down: how far a paint bomb goes'],
   [['Q'], 'swap your two items (or right click)'],
   [['R'], 'reset the car when it is stuck'],
   [['M'], 'sound off and on'],

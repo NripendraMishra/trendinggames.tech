@@ -1,5 +1,5 @@
-// The mark on the car that a phone's own aim has picked: four turning brackets round it, in white, so that
-// they show on any ground.
+// The mark on the car that a rocket will chase or a phone's throw has picked: four turning brackets
+// round it, in white, so that they show on any ground.
 import * as THREE from 'three';
 
 const RING = { inner: 2.3, outer: 2.9, rim: 0.18, height: 0.12, turns: 1.6 }; // metres; radians per second

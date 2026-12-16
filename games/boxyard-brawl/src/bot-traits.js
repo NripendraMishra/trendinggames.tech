@@ -18,7 +18,7 @@ export const STAND_IN = { name: 'You', healsBelow: 35, range: 15, rams: 0.2, hid
 // reach: metres it throws at most; a better driver waits for a surer throw.
 // pace: m/s it dares to drive (the car does 22.5). rams: times its trait's chance to charge.
 export const SKILLS = {
-  easy: { reacts: 1.2, error: 0.3, leads: 0.2, gap: 2.5, reach: { roll: 36, lob: 28, rocket: 40 }, pace: 14, rams: 0.4 },
+  easy: { reacts: 1.5, error: 0.3, leads: 0.2, gap: 3.2, reach: { roll: 36, lob: 28, rocket: 40 }, pace: 14, rams: 0.4 },
   normal: { reacts: 0.7, error: 0.18, leads: 0.7, gap: 1.5, reach: { roll: 30, lob: 22, rocket: 34 }, pace: 19, rams: 1 },
   hard: { reacts: 0.2, error: 0.02, leads: 0.95, gap: 0.4, reach: { roll: 17, lob: 12, rocket: 24 }, pace: 22, rams: 1.5 },
 };

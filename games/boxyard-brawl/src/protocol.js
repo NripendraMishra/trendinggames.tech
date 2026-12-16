@@ -8,8 +8,8 @@
 //                 ['again']                      after a match: wait for the next one in the same room
 //                 ['leave']                      out of the room, whatever it is doing
 //                 ['drive', number, ...inputs]   one input for each step of the page's clock, numbered on from there:
-//                                                [throttle, steer, buttons] or [throttle, steer, buttons, x, z];
-//                                                buttons: see BUTTONS; x, z = the aimed spot, none on a phone
+//                                                [throttle, steer, buttons] or [throttle, steer, buttons, ahead];
+//                                                buttons: see BUTTONS; ahead = metres to throw, none on a phone
 //                 ['ping', clientTime]
 // server → page:  ['room', people, you, code, host, secondsLeft, matchLeft]   waiting; people: [name, paint, where],
 //                                                where: see AT; you and host: places in that list. Quick match: code,
@@ -35,7 +35,7 @@ export const SILENT_LIMIT = 20; // seconds a page may say nothing before the ser
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read out to a friend
 export const CODE_LENGTH = 4;
 const NO_NAME = 'Player';
-const AIM_LIMIT = 500; // metres: far past the yard, so only a broken message is cut
+const FARTHEST_THROW = 100; // metres: more than anything flies, so only a broken message is cut
 
 /** random: () => 0..1. */
 export const makeCode = (random) =>
@@ -61,23 +61,19 @@ const asShare = (value) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, va
 /** An input as the server will read it: the page has to drive by the same numbers. */
 export const roundInput = (input) => ({
   ...input, throttle: hundredths(input.throttle), steer: hundredths(input.steer),
-  aim: input.isUsing && input.aim ? { x: hundredths(input.aim.x), z: hundredths(input.aim.z) } : null,
+  ahead: input.isUsing && Number.isFinite(input.ahead) ? hundredths(input.ahead) : null,
 });
 
 export function packInput(input) {
   const buttons = Object.entries(BUTTONS).reduce((sum, [name, bit]) => sum + (input[name] ? bit : 0), 0);
-  return [input.throttle, input.steer, buttons, ...(input.aim ? [input.aim.x, input.aim.z] : [])];
+  return [input.throttle, input.steer, buttons, ...(input.ahead === null ? [] : [input.ahead])];
 }
 
-function readAim(x, z) {
-  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
-  const limit = (value) => Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, value));
-  return { x: limit(x), z: limit(z) };
-}
+const readAhead = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(FARTHEST_THROW, value)) : null);
 
-function readInput([throttle, steer, buttons, x, z], number) {
+function readInput([throttle, steer, buttons, ahead], number) {
   const pressed = Object.entries(BUTTONS).map(([name, bit]) => [name, (buttons & bit) !== 0]);
-  return { number, throttle: asShare(throttle), steer: asShare(steer), ...Object.fromEntries(pressed), aim: readAim(x, z) };
+  return { number, throttle: asShare(throttle), steer: asShare(steer), ...Object.fromEntries(pressed), ahead: readAhead(ahead) };
 }
 
 /** The fields of 'drive' as a list of inputs, each with its number. Anything broken is left out. */

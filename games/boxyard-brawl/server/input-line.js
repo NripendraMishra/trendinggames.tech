@@ -23,7 +23,7 @@ export function addInputs(line, inputs) {
 function dropOldest({ inputs }) {
   const [old] = inputs.splice(0, 1);
   const [next] = inputs;
-  if (old.isUsing && !next.isUsing) next.aim = old.aim;
+  if (old.isUsing && !next.isUsing) next.ahead = old.ahead;
   for (const press of PRESSES) next[press] ||= old[press];
 }
 

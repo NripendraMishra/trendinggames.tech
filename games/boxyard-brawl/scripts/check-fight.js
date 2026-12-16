@@ -3,7 +3,7 @@ import { createArena, YARD_HALF } from '../src/arena.js';
 import { createWorld, stepWorld } from '../src/world.js';
 import { CAR, forwardSpeed } from '../src/car.js';
 import { findBlockers, clearShare } from '../src/collisions.js';
-import { autoTarget, helpAim, previewPath } from '../src/aim.js';
+import { autoTarget, lockOn, previewPath, spotAhead, throwSpot } from '../src/aim.js';
 import { launch, stepFlight } from '../src/flight.js';
 import { isRocket, isThrown, ITEMS, returnTime } from '../src/items.js';
 import { readStick } from '../src/stick.js';
@@ -149,10 +149,10 @@ function checkAimLine() {
     const world = createWorld(arena, [{ x: 0, z: 0, yaw: 0 }]);
     world.boxes = [];
     world.fighters[0].items = [item, null];
-    const aim = { x: 17, y: 0, z: -9 };
+    const ahead = 17;
     const { car } = world.fighters[0];
-    const path = previewPath(arena, item, car, helpAim(arena, item, car, [], aim));
-    run(world, 0.8, useOnce(aim), () => {
+    const path = previewPath(arena, item, car, throwSpot(arena, item, car, [], ahead));
+    run(world, 0.8, (step) => ({ ...IDLE, isUsing: step === 0, ahead }), () => {
       const [thrown] = world.thrown;
       const drawn = thrown && path[Math.round(thrown.age / DT)];
       if (!drawn) return;
@@ -163,37 +163,39 @@ function checkAimLine() {
   report('the aim line is the real path', compared > 60 && worst < 0.01, `off by ${worst.toFixed(3)} m at most`);
 }
 
-/** Every mix of car speed, mouse direction and mouse distance. */
-function* everyAim() {
+/** Every mix of car speed, which way it slides while its nose points along z, and how far the throw should go. */
+function* everyThrow() {
   for (const speed of [0, 6, 13, CAR.topSpeed, 29]) {
-    for (let turn = 0; turn < 24; turn++) {
-      for (const distance of [2, 6, 15, 34, 60]) yield { speed, angle: (turn / 24) * Math.PI * 2, distance };
+    for (const slide of [-1, -0.5, 0, 0.5, 1]) {
+      for (const ahead of [0, 2, 6, 15, 34, 60]) yield { vx: Math.sin(slide) * speed, vz: Math.cos(slide) * speed, ahead };
     }
   }
 }
 
-/** Wherever the mouse is and however fast the car goes, nothing is thrown behind it or lands behind it. */
+/** Every throw goes straight along the nose, also in a drift and with a car beside the line; a lob lands ahead. */
 function checkThrowsAhead() {
   const openYard = { ...arena, solids: [], ramps: [] }; // a wall may well stop a throw early
-  let backwards = 0;
+  let widest = 0; // radians off the nose
+  let shortest = Infinity; // metres
   let overtaken = 0;
   let ownBlasts = 0;
   let count = 0;
   for (const item of THROWN) {
-    for (const { speed, angle, distance } of everyAim()) {
-      const car = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: speed }; // its nose points along z
-      const aim = { x: Math.sin(angle) * distance, z: Math.cos(angle) * distance };
-      const path = previewPath(openYard, item, car, helpAim(openYard, item, car, [], aim));
+    for (const { vx, vz, ahead } of everyThrow()) {
+      const car = { x: 0, y: 0, z: 0, yaw: 0, vx, vz };
+      const beside = { x: 3, y: 0, z: 22, yaw: 0, vx: 9, vz: 0 };
+      const path = previewPath(openYard, item, car, throwSpot(openYard, item, car, [beside], ahead));
       const end = path.at(-1);
       count++;
-      if (end.z < -0.01) backwards++;
+      shortest = Math.min(shortest, Math.hypot(end.x, end.z));
+      widest = Math.max(widest, Math.abs(Math.atan2(end.x, end.z)));
       if (ITEMS[item].use !== 'lob') continue;
-      const carZ = speed * (path.length - 1) * DT;
+      const carZ = vz * (path.length - 1) * DT;
       if (end.z < carZ - 0.01) overtaken++;
-      if (speed >= 10 && Math.hypot(end.x, end.z - carZ) < ITEMS[item].reach) ownBlasts++;
+      if (vz >= 10 && vx === 0 && Math.hypot(end.x, end.z - carZ) < ITEMS[item].reach) ownBlasts++;
     }
   }
-  report('no throw goes backwards', backwards === 0, `${backwards} of ${count}`);
+  report('every throw goes straight along the nose', widest < 1e-6 && shortest > 4, `${count} throws, sliding or not, ${shortest.toFixed(0)} m at least`);
   report('no lob lands behind its own car or on it', overtaken + ownBlasts === 0, `${overtaken} behind, ${ownBlasts} too near`);
 }
 
@@ -216,7 +218,7 @@ function checkAutoAim() {
   for (const item of THROWN) {
     for (const speed of [0, 12, CAR.topSpeed]) {
       const mover = { ...car, vz: speed };
-      const end = previewPath(openYard, item, mover, helpAim(openYard, item, mover, [], null)).at(-1);
+      const end = previewPath(openYard, item, mover, throwSpot(openYard, item, mover, [], null)).at(-1);
       if (end.z <= 0) backwards++;
     }
     for (const vx of [-18, -8, 0, 8, 18]) {
@@ -226,7 +228,7 @@ function checkAutoAim() {
       Object.assign(target, { yaw: Math.PI / 2, vx });
       let isHit = false;
       for (let step = 0; step < 120; step++) {
-        stepWorld(world, [{ ...IDLE, isUsing: step === 0, aim: null }, IDLE], DT);
+        stepWorld(world, [{ ...IDLE, isUsing: step === 0 }, IDLE], DT);
         if (!isHit) Object.assign(target, { vx, vz: 0 }); // it keeps its speed until it is hit
         isHit ||= world.events.some((event) => event.type === 'hit' && event.fighter.id === 1);
       }
@@ -236,6 +238,33 @@ function checkAutoAim() {
   }
   report('without a car in sight it throws ahead', backwards === 0, `${backwards} backwards`);
   report('the own aim leads a driving car', hits / count > 0.6, `${hits} of ${count} crossing cars hit`);
+}
+
+/** Fired straight on, a rocket must still catch the car that has the mark. */
+function checkMarkedCar() {
+  const openYard = { ...arena, solids: [], ramps: [] };
+  let hits = 0;
+  let count = 0;
+  for (const gap of [10, 16, 24, 34]) {
+    for (const side of [-0.25, -0.12, 0, 0.12, 0.25]) {
+      for (const vx of [-12, 0, 12]) {
+        const world = createDuel('sky', { gap });
+        world.arena = openYard;
+        const [{ car }, { car: target }] = world.fighters;
+        const start = { x: car.x + Math.sin(side) * gap, z: car.z + Math.cos(side) * gap, yaw: Math.PI / 2, vx };
+        Object.assign(target, start);
+        if (lockOn(openYard, 'sky', car, [target], spotAhead(car, 20)) !== target) continue;
+        let isHit = false;
+        run(world, 1.7, (step) => ({ ...IDLE, isUsing: step === 0, ahead: 20 }), (events) => {
+          isHit ||= events.some(({ type }) => type === 'hit');
+          if (!isHit) Object.assign(target, { vx, vz: 0 });
+        });
+        count++;
+        if (isHit) hits++;
+      }
+    }
+  }
+  report('a rocket fired straight on catches the marked car', hits / count > 0.8, `${hits} of ${count}`);
 }
 
 function checkStick() {
@@ -284,6 +313,7 @@ checkFlights();
 checkAimLine();
 checkThrowsAhead();
 checkAutoAim();
+checkMarkedCar();
 checkStick();
 checkChaos();
 finish();

@@ -8,6 +8,8 @@ const BOUNCE_KEEPS = 0.9; // share of its speed
 const LOB = { near: 5, far: 34, time: 1.12, timePerMetre: 0.018 }; // high enough to clear a container
 const HAND_HEIGHT = { roll: 0.6, lob: 1.7, rocket: 2 }; // metres above the car's wheels
 // height: metres over the ground, or over the wheels of its car; climb: per second, m/s at most
+// It leaves the car straight on, so at first it may swing round hard to where its car will be.
+const SWING = { turn: 3, time: 0.3 }; // rad/s, seconds
 const ROCKET = { height: 0.9, climb: 7, fastestClimb: 16, skim: 0.1, losesAt: 1.2 }; // losesAt: radians off its way
 
 const clamp = (value, least, most) => Math.max(least, Math.min(most, value));
@@ -84,7 +86,8 @@ function lobSlice(thrown, arena, heightBefore, dt) {
 
 /** Bends a rocket towards where its car will be when it gets there; lets go of a car that has slipped past. */
 function chase(thrown, dt) {
-  const { speed, turn } = ITEMS[thrown.item];
+  const { speed, turn: usualTurn } = ITEMS[thrown.item];
+  const turn = thrown.age < SWING.time ? SWING.turn : usualTurn;
   const { car } = thrown.prey;
   const time = Math.hypot(car.x - thrown.x, car.z - thrown.z) / speed;
   const heading = Math.atan2(thrown.vx, thrown.vz);

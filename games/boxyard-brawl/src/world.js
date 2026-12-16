@@ -6,7 +6,7 @@ import { canHeal, startHealing } from './health.js';
 import { hasCrashed, isHelpless } from './helpless.js';
 import { isTouching, strike, burst, bumpAll, crash } from './hits.js';
 import { launch, stepFlight } from './flight.js';
-import { helpAim, lockOn } from './aim.js';
+import { lockOn, spotAhead, throwSpot } from './aim.js';
 import { ITEMS, openBox, returnTime } from './items.js';
 
 const BOX_REACH = 2; // metres
@@ -49,7 +49,7 @@ const useOnSelf = {
   repair: startHealing,
 };
 
-function useItem(world, fighter, { aim, isAimExact }) {
+function useItem(world, fighter, { aim, ahead = null }) {
   const [item] = fighter.items;
   if (!item) return;
   if (item === 'repair' && !canHeal(fighter)) {
@@ -64,12 +64,12 @@ function useItem(world, fighter, { aim, isAimExact }) {
   }
   const { car } = fighter;
   const others = othersOf(world, fighter);
-  const locked = lockOn(world.arena, item, car, others, aim);
+  const locked = lockOn(world.arena, item, car, others, aim ?? (ahead === null ? null : spotAhead(car, ahead)));
   const prey = world.fighters.find((other) => other.car === locked);
-  // an exact aim is worked out for a throw from a standing car, so it must not take the car's speed along
-  const thrown = isAimExact
+  // a bot works its aim out for a throw from a standing car, so it must not take the car's speed along
+  const thrown = aim
     ? launch(item, { ...car, vx: 0, vz: 0 }, aim, prey)
-    : launch(item, car, helpAim(world.arena, item, car, others, aim), prey);
+    : launch(item, car, throwSpot(world.arena, item, car, others, ahead), prey);
   world.thrown.push({ ...thrown, id: world.nextThrownId++, owner: fighter, before: placeOf(thrown) });
   world.events.push({ type: 'throw', item, fighter });
 }
@@ -148,8 +148,8 @@ function stepThrown(world, dt) {
 
 /**
  * One fixed step. controls[i] drives fighter i (none = it just stands there):
- * { throttle, steer, isDrifting } as in car.js, plus { isUsing, isSwapping, aim: { x, z } or null } and,
- * for a throw without the help a mouse gets, { isAimExact }.
+ * { throttle, steer, isDrifting } as in car.js, plus { isUsing, isSwapping } and for a throw one of:
+ * ahead: metres, straight on; nothing: at a car it picks itself, for a phone; aim: { x, z }, anywhere, for a bot.
  */
 export function stepWorld(world, controls, dt) {
   world.events = [];
