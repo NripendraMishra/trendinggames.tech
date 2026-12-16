@@ -95,9 +95,10 @@ for (const file of htmlFiles(OUT)) {
 const INFO = {
   'boxyard-brawl': {
     name: 'Boxyard Brawl',
-    genre: ['Action', 'Driving', 'Vehicular Combat', 'Battle'],
+    genre: ['Action', 'Driving', 'Vehicular Combat', 'Battle', 'Multiplayer'],
+    playMode: ['SinglePlayer', 'MultiPlayer'],
     category: { name: 'Car Games', url: '/car-games/' },
-    keywords: 'car crash games, 3d car games, online car games, demolition derby games, car fighting games, free car game no download',
+    keywords: 'car crash games, multiplayer car games, 3d car games, online car games, demolition derby games, car fighting games, free car game no download',
   },
   'basti-se-bhaago': {
     name: 'Basti Se Bhaago',
