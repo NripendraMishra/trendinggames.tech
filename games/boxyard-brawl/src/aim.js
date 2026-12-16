@@ -1,12 +1,13 @@
 // Where a throw should go: the point the player aims at, nudged a little towards a car near it, and always
 // ahead of the player's own car. Without a point (a phone has no mouse) it picks a car itself.
-import { ITEMS } from './items.js';
+import { ITEMS, isRocket } from './items.js';
 import { launch, planLob, stepFlight } from './flight.js';
 import { forwardSpeed } from './car.js';
 import { clearShare } from './collisions.js';
 
 const HELP = 0.65; // share of the way the aim is pulled to the target: helps, but doesn't aim for you
 const ROLL_HELP = { angle: 0.13, range: 45 }; // radians (7.5°), metres
+const LOCK = { angle: 0.3, range: 55 }; // radians (17°) round the aim, metres: where a rocket finds its car
 const LOB_HELP = 5; // metres from the aimed point
 const LOB_FLIGHT = 1.45; // seconds a lob is in the air, near enough to lead a moving car
 const CLEAR_OF_BLAST = { room: 2, fullFrom: 10 }; // metres past its reach; m/s from which the car needs all of it
@@ -80,11 +81,11 @@ function meetingSpot(item, car, other) {
   const { use, speed, reach } = ITEMS[item];
   let spot = other;
   for (let i = 0; i < 3; i++) { // the farther it is, the longer it takes: a few rounds settle it
-    const time = use === 'roll' ? Math.hypot(spot.x - car.x, spot.z - car.z) / speed : planLob(car, spot).time;
+    const time = use !== 'lob' ? Math.hypot(spot.x - car.x, spot.z - car.z) / speed : planLob(car, spot).time;
     spot = { x: other.x + other.vx * time, y: other.y, z: other.z + other.vz * time };
   }
   if (metresAhead(car, spot) <= 0) return null;
-  if (use === 'roll') return spot;
+  if (use !== 'lob') return spot;
   const distance = Math.hypot(spot.x - car.x, spot.z - car.z);
   const landing = landAhead(item, car, spot);
   const isTooNear = Math.hypot(landing.x - spot.x, landing.z - spot.z) > reach / 2;
@@ -113,7 +114,7 @@ function autoAim(arena, item, car, others) {
   const target = autoTarget(arena, item, car, others);
   if (target) return target.spot;
   const straightOn = movedAhead(car, { x: car.x, y: 0, z: car.z }, AUTO.aheadWithoutCar);
-  return ITEMS[item].use === 'roll' ? straightOn : landAhead(item, car, straightOn);
+  return ITEMS[item].use === 'lob' ? landAhead(item, car, straightOn) : straightOn;
 }
 
 /** The point to launch at. others: the cars that may be hit. point: where the player aims, or null to pick for them. */
@@ -122,15 +123,36 @@ export function helpAim(arena, item, car, others, point) {
   const { use, speed } = ITEMS[item];
   const spot = turnAhead(car, point);
   const reachable = others.filter((other) => metresAhead(car, other) > 0);
-  return use === 'roll' ? rollTarget(arena, car, reachable, spot, speed) : landAhead(item, car, lobTarget(reachable, spot));
+  const locked = lockOn(arena, item, car, others, point);
+  if (locked) return meetingSpot(item, car, locked) ?? locked;
+  return use === 'lob' ? landAhead(item, car, lobTarget(reachable, spot)) : rollTarget(arena, car, reachable, spot, speed);
 }
 
-/** The path a throw would take: points a step apart. A roll is shown for its first moments only. */
-export function previewPath(arena, item, car, target) {
-  const thrown = launch(item, car, target);
-  const isRoll = ITEMS[item].use === 'roll';
+/** The car a rocket will go after: the one nearest to the aim, in plain sight and ahead; null when there is none. */
+export function lockOn(arena, item, car, others, point) {
+  if (!isRocket(item)) return null;
+  if (!point) return autoTarget(arena, item, car, others)?.car ?? null;
+  const spot = turnAhead(car, point);
+  const aimed = Math.atan2(spot.x - car.x, spot.z - car.z);
+  let smallest = LOCK.angle;
+  let locked = null;
+  for (const other of others) {
+    const off = Math.atan2(other.x - car.x, other.z - car.z) - aimed;
+    const angle = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    const isFar = Math.hypot(other.x - car.x, other.z - car.z) > LOCK.range;
+    if (angle >= smallest || isFar || metresAhead(car, other) <= 0 || !isInSight(arena, car, other)) continue;
+    smallest = angle;
+    locked = other;
+  }
+  return locked;
+}
+
+/** The path a throw would take: points a step apart. Only a lob is shown to its end. locked: the car from lockOn(). */
+export function previewPath(arena, item, car, target, locked = null) {
+  const thrown = launch(item, car, target, locked && { car: locked });
+  const isLob = ITEMS[item].use === 'lob';
   const path = [{ x: thrown.x, y: thrown.y, z: thrown.z }];
-  while (!thrown.isDone && !(isRoll && thrown.age >= PREVIEW.seconds)) {
+  while (!thrown.isDone && !(!isLob && thrown.age >= PREVIEW.seconds)) {
     stepFlight(thrown, arena, PREVIEW.step);
     path.push({ x: thrown.x, y: thrown.y, z: thrown.z });
   }

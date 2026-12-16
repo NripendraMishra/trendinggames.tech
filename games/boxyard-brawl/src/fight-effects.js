@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { createGroundMarks } from './ground-marks.js';
 import { createParticles } from './particles.js';
-import { ITEMS } from './items.js';
+import { groundHeightAt } from './collisions.js';
+import { ITEMS, isRocket } from './items.js';
 import { THEME } from './theme.js';
 
 const WAVE_TIME = 0.4; // seconds
@@ -28,14 +29,14 @@ function createWave() {
       age += dt;
       mesh.visible = age < WAVE_TIME;
       const share = age / WAVE_TIME;
-      mesh.scale.setScalar(1 + ITEMS.barrel.reach * Math.sqrt(Math.min(1, share)));
+      mesh.scale.setScalar(1 + ITEMS.boom.reach * 1.3 * Math.sqrt(Math.min(1, share)));
       mesh.material.opacity = 0.9 * (1 - share);
     },
   };
 }
 
 /** glow: where the flashes shine. */
-export function createFightEffects(glow) {
+export function createFightEffects(arena, glow) {
   const puffs = createParticles({
     geometry: new THREE.IcosahedronGeometry(0.5, 1), material: new THREE.MeshLambertMaterial({ emissive: '#555555' }),
     count: 90, gravity: -2, drag: 3,
@@ -58,8 +59,7 @@ export function createFightEffects(glow) {
     }
   }
 
-  /** A burst knows the height of the thing that went off, a wreck that of its wheels. */
-  const groundUnder = ({ type, y }) => (type === 'burst' ? y - ITEMS.barrel.radius : y);
+  const groundUnder = ({ x, y, z }) => groundHeightAt(arena, x, z, y + 0.1);
 
   function explode(event) {
     wave.start(event);
@@ -91,10 +91,31 @@ export function createFightEffects(glow) {
     scatter(event, { count: 34, speed: 8, lift: 8, size: 1.5, colours: [colour] });
   }
 
+  /** A ring of smoke under a car that is shot into the air. */
+  function liftOff({ x, y, z }) {
+    for (let i = 0; i < 18; i++) {
+      const angle = (i / 18) * Math.PI * 2;
+      puffs.spawn({
+        x, y: y + 0.3, z, vx: Math.cos(angle) * 9, vy: 1 + Math.random() * 3, vz: Math.sin(angle) * 9,
+        size: 1 + Math.random(), life: 0.5 + Math.random() * 0.3, colour: i % 3 ? '#ffffff' : THEME.items.sky,
+      });
+    }
+  }
+
+  function ram(event) {
+    scatter(event, { count: 40, speed: 13, lift: 10, size: 1.3, colours: [...THEME.hitSparks, THEME.items.turbo] });
+    glow.flash({ ...event, y: event.y + 1 }, THEME.hitSparks[1], 10, 0.7, 0.2);
+    for (let i = 0; i < 10; i++) {
+      puffs.spawn({ x: event.x, y: event.y + 0.6, z: event.z, vx: spread(7), vy: 2 + Math.random() * 4, vz: spread(7), size: 1.2 + Math.random(), life: 0.6, colour: THEME.blast[i % 4] });
+    }
+  }
+
   function spark({ fighter, item }) {
     const spot = { ...fighter.car, y: fighter.car.y + 1 };
     glow.flash(spot, THEME.items[item], 5, 0.5, 0.2);
     if (item === 'tyre') pop(fighter, 18, THEME.hitSparks);
+    if (isRocket(item)) pop(fighter, 26, [THEME.items[item], '#ffffff', ...THEME.hitSparks]);
+    if (item === 'sky') liftOff(fighter.car);
   }
 
   function crash({ strength, fighters: [one, other] }) {
@@ -107,8 +128,9 @@ export function createFightEffects(glow) {
   const reactions = {
     hit: spark,
     bump: crash,
-    burst: (event) => (event.item === 'barrel' ? explode(event) : splash(event)),
+    burst: (event) => (event.item === 'boom' ? explode(event) : splash(event)),
     wreck: explode,
+    crash: ram,
     bounce: (event) => scatter(event, { count: 6, speed: 4, lift: 4, size: 0.7, colours: THEME.hitSparks }),
     gone: (event) => scatter(event, { count: 10, speed: 5, lift: 5, size: 1, colours: [THEME.items[event.item], '#ffffff'] }),
     block: ({ fighter }) => pop(fighter, 24, [THEME.shield, '#ffffff']),

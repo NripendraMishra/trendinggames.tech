@@ -4,7 +4,7 @@ import { ITEMS, isThrown } from './items.js';
 import { canSeeSpot } from './bot-eyes.js';
 
 const DESPERATE = 15; // health: heals even in plain sight
-const NEAREST = { roll: 3, lob: 8.5 }; // metres; a nearer blast would hurt the bot too
+const NEAREST = { still: 3, blast: 7 }; // metres; a nearer blast would hurt the bot too
 const BLIND_LOB = 1.5; // seconds after losing sight in which it still lobs over the container
 const SHIELD_AT = { car: 24, thrown: 16, health: 60 }; // metres, metres, health
 const NITRO_FROM = { ram: 7, other: 22 }; // metres of clear straight ahead
@@ -24,12 +24,12 @@ function aimAt(bot, item) {
   const { fighter, target, skill } = bot;
   const seen = target && bot.sightings.get(target);
   if (!seen || isSheltered(target)) return null;
-  const { use, speed } = ITEMS[item];
+  const { use, speed, reach } = ITEMS[item];
   const distance = distanceTo(fighter.car, seen);
-  if (distance < NEAREST[use] || distance > skill.reach[use]) return null;
+  if (distance < (reach ? NEAREST.blast : NEAREST.still) || distance > skill.reach[use]) return null;
   const isReady = seen.isVisible ? seen.time >= skill.reacts : use === 'lob' && seen.time < BLIND_LOB;
   if (!isReady) return null;
-  const flight = use === 'roll' ? distance / speed : 1.12 + distance * 0.018; // as in flight.js
+  const flight = use !== 'lob' ? distance / speed : 1.12 + distance * 0.018; // as in flight.js
   const error = skill.error * (fighter.paintTime > 0 ? PAINTED_ERROR : 1) * distance;
   const miss = () => (bot.random() + bot.random() - 1) * 2 * error; // mostly small, at times wide
   const { x, z, vx, vz } = seen.isVisible ? target.car : seen; // its eyes only look now and then: aim where the car is now

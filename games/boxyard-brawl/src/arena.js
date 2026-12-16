@@ -25,9 +25,9 @@ const QUARTER = [
 const STARTS = [{ x: 11, z: 57, yaw: Math.PI }, { x: 42, z: 56, yaw: -Math.PI / 2 }];
 
 // Power-up boxes in each quarter, most of them on the roads, where a car takes them at full speed.
-// Two names take turns round the yard, so the middle holds two barrels and two magnets.
+// Two names take turns round the yard, so the middle holds two rockets and two magnets.
 const BOXES = [
-  { x: 9, z: 9, items: ['barrel', 'magnet'] },
+  { x: 9, z: 9, items: ['rocket', 'magnet'] },
   { x: 32, z: 30, items: ['tyre'] }, // on the way through the court
   { x: 24, z: 66.4, items: ['shield'] }, // inside the open container
   { x: 53, z: 53, items: ['paint', 'nitro'] }, // the ring road's bend

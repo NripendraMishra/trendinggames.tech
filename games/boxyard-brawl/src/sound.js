@@ -22,6 +22,7 @@ export function buildSound(context, match, player) {
   return {
     context, setLevels: mixer.setLevels, restart: music.start,
     sample() { synth.tone(mixer.channels.cues, { wave: 'triangle', from: 784, time: 0.2, volume: 0.45 }); },
+    warn() { synth.tone(mixer.channels.cues, { wave: 'square', from: 1150, time: 0.06, volume: 0.16 }); },
     notice(worldEvents, matchEvents) {
       fight.notice(worldEvents, fighters);
       cars.notice(fighters);
@@ -65,6 +66,8 @@ export function createSound(match, player, levels) {
     },
     /** One short note, to hear how loud the sounds are. */
     sample() { sound?.sample(); },
+    /** One beep: a rocket is coming. */
+    warn() { sound?.warn(); },
     /** After every simulation step of a match. */
     notice(worldEvents, matchEvents) { sound?.notice(worldEvents, matchEvents); },
     /** Each frame; camera: where the player hears from. */

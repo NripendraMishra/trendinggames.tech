@@ -1,21 +1,24 @@
 // The whole fight, one fixed step at a time: cars, boxes and everything in the air. No drawing and no keyboard:
 // it takes each fighter's controls and leaves a list of what happened for the screen (and later the sound).
 import { stepCar, CAR } from './car.js';
-import { createFighter, stepFighter, takeItem, spendItem, swapItems, isWrecked, replaceCar } from './fighter.js';
+import { createFighter, hasFreeHand, stepFighter, takeItems, spendItem, swapItems, isWrecked, replaceCar } from './fighter.js';
 import { canHeal, startHealing } from './health.js';
-import { isTouching, strike, burst, bumpAll } from './hits.js';
+import { hasCrashed, isHelpless } from './helpless.js';
+import { isTouching, strike, burst, bumpAll, crash } from './hits.js';
 import { launch, stepFlight } from './flight.js';
-import { helpAim } from './aim.js';
-import { ITEMS } from './items.js';
+import { helpAim, lockOn } from './aim.js';
+import { ITEMS, openBox } from './items.js';
 
 export const BOX = { reach: 2, returnsAfter: 8 }; // metres, seconds
 export const returnTime = (item) => ITEMS[item]?.returnsAfter ?? BOX.returnsAfter;
 const WRECK_DRAG = 3; // per second: without its wheels a wreck scrapes to a halt
-const IDLE = { throttle: 0, steer: 0, isDrifting: false };
+export const IDLE = { throttle: 0, steer: 0, isDrifting: false };
 
-export function createWorld(arena, starts) {
+/** random: () => 0..1, for what is in the rocket boxes. */
+export function createWorld(arena, starts, random = Math.random) {
   return {
     arena,
+    random,
     starts,
     fighters: starts.map((start, id) => createFighter(id, start)),
     boxes: arena.boxes.map((spot) => ({ ...spot, waits: 0 })), // waits: seconds until it is back
@@ -61,10 +64,13 @@ function useItem(world, fighter, { aim, isAimExact }) {
     return;
   }
   const { car } = fighter;
+  const others = othersOf(world, fighter);
+  const locked = lockOn(world.arena, item, car, others, aim);
+  const prey = world.fighters.find((other) => other.car === locked);
   // an exact aim is worked out for a throw from a standing car, so it must not take the car's speed along
   const thrown = isAimExact
-    ? launch(item, { ...car, vx: 0, vz: 0 }, aim)
-    : launch(item, car, helpAim(world.arena, item, car, othersOf(world, fighter), aim));
+    ? launch(item, { ...car, vx: 0, vz: 0 }, aim, prey)
+    : launch(item, car, helpAim(world.arena, item, car, others, aim), prey);
   world.thrown.push({ ...thrown, id: world.nextThrownId++, owner: fighter, before: placeOf(thrown) });
   world.events.push({ type: 'throw', item, fighter });
 }
@@ -76,19 +82,23 @@ function safestStart(world, fighter) {
   return world.arena.starts.reduce((best, start) => (roomAt(start) > roomAt(best) ? start : best));
 }
 
+export function slideWreck(car, arena, dt) {
+  stepCar(car, IDLE, arena, dt);
+  if (!car.isGrounded) return;
+  const kept = Math.exp(-WRECK_DRAG * dt);
+  car.vx *= kept;
+  car.vz *= kept;
+}
+
 function stepWreck(world, fighter, dt) {
-  const { car } = fighter;
-  stepCar(car, IDLE, world.arena, dt);
-  if (car.isGrounded) {
-    const kept = Math.exp(-WRECK_DRAG * dt);
-    car.vx *= kept;
-    car.vz *= kept;
-  }
+  slideWreck(fighter.car, world.arena, dt);
   fighter.wreckTime -= dt;
   if (fighter.wreckTime > 0) return;
   replaceCar(fighter, safestStart(world, fighter));
   world.events.push({ type: 'return', fighter });
 }
+
+export const normalOf = ({ normalX, normalZ }) => ({ x: normalX, z: normalZ });
 
 function driveFighter(world, fighter, controls, dt) {
   if (isWrecked(fighter)) {
@@ -96,6 +106,11 @@ function driveFighter(world, fighter, controls, dt) {
     return;
   }
   stepFighter(fighter, world.arena, dt);
+  if (isHelpless(fighter)) {
+    stepCar(fighter.car, IDLE, world.arena, dt);
+    if (hasCrashed(fighter)) crash(world, fighter, normalOf(fighter.car.hit));
+    return;
+  }
   stepCar(fighter.car, controls, world.arena, dt);
   if (controls.isSwapping) swapItems(fighter);
   if (controls.isUsing) useItem(world, fighter, controls);
@@ -110,7 +125,8 @@ function stepBoxes(world, dt) {
       continue;
     }
     const taker = world.fighters.find((fighter) => !isWrecked(fighter) && isAtBox(fighter.car, box));
-    if (!taker || !takeItem(taker, box.item)) continue;
+    if (!taker || !hasFreeHand(taker)) continue;
+    takeItems(taker, openBox(box.item, world.random));
     box.waits = returnTime(box.item);
     world.events.push({ type: 'pickup', box, fighter: taker });
   }
@@ -118,14 +134,14 @@ function stepBoxes(world, dt) {
 
 function stepThrown(world, dt) {
   for (const thrown of world.thrown) {
-    const isLob = ITEMS[thrown.item].use === 'lob';
+    const isBlast = Boolean(ITEMS[thrown.item].reach);
     thrown.before = placeOf(thrown);
     if (stepFlight(thrown, world.arena, dt)) world.events.push({ type: 'bounce', item: thrown.item, ...placeOf(thrown) });
     const target = world.fighters.find((fighter) => fighter !== thrown.owner && isTouching(thrown, fighter.car));
     if (target) thrown.isDone = true;
-    if (target && !isLob) strike(world, thrown, target);
+    if (target && !isBlast) strike(world, thrown, target);
     if (!thrown.isDone) continue;
-    if (isLob) burst(world, thrown);
+    if (isBlast) burst(world, thrown);
     else world.events.push({ type: 'gone', item: thrown.item, ...placeOf(thrown) });
   }
   world.thrown = world.thrown.filter((thrown) => !thrown.isDone);

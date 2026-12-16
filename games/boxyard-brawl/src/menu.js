@@ -1,5 +1,6 @@
 // What the menu screens say and choose: the levels, the rules of the game, the settings and the garage.
 import { CHOICES, LEVELS, PAINT_STARS, STARS, isUnlocked } from './progress.js';
+import { ROCKETS } from './items.js';
 import { THEME } from './theme.js';
 
 const LEVEL_TEXT = {
@@ -23,9 +24,9 @@ const TOUCH_TEXT = [
   ['SWAP', 'your other item'],
   ['❚❚', 'pause; a stuck car can be reset there'],
 ];
+const ROCKET_TEXT = 'chase a car: blast it, launch it, flip it or make it race off and crash';
 const POWER_TEXT = {
   tyre: ['Tyre', 'rolls fast and bounces off walls'],
-  barrel: ['Barrel', 'flies over containers and blows up'],
   magnet: ['Magnet', 'pulls a car to you'],
   paint: ['Paint bomb', 'covers their windscreen'],
   nitro: ['Nitro', 'a burst of speed; ram them with it'],
@@ -33,8 +34,8 @@ const POWER_TEXT = {
   repair: ['Repair kit', 'heals 50, unless you are hit'],
 };
 const TIPS = [
-  'A long drift gives a free boost when you let go.',
-  'The yellow ramps lead to the jackpot on a roof: a barrel and a magnet at once.',
+  'A long drift gives a free boost when you let go. The yellow ramps lead to a jackpot on a roof.',
+  'A rocket is after you? Turn hard, or get behind a container.',
   'Hurt? Hide behind a container before you use a repair kit.',
 ];
 const CHOICE_TEXT = {
@@ -60,11 +61,15 @@ function fillRules(icons) {
   find('#how .keys.keys-only').append(...KEY_TEXT.flatMap(([keys, text]) => [
     make('dt', { children: keys.map((key) => make('kbd', { text: key })) }), make('dd', { text }),
   ]));
-  find('#how .powers').append(...Object.entries(POWER_TEXT).flatMap(([item, [name, text]]) => {
-    const picture = make('img', { src: icons[item], alt: '' });
-    picture.style.background = THEME.items[item];
-    return [make('dt', { children: [picture, name] }), make('dd', { text })];
-  }));
+  const picture = (item) => {
+    const image = make('img', { src: icons[item], alt: '' });
+    image.style.background = THEME.items[item];
+    return image;
+  };
+  find('#how .powers').append(
+    make('dt', { className: 'rockets', children: ROCKETS.map(picture) }), make('dd', { text: `Rockets ${ROCKET_TEXT}` }),
+    ...Object.entries(POWER_TEXT).flatMap(([item, [name, text]]) => [make('dt', { children: [picture(item), name] }), make('dd', { text })]),
+  );
   find('#how .tips').append(...TIPS.map((text) => make('li', { text })));
 }
 

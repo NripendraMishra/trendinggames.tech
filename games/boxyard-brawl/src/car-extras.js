@@ -12,12 +12,15 @@ const EXTRAS = {
     add(box(1.2, 0.1, 0.16), trim, 0, 1.68, 0.36);
     for (const x of [-0.42, -0.14, 0.14, 0.42]) add(new THREE.SphereGeometry(0.12, 12, 8), accent, x, 1.8, 0.38);
   },
-  /** Two barrels strapped to the roof. */
+  /** Two rockets on the roof. */
   Boomer(add, { trim, accent }) {
     for (const x of [-0.55, 0.55]) add(box(0.1, 0.12, 1.3), trim, x, 1.66, -0.2);
-    for (const z of [-0.55, 0.18]) {
-      add(pipe(0.32, 1.05).rotateZ(Math.PI / 2), accent, 0, 1.98, z);
-      for (const x of [-0.34, 0.34]) add(pipe(0.345, 0.1).rotateZ(Math.PI / 2), trim, x, 1.98, z);
+    for (const x of [-0.38, 0.38]) {
+      add(pipe(0.24, 1.15).rotateX(Math.PI / 2), accent, x, 1.92, -0.25);
+      add(new THREE.ConeGeometry(0.24, 0.42, 14).rotateX(Math.PI / 2), trim, x, 1.92, 0.53);
+      for (const z of [-0.7, 0.1]) add(pipe(0.262, 0.1).rotateX(Math.PI / 2), trim, x, 1.92, z);
+      add(box(0.06, 0.62, 0.26, 0.02), trim, x, 1.92, -0.78);
+      add(box(0.62, 0.06, 0.26, 0.02), trim, x, 1.92, -0.78);
     }
   },
   /** A tall wing, a scoop and side skirts: low and quick. */

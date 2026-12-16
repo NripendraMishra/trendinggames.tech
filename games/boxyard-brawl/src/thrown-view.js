@@ -1,9 +1,11 @@
 // Things in the air or rolling: one model each, made when thrown and dropped when gone.
 import * as THREE from 'three';
 import { createItemModel } from './item-models.js';
+import { isRocket } from './items.js';
 
-const SIZE = { tyre: 1.15, barrel: 1.15, paint: 1, magnet: 1.2 };
-const TUMBLE = { barrel: 7, paint: 5 }; // rad/s, end over end
+const SIZE = { tyre: 1.15, paint: 1, magnet: 1.2 };
+const ROCKET_SIZE = 1.5;
+const TUMBLE = { paint: 5 }; // rad/s, end over end
 const ROLL_RADIUS = 0.5;
 
 export function createThrownView(world) {
@@ -13,7 +15,7 @@ export function createThrownView(world) {
   function addModel(thrown) {
     const model = createItemModel(thrown.item);
     model.traverse((part) => { part.castShadow = true; });
-    model.scale.setScalar(SIZE[thrown.item]);
+    model.scale.setScalar(SIZE[thrown.item] ?? ROCKET_SIZE);
     model.rotation.order = 'YXZ'; // faces its way first, then rolls forward
     models.set(thrown.id, model);
     group.add(model);
@@ -22,7 +24,8 @@ export function createThrownView(world) {
 
   function turn(model, thrown, dt) {
     model.rotation.y = Math.atan2(thrown.vx, thrown.vz);
-    if (thrown.item === 'magnet') model.rotation.x = Math.PI / 2; // poles first
+    if (isRocket(thrown.item)) model.rotation.x = Math.PI / 2 - Math.atan2(thrown.vy, Math.hypot(thrown.vx, thrown.vz)); // nose first
+    else if (thrown.item === 'magnet') model.rotation.x = Math.PI / 2; // poles first
     else model.rotation.x += (TUMBLE[thrown.item] ?? Math.hypot(thrown.vx, thrown.vz) / ROLL_RADIUS) * dt;
   }
 

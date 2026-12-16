@@ -1,4 +1,4 @@
-// The burning streak behind every car in a boost.
+// The burning streak behind every car in a boost or in a turbo rocket's dash.
 import * as THREE from 'three';
 import { createParticles } from './particles.js';
 import { isWrecked } from './fighter.js';
@@ -31,7 +31,7 @@ export function createBoostTrail() {
     step(fighters, dt) {
       for (const fighter of fighters) {
         let wait = (waits.get(fighter) ?? 0) - dt;
-        const isBoosting = fighter.car.boostTime > 0 && !isWrecked(fighter);
+        const isBoosting = (fighter.car.boostTime > 0 || fighter.dash) && !isWrecked(fighter);
         for (; isBoosting && wait <= 0; wait += EVERY) burn(fighter.car);
         waits.set(fighter, Math.max(0, wait));
       }

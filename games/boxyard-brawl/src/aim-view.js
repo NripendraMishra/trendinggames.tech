@@ -4,7 +4,7 @@ import { ITEMS } from './items.js';
 import { THEME } from './theme.js';
 
 const DOTS = 60; // enough for a lob at full speed
-const SPACING = { roll: 1.1, lob: 0.95 }; // metres between dots
+const SPACING = { roll: 1.1, lob: 0.95, rocket: 1.1 }; // metres between dots
 const SKIP = 2.2; // metres: the first dots would sit inside the car
 const MARCH = 5; // m/s the dots run along the line
 

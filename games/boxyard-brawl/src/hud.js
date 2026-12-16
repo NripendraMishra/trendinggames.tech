@@ -2,6 +2,7 @@
 import { THEME } from './theme.js';
 import { ITEMS } from './items.js';
 
+const ROCKET_NAMES = { boom: 'BOOM', sky: 'SKY', flip: 'FLIP', turbo: 'TURBO' }; // the four look much alike
 const PAINT_FADE = 1.5; // seconds: the paint runs off at the end
 
 /** Blobs with drips across the glass; more to the edges, so the car itself stays just visible. */
@@ -46,6 +47,7 @@ export function createHud(icons) {
     if (shown[i] === item) return;
     shown[i] = item;
     const slot = slots[i];
+    slot.dataset.name = ROCKET_NAMES[item] ?? '';
     if (i === 0) slot.dataset.label = item && ITEMS[item].use === 'self' ? 'USE' : 'THROW'; // shown on a touch screen
     slot.classList.remove('full');
     slot.style.backgroundImage = item ? `url(${icons[item]})` : '';

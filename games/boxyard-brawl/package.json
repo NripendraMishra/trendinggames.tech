@@ -9,11 +9,13 @@
     "preview": "vite preview",
     "check-drive": "node scripts/check-drive.js",
     "check-fight": "node scripts/check-fight.js",
+    "check-rockets": "node scripts/check-rockets.js",
     "check-damage": "node scripts/check-damage.js",
     "check-bots": "node scripts/check-bots.js",
     "check-progress": "node scripts/check-progress.js",
     "check-rooms": "node scripts/check-rooms.js",
-    "server": "node server/main.js"
+    "server": "node server/main.js",
+    "check-net": "node scripts/check-net.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"

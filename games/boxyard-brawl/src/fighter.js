@@ -2,7 +2,8 @@
 import { createCar, knockCar, resetCar } from './car.js';
 import { groundHeightAt } from './collisions.js';
 import { FULL_HEALTH, stepHealing } from './health.js';
-import { ITEMS, JACKPOT } from './items.js';
+import { isHelpless, stepHelpless } from './helpless.js';
+import { ITEMS } from './items.js';
 
 const PULL = { speed: 20, rate: 5, hover: 0.5, letsGoAt: 4.5 }; // m/s, per second, metres, metres from the thrower
 const FLUNG_FOR = 1; // seconds after a magnet lets go in which a bump is still the magnet's doing
@@ -23,20 +24,18 @@ export function createFighter(id, start) {
     paintTime: 0,
     pull: null, // { by: fighter, time } while a magnet has the car
     flung: null, // the same, for a moment after it let go
+    flipTime: 0, // seconds until a car on its roof is back on its wheels
+    dash: null, // { by, time, yaw } while a turbo rocket drives the car
+    peaceTime: 0, // seconds in which no rocket can take the wheel away again
   };
 }
 
-/** Takes a box's item into a free slot. False when there is no room. */
-export function takeItem(fighter, item) {
-  if (item === 'jackpot') {
-    if (fighter.items.every(Boolean)) return false;
-    fighter.items = [...JACKPOT];
-    return true;
-  }
-  const slot = fighter.items.indexOf(null);
-  if (slot === -1) return false;
-  fighter.items[slot] = item;
-  return true;
+export const hasFreeHand = (fighter) => fighter.items.includes(null);
+
+/** Takes what came out of a box: one item into a free slot, two into both. */
+export function takeItems(fighter, items) {
+  if (items.length === fighter.items.length) fighter.items = [...items];
+  else [fighter.items[fighter.items.indexOf(null)]] = items;
 }
 
 /** Empties the hand; the reserve moves up. Returns what was in it. */
@@ -73,7 +72,7 @@ export function replaceCar(fighter, start) {
 /** Puts a car that is stuck back on the nearest start spot. False when it is not stuck. */
 export function rescueFighter(fighter, arena) {
   const { car } = fighter;
-  if (isWrecked(fighter) || Math.hypot(car.vx, car.vz) >= RESCUE_BELOW) return false;
+  if (isWrecked(fighter) || isHelpless(fighter) || Math.hypot(car.vx, car.vz) >= RESCUE_BELOW) return false;
   resetCar(car, arena);
   fighter.pull = null;
   return true;
@@ -122,5 +121,6 @@ export function stepFighter(fighter, arena, dt) {
   fighter.safeTime = Math.max(0, fighter.safeTime - dt);
   if (fighter.flung && (fighter.flung.time -= dt) <= 0) fighter.flung = null;
   stepHealing(fighter, dt);
+  stepHelpless(fighter, dt);
   if (fighter.pull) pullCar(fighter, arena, dt);
 }

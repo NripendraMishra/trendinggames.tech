@@ -2,15 +2,14 @@
 // players and bots, leaving, playing again. Then the real server, with pages that behave and pages that don't.
 import WebSocket from 'ws';
 import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, quickMatch, startByHost, stepRooms } from '../server/rooms.js';
-import { drive, pressReset, pressSwap, pressUse } from '../server/bout.js';
+import { drive } from '../server/bout.js';
 import { startServer } from '../server/index.js';
-import { cleanName, cleanPaint, PATH, QUICK_WAIT, readAim, readDrive } from '../src/protocol.js';
+import { cleanName, cleanPaint, PATH, QUICK_WAIT, readInputs } from '../src/protocol.js';
 import { MATCH } from '../src/match.js';
 import { report, finish } from './report.js';
 
 const DT = 1 / 60;
 const LONGEST = 600; // seconds: a match that goes on for longer has failed
-const FORWARD = { throttle: 1, steer: 0, isDrifting: false };
 
 /** The same random numbers every run. */
 function createRandom(seed) {
@@ -22,6 +21,8 @@ function createRandom(seed) {
 const fakePlayer = (name, paint = 0) => ({ room: null, name, paint, got: [], send(message) { this.got.push(message); } });
 const last = ({ got }, type) => got.findLast((message) => message[0] === type);
 const count = ({ got }, type) => got.filter((message) => message[0] === type).length;
+const row = (throttle, buttons = 0, ...aim) => [throttle, 0, buttons, ...aim];
+const [USE, SWAP, RESET] = [2, 4, 8];
 const newLobby = (maxRooms) => createLobby(createRandom(7), maxRooms);
 
 function run(lobby, seconds) {
@@ -110,29 +111,53 @@ function checkDriving() {
   const [{ car }] = world.fighters;
   const [fighter] = world.fighters;
   fighter.items = ['tyre', 'shield'];
-  drive(bout, ann, FORWARD);
-  pressUse(bout, ann, null);
+  let number = 1;
+  const say = (...rows) => {
+    drive(bout, ann, readInputs([number, ...rows]));
+    number += rows.length;
+  };
+  say(row(1, USE));
   run(lobby, 1);
-  const isHeld = Math.hypot(car.vx, car.vz) < 0.01 && fighter.items[0] === 'tyre';
-  run(lobby, MATCH.countdown - 1 + 1);
+  const isHeld = Math.hypot(car.vx, car.vz) < 0.01;
+  for (let i = 0; i < 60 * 3; i++) {
+    say(row(1));
+    run(lobby, DT);
+  }
   report('nobody drives or throws before GO', isHeld && fighter.items[0] === 'tyre', 'the early click is forgotten');
-  report('the car drives on until told otherwise', Math.hypot(car.vx, car.vz) > 8, `${Math.hypot(car.vx, car.vz).toFixed(0)} m/s after one message`);
+  const speed = Math.hypot(car.vx, car.vz);
+  run(lobby, 0.3);
+  const isDrivingOn = Math.hypot(car.vx, car.vz) > speed;
+  run(lobby, 4);
+  report('a gap in the line is bridged', speed > 8 && isDrivingOn && Math.hypot(car.vx, car.vz) < 5, 'the car drives on for half a second, then rolls out');
 
-  pressSwap(bout, ann);
+  say(row(0, SWAP));
   run(lobby, DT);
   const isSwapped = fighter.items.join() === 'shield,tyre';
-  pressUse(bout, ann, null);
+  say(row(0, USE));
   run(lobby, DT * 3);
   const isUsedOnce = fighter.shieldTime > 0 && fighter.items[0] === 'tyre';
-  pressUse(bout, ann, { x: car.x, z: car.z - 30 });
+  say(row(0, USE, car.x, car.z - 30));
   run(lobby, DT);
   report('a press counts once', isSwapped && isUsedOnce && world.thrown.some(({ owner }) => owner === fighter), 'swap, use, throw');
 
-  pressReset(bout, ann);
-  const isIgnored = !bout.yard.arena.starts.some(({ x, z }) => x === car.x && z === car.z);
+  const isOnStart = () => bout.yard.arena.starts.some(({ x, z }) => x === car.x && z === car.z);
+  car.vx = 10;
+  say(row(0, RESET));
+  run(lobby, DT);
+  const isIgnored = !isOnStart();
   Object.assign(car, { vx: 0, vz: 0 });
-  pressReset(bout, ann);
-  report('reset is only for a stuck car', isIgnored && bout.yard.arena.starts.some(({ x, z }) => x === car.x && z === car.z), 'same rule as offline');
+  say(row(0, RESET));
+  run(lobby, DT);
+  report('reset is only for a stuck car', isIgnored && isOnStart(), 'same rule as offline');
+
+  const before = { x: car.x, z: car.z };
+  say(...Array.from({ length: 12 }, () => row(1)));
+  say(...Array.from({ length: 12 }, () => row(1)));
+  drive(bout, ann, readInputs([1, row(-1), row(-1)]));
+  const { line } = bout.seats[0];
+  run(lobby, DT);
+  const isOneStep = Math.hypot(car.x - before.x, car.z - before.z) < 0.1;
+  report('many inputs at once make no car faster', isOneStep && line.inputs.length < 20 && line.held.throttle === 1, 'one counts in each step, old ones never again');
 }
 
 function checkWholeMatches() {
@@ -199,9 +224,10 @@ function checkLeaving() {
 function checkCleaning() {
   const names = ['', '   ', null, 'A\n\tB', '‮evil', 'abcdefghijklmnop', { x: 1 }].map(cleanName);
   const isNameSafe = names.every((name) => name.length > 0 && name.length <= 12 && !/[\p{C}\n]/u.test(name));
-  const wild = readDrive([1e9, 'left', 'yes']);
-  const isDriveSafe = wild.throttle === 1 && wild.steer === 0 && wild.isDrifting === false;
-  const isAimSafe = readAim([1e12, 0]).x < 1000 && readAim(['a', 1]) === null && readAim([]) === null;
+  const [wild] = readInputs([1, [1e9, 'left', 'yes', 1e12, 0]]);
+  const isDriveSafe = wild.throttle === 1 && wild.steer === 0 && !wild.isDrifting && !wild.isUsing && wild.aim.x < 1000;
+  const isJunkSkipped = readInputs(['a', [1, 0, 0]]).length === 0 && readInputs([1, null, 5]).length === 0 && readInputs([]).length === 0;
+  const isAimSafe = isJunkSkipped && readInputs([1, [0, 0, 2, 'a', 1]])[0].aim === null;
   report('nonsense from a page does no harm', isNameSafe && isDriveSafe && isAimSafe && [99, -1, 1.5, '2'].every((paint) => cleanPaint(paint) === 0), names.join(' | '));
 }
 
@@ -243,11 +269,13 @@ async function checkServer() {
   await until(() => match.phase === 'running');
   const countdown = (performance.now() - startedAt) / 1000;
   const { car } = match.world.fighters[0];
-  host.say('drive', 1, 0, 0);
+  let number = 1;
+  const driving = setInterval(() => host.say('drive', number++, row(1)), 1000 / 60);
   await wait(1000);
+  clearInterval(driving);
   report('the server keeps real time', Math.abs(countdown - MATCH.countdown) < 0.4 && Math.hypot(car.vx, car.vz) > 8, `countdown ${countdown.toFixed(1)} s, then ${Math.hypot(car.vx, car.vz).toFixed(0)} m/s`);
 
-  for (const text of ['', '{}', 'null', '[]', '["toString"]', '["drive"]', '["use",{}]', '["join"]', '["start",1]', '["quick",{"a":1},[]]']) friend.socket.send(text);
+  for (const text of ['', '{}', 'null', '[]', '["toString"]', '["drive"]', '["drive",1,{}]', '["drive",{},[]]', '["join"]', '["start",1]', '["quick",{"a":1},[]]']) friend.socket.send(text);
   friend.say('ping', 42);
   await until(() => last(friend, 'pong')?.[1] === 42);
   const isUnharmed = friend.got.some(([type, time]) => type === 'pong' && time === 42) && room.bout?.match === match;

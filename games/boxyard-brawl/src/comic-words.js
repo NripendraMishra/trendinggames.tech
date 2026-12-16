@@ -1,6 +1,5 @@
 // "POW!", "BOOM!" and friends popping up where something hits.
 import * as THREE from 'three';
-import { ITEMS } from './items.js';
 import { THEME } from './theme.js';
 
 const LIFE = 0.6; // seconds
@@ -43,11 +42,13 @@ function drawWord(text, [fill, burst]) {
   return texture;
 }
 
+const HIT_WORDS = { tyre: 'POW!', magnet: 'ZAP!', sky: 'WHEEE!', flip: 'FLIP!', turbo: 'TURBO!' };
+
 /** What to write for an event, if anything: [word, spot, size in metres]. */
 function wordFor(event) {
-  if (event.type === 'burst') return event.item === 'barrel' ? ['BOOM!', event, 7] : ['SPLAT!', event, 4.5];
-  if (event.type === 'hit' && event.item === 'tyre') return ['POW!', event.fighter.car, 4.5];
-  if (event.type === 'hit' && event.item === 'magnet') return ['ZAP!', event.fighter.car, 4.5];
+  if (event.type === 'burst') return event.item === 'boom' ? ['BOOM!', event, 7] : ['SPLAT!', event, 4.5];
+  if (event.type === 'hit' && HIT_WORDS[event.item]) return [HIT_WORDS[event.item], event.fighter.car, 4.5];
+  if (event.type === 'crash') return ['CRASH!', event, 6];
   if (event.type === 'block') return ['BLOCK!', event.fighter.car, 4.5];
   if (event.type === 'bump' && event.strength > HARD_BUMP) return ['CRASH!', event.fighters[1].car, 4.5];
   return null;
@@ -66,11 +67,10 @@ export function createComicWords(camera) {
   let next = 0;
 
   function write(text, { x, y, z }, size) {
-    const lift = text === 'SPLAT!' || text === 'BOOM!' ? LIFT + ITEMS.barrel.radius : LIFT;
-    const distance = camera.position.distanceTo({ x, y: y + lift, z });
+    const distance = camera.position.distanceTo({ x, y: y + LIFT, z });
     if (distance > FARTHEST) return;
     const word = words[next++ % POOL];
-    word.sprite.position.set(x, y + lift, z);
+    word.sprite.position.set(x, y + LIFT, z);
     word.sprite.material.map = textures[text];
     word.sprite.material.rotation = (Math.random() - 0.5) * 0.35;
     Object.assign(word, { age: 0, size: Math.min(size, distance * WIDEST) });

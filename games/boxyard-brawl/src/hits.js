@@ -3,11 +3,14 @@ import { bodyCircles, CAR } from './car.js';
 import { bumpCars } from './contacts.js';
 import { blockHit, isSheltered, isWrecked, isReeledInBy, knockFighter, wreckFighter } from './fighter.js';
 import { bumpDamage, loseHealth } from './health.js';
+import { awayFrom, canUpset, endDash, isCrash, startDash, startFlip, upset } from './helpless.js';
 import { ITEMS } from './items.js';
 
 const BLAST_EDGE = 0.45; // share of the knock and the damage left at the edge of a blast
 const BLAST_CORE = 2; // metres from the car's middle within which a blast does its full damage: a direct hit
 const OWN_SHARE = 0.5; // of the damage, from your own blast
+const SKY_TIME = 1.5; // seconds a sky rocket keeps a car off the ground
+const NUDGE = 0.25; // share of a rocket's knock for a car that has just been through one
 
 /** from: the spot the harm came from, for the arrow on the screen. */
 function harm(world, fighter, amount, by, from) {
@@ -20,25 +23,38 @@ function harm(world, fighter, amount, by, from) {
   world.events.push({ type: 'wreck', fighter, by, x, y, z });
 }
 
+function directionOf({ vx, vz }) {
+  const speed = Math.hypot(vx, vz) || 1;
+  return { x: vx / speed, z: vz / speed };
+}
+
 const strikeCar = {
-  tyre(thrown, target) {
-    const speed = Math.hypot(thrown.vx, thrown.vz) || 1;
-    knockFighter(target, 'tyre', { x: thrown.vx / speed, z: thrown.vz / speed }, 1);
+  tyre(thrown, target) { knockFighter(target, 'tyre', directionOf(thrown), 1); },
+  sky(thrown, target) {
+    const isFull = canUpset(target);
+    knockFighter(target, 'sky', directionOf(thrown), isFull ? 1 : NUDGE);
+    if (isFull) upset(target, SKY_TIME);
   },
+  flip(thrown, target) {
+    const isFull = canUpset(target);
+    knockFighter(target, 'flip', directionOf(thrown), isFull ? 1 : NUDGE);
+    if (isFull) startFlip(target);
+  },
+  turbo(thrown, target, arena) { if (canUpset(target)) startDash(target, thrown.owner, arena); },
   magnet(thrown, target) { target.pull = { by: thrown.owner, time: ITEMS.magnet.pullTime }; },
 };
 
-/** What each lobbed thing does to a car caught in its burst; nearness is 1 at the middle, 0 at the edge. */
+/** What each thing that goes off does to a car caught in it; nearness is 1 at the middle, 0 at the edge. */
 const burstOnCar = {
-  barrel(target, direction, nearness) {
-    knockFighter(target, 'barrel', direction, BLAST_EDGE + (1 - BLAST_EDGE) * nearness);
+  boom(target, direction, nearness) {
+    knockFighter(target, 'boom', direction, BLAST_EDGE + (1 - BLAST_EDGE) * nearness);
   },
   paint(target) { target.paintTime = ITEMS.paint.paintTime; },
 };
 
 function burstDamage(item, distance) {
   const { damage, reach } = ITEMS[item];
-  if (item !== 'barrel') return damage; // paint is paint, near or far
+  if (item !== 'boom') return damage; // paint is paint, near or far
   const farness = Math.max(0, distance - BLAST_CORE) / (reach - BLAST_CORE);
   return damage * (1 - (1 - BLAST_EDGE) * farness);
 }
@@ -62,12 +78,20 @@ export function isTouching(thrown, car) {
   return bodyCircles(car).some((circle) => Math.hypot(circle.x - thrown.x, circle.z - thrown.z) < radius + CAR.radius);
 }
 
-/** A rolling thing runs into a car. */
+/** A tyre, a magnet or a rocket without a blast runs into a car. */
 export function strike(world, thrown, target) {
-  hitFighter(world, thrown, target, ITEMS[thrown.item].damage, () => strikeCar[thrown.item](thrown, target));
+  hitFighter(world, thrown, target, ITEMS[thrown.item].damage, () => strikeCar[thrown.item](thrown, target, world.arena));
 }
 
-/** A lobbed thing goes off where it is. */
+/** A dash ends in a wall or in another car. normal: (x, z), away from it. */
+export function crash(world, fighter, normal) {
+  const { car, dash: { by } } = fighter;
+  world.events.push({ type: 'crash', fighter, by, x: car.x, y: car.y, z: car.z });
+  endDash(fighter, normal);
+  harm(world, fighter, ITEMS.turbo.crashDamage, by, car);
+}
+
+/** A thing with a reach goes off where it is. */
 export function burst(world, thrown) {
   const { item } = thrown;
   const { reach, radius } = ITEMS[item];
@@ -98,9 +122,13 @@ function bump(world, one, other) {
   const strength = bumpCars(one.car, other.car);
   if (strength <= 0) return;
   world.events.push({ type: 'bump', strength, fighters: [one, other] });
-  if (isWrecked(one) || isWrecked(other)) return;
+  const hasWreck = isWrecked(one) || isWrecked(other);
+  const dashers = [[one, other], [other, one]].filter(([fighter]) => isCrash(fighter, strength));
+  for (const [fighter, met] of dashers) crash(world, fighter, awayFrom(met.car, fighter.car));
+  if (hasWreck) return;
   const damage = bumpDamage(strength, efforts);
   [[one, other, damage[0]], [other, one, damage[1]]].forEach(([fighter, by, amount]) => {
+    if (dashers.some(([dasher]) => dasher === fighter)) return; // has paid for it already
     // a car you reel in with a magnet must not hurt you; a shield stays up in a bump
     if (amount > 0 && !isSheltered(fighter) && !isReeledInBy(by, fighter)) harm(world, fighter, amount, by, by.car);
   });

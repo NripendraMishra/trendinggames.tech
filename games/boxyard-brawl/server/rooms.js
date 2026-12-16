@@ -3,8 +3,8 @@
 // No sockets here: a player is any object { room: null, name, paint, send(message) }, so it can be tested without one.
 import { createArena } from '../src/arena.js';
 import { createNav } from '../src/nav.js';
-import { cleanCode, makeCode, QUICK_WAIT, SEATS } from '../src/protocol.js';
-import { createBout, leaveBout, peopleOf, playersOf, stepBout } from './bout.js';
+import { cleanCode, makeCode, QUICK_WAIT, SEATS, SNAPSHOT_EVERY } from '../src/protocol.js';
+import { createBout, leaveBout, peopleOf, playersOf, sendSnapshot, stepBout } from './bout.js';
 
 export const MAX_ROOMS = 20; // a first guess; the load test in step 8D decides
 
@@ -134,6 +134,7 @@ function stepMatchOf(room, dt) {
   const { bout } = room;
   stepBout(bout, dt);
   const { phase, winner, scores, wrecks } = bout.match;
+  if (phase === 'over' || bout.steps % SNAPSHOT_EVERY === 0) sendSnapshot(bout);
   if (phase !== 'over') return;
   const players = playersOf(bout);
   sendAll(players, ['over', winner.id, scores, wrecks]);

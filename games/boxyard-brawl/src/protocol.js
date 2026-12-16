@@ -7,10 +7,9 @@
 //                 ['start']                      the host of a friends' room starts the match
 //                 ['again']                      after a match: wait for the next one in the same room
 //                 ['leave']                      out of the room, whatever it is doing
-//                 ['drive', throttle, steer, isDrifting]   -1..1, -1..1, 0 or 1; holds until the next one
-//                 ['use'] or ['use', x, z]       use the item in hand; x, z = the aimed spot, none on a phone
-//                 ['swap']                       swap the two items
-//                 ['reset']                      put a stuck car back on a start spot
+//                 ['drive', number, ...inputs]   one input for each step of the page's clock, numbered on from there:
+//                                                [throttle, steer, buttons] or [throttle, steer, buttons, x, z];
+//                                                buttons: see BUTTONS; x, z = the aimed spot, none on a phone
 //                 ['ping', clientTime]
 // server → page:  ['room', code | null, names, you, secondsLeft | null]   waiting; the first name is the host.
 //                                                code: friends' room only, secondsLeft: quick match only
@@ -18,6 +17,8 @@
 //                                                'full' = that room is, 'playing' = its match is on
 //                 ['start', you, people]         people: [name, paint, isBot] for each seat
 //                 ['who', people]                somebody left and a bot drives on
+//                 ['s', answered, match, events]   SNAPSHOT_EVERY steps: the match (snapshot.js) after the input with
+//                                                the number `answered`, and what happened since the last one
 //                 ['over', winner, scores, wrecks]   a seat, then a number for each seat
 //                 ['pong', clientTime]
 import { PAINT_STARS } from './progress.js';
@@ -25,6 +26,8 @@ import { PAINT_STARS } from './progress.js';
 export const PATH = '/boxyard-brawl-ws';
 export const SEATS = 5;
 export const QUICK_WAIT = 10; // seconds a quick match waits for more players before bots fill it
+export const SNAPSHOT_EVERY = 3; // steps, so 20 a second
+export const PING_EVERY = 2; // seconds between a page's pings
 export const SILENT_LIMIT = 20; // seconds a page may say nothing before the server drops it
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read out to a friend
@@ -48,17 +51,38 @@ export function cleanName(text) {
 
 export const cleanPaint = (value) => (Number.isInteger(value) && value >= 0 && value < PAINT_STARS.length ? value : 0);
 
+const BUTTONS = { isDrifting: 1, isUsing: 2, isSwapping: 4, isResetting: 8 };
+const MOST_INPUTS = 12; // in one message
+
+const hundredths = (value) => Math.round(value * 100) / 100;
 const asShare = (value) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
 
-/** The fields of 'drive' as a car's controls. */
-export const readDrive = ([throttle, steer, isDrifting]) =>
-  ({ throttle: asShare(throttle), steer: asShare(steer), isDrifting: isDrifting === 1 });
+/** An input as the server will read it: the page has to drive by the same numbers. */
+export const roundInput = (input) => ({
+  ...input, throttle: hundredths(input.throttle), steer: hundredths(input.steer),
+  aim: input.isUsing && input.aim ? { x: hundredths(input.aim.x), z: hundredths(input.aim.z) } : null,
+});
 
-/** The fields of 'use' as an aimed spot, or null when there is none. */
-export function readAim([x, z]) {
+export function packInput(input) {
+  const buttons = Object.entries(BUTTONS).reduce((sum, [name, bit]) => sum + (input[name] ? bit : 0), 0);
+  return [input.throttle, input.steer, buttons, ...(input.aim ? [input.aim.x, input.aim.z] : [])];
+}
+
+function readAim(x, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
   const limit = (value) => Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, value));
   return { x: limit(x), z: limit(z) };
+}
+
+function readInput([throttle, steer, buttons, x, z], number) {
+  const pressed = Object.entries(BUTTONS).map(([name, bit]) => [name, (buttons & bit) !== 0]);
+  return { number, throttle: asShare(throttle), steer: asShare(steer), ...Object.fromEntries(pressed), aim: readAim(x, z) };
+}
+
+/** The fields of 'drive' as a list of inputs, each with its number. Anything broken is left out. */
+export function readInputs([first, ...rows]) {
+  if (!Number.isSafeInteger(first)) return [];
+  return rows.slice(0, MOST_INPUTS).flatMap((row, i) => (Array.isArray(row) ? [readInput(row, first + i)] : []));
 }
 
 /** A message from the other side, or null when it is not a JSON array that starts with a known type. */

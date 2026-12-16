@@ -2,19 +2,18 @@
 // One connection = one player. This file only moves messages and drops silent pages; the rooms are in rooms.js.
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { PATH, SILENT_LIMIT, cleanName, cleanPaint, readAim, readDrive, readMessage } from '../src/protocol.js';
+import { PATH, SILENT_LIMIT, cleanName, cleanPaint, readInputs, readMessage } from '../src/protocol.js';
 import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, MAX_ROOMS, quickMatch, startByHost, stepRooms } from './rooms.js';
-import { drive, playersOf, pressReset, pressSwap, pressUse } from './bout.js';
+import { drive, playersOf } from './bout.js';
 
 const DT = 1 / 60;
 const CLOCK_MS = 1000 / 120;
 const MAX_BEHIND = 0.5; // seconds: after a stall the clock skips ahead instead of racing to catch up
 const CHECK_MS = 1000; // between two looks for silent pages
-const MAX_MESSAGE = 256; // bytes: every page message is tiny, anything bigger is not a player
+const MAX_MESSAGE = 512; // bytes: every page message is tiny, anything bigger is not a player
 const MAX_BACKLOG = 256 * 1024; // bytes waiting to go out to one page: one this far behind is gone
 
-/** Finding a match: from anywhere. */
-const roomActions = {
+const actions = {
   quick(lobby, player, [name, paint]) { introduce(player, name, paint); quickMatch(lobby, player); },
   create(lobby, player, [name, paint]) { introduce(player, name, paint); createPrivate(lobby, player); },
   join(lobby, player, [code, name, paint]) { introduce(player, name, paint); joinByCode(lobby, player, code); },
@@ -22,17 +21,12 @@ const roomActions = {
   again: askAgain,
   leave: leaveRoom,
   ping(lobby, player, [time]) { player.send(['pong', time]); },
+  drive(lobby, player, fields) {
+    const bout = player.room?.bout;
+    if (bout && playersOf(bout).includes(player)) drive(bout, player, readInputs(fields)); // not for one who watches the last result
+  },
 };
-
-/** Driving: only for a player whose match is on. */
-const carActions = {
-  drive: (bout, player, fields) => drive(bout, player, readDrive(fields)),
-  use: (bout, player, fields) => pressUse(bout, player, readAim(fields)),
-  swap: pressSwap,
-  reset: pressReset,
-};
-
-const TYPES = [...Object.keys(roomActions), ...Object.keys(carActions)];
+const TYPES = Object.keys(actions);
 
 function introduce(player, name, paint) {
   if (!player.room) Object.assign(player, { name: cleanName(name), paint: cleanPaint(paint) });
@@ -73,20 +67,11 @@ function connect(lobby, socket) {
   socket.on('message', (data) => {
     socket.heardAt = performance.now();
     const message = readMessage(String(data), TYPES);
-    if (message) handle(lobby, player, message);
+    if (message) actions[message[0]](lobby, player, message.slice(1));
   });
   // a broken or oversized frame: ws closes this connection itself; without a listener the error would stop the server
   socket.on('error', () => socket.terminate());
   socket.on('close', () => leaveRoom(lobby, player));
-}
-
-function handle(lobby, player, [type, ...fields]) {
-  if (type in roomActions) {
-    roomActions[type](lobby, player, fields);
-    return;
-  }
-  const bout = player.room?.bout;
-  if (bout && playersOf(bout).includes(player)) carActions[type](bout, player, fields); // not for one who watches the last result
 }
 
 /** Fixed steps in real time, so a match runs at the same speed as offline. */

@@ -3,19 +3,54 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeMeshes } from './merge-meshes.js';
+import { ROCKETS } from './items.js';
 import { THEME } from './theme.js';
 
 const makeMaterial = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...extra });
+
+/** The body all rockets share; it points up. fins: colours, taking turns. */
+function addRocket(add, body, fins) {
+  add(new THREE.CylinderGeometry(0.25, 0.25, 0.7, 20), makeMaterial(body));
+  add(new THREE.ConeGeometry(0.25, 0.36, 20).translate(0, 0.53, 0), makeMaterial('#ff3d2e'));
+  add(new THREE.CylinderGeometry(0.14, 0.2, 0.14, 16).translate(0, -0.42, 0), makeMaterial('#262936'));
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Shape([[0.2, -0.05], [0.52, -0.34], [0.52, -0.52], [0.2, -0.38]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const shape = new THREE.ExtrudeGeometry(fin, { depth: 0.07, bevelEnabled: false }).translate(0, 0, -0.035);
+    add(shape.rotateY((i * Math.PI) / 2 + Math.PI / 4), makeMaterial(fins[i % fins.length]));
+  }
+}
 
 const BUILDERS = {
   tyre(add) {
     add(new THREE.TorusGeometry(0.34, 0.17, 12, 24).rotateY(Math.PI / 2), makeMaterial('#262936', { roughness: 0.9 }));
     add(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 6).rotateZ(Math.PI / 2), makeMaterial(THEME.items.tyre));
   },
-  barrel(add) {
-    add(new THREE.CylinderGeometry(0.36, 0.36, 0.95, 18), makeMaterial('#ff3b1f'));
-    for (const y of [-0.46, 0, 0.46]) add(new THREE.CylinderGeometry(0.4, 0.4, 0.09, 18).translate(0, y, 0), makeMaterial('#ffd23f'));
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 10).translate(0.14, 0.52, 0), makeMaterial('#262936'));
+  /** The box that may hold any of the four: a fin in the colour of each. */
+  rocket(add) {
+    addRocket(add, '#ffffff', ROCKETS.map((item) => THEME.items[item]));
+    add(new THREE.CylinderGeometry(0.262, 0.262, 0.14, 20).translate(0, -0.02, 0), makeMaterial(THEME.items.rocket));
+  },
+  /** A black warhead with a warning band. */
+  boom(add) {
+    addRocket(add, '#ff3b1f', ['#ffd23f']);
+    add(new THREE.SphereGeometry(0.34, 18, 14).translate(0, 0.42, 0), makeMaterial('#262936'));
+    add(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 18).translate(0, 0.42, 0), makeMaterial('#ffd23f'));
+  },
+  /** Arrows that point up. */
+  sky(add) {
+    addRocket(add, '#1a9be0', ['#ffffff']);
+    for (const y of [-0.12, 0.16]) add(new THREE.ConeGeometry(0.4, 0.22, 20).translate(0, y, 0), makeMaterial('#ffffff'));
+  },
+  /** Two rings round it, one each way. */
+  flip(add) {
+    addRocket(add, '#e83cc0', ['#ffffff']);
+    for (const tilt of [-0.5, 0.5]) add(new THREE.TorusGeometry(0.42, 0.06, 8, 24).rotateX(Math.PI / 2).rotateZ(tilt).translate(0, 0.05, 0), makeMaterial('#ffe45c'));
+  },
+  /** A bolt of lightning on both sides. */
+  turbo(add) {
+    addRocket(add, '#ffd21f', ['#ff3d2e']);
+    const bolt = new THREE.Shape([[0.1, 0.42], [-0.22, -0.04], [-0.03, -0.04], [-0.12, -0.4], [0.22, 0.1], [0.03, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+    add(new THREE.ExtrudeGeometry(bolt, { depth: 0.66, bevelEnabled: false }).translate(0, 0, -0.33), makeMaterial('#ff3d2e'));
   },
   paint(add) {
     add(new THREE.SphereGeometry(0.42, 18, 14), makeMaterial(THEME.items.paint, { roughness: 0.2 }));

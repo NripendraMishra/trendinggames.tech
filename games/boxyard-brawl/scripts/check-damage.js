@@ -4,6 +4,7 @@ import { createWorld, stepWorld } from '../src/world.js';
 import { WRECK } from '../src/fighter.js';
 import { FULL_HEALTH } from '../src/health.js';
 import { ITEMS } from '../src/items.js';
+import { launch } from '../src/flight.js';
 import { report, finish } from './report.js';
 
 const DT = 1 / 60;
@@ -30,7 +31,7 @@ function run(world, seconds, controlsAt = () => IDLE, onStep = () => {}) {
 const useOnce = (aim) => (step) => ({ ...IDLE, isUsing: step === 0, aim });
 
 function checkThrownDamage() {
-  for (const item of ['tyre', 'barrel', 'paint', 'magnet']) {
+  for (const item of ['tyre', 'boom', 'sky', 'flip', 'paint', 'magnet']) {
     const world = createDuel({ gap: 16, items: [item, null] });
     const [thrower, target] = world.fighters;
     run(world, 3, useOnce({ x: 0, z: 8 }));
@@ -40,17 +41,19 @@ function checkThrownDamage() {
     report(`a ${item} costs its target health`, isRight && lostBy(thrower) === 0, `${lost.toFixed(0)} of 100, thrower ${lostBy(thrower)}`);
   }
 
-  const edge = createDuel({ gap: 12, items: ['barrel', null] });
-  edge.fighters[1].car.x = 6; // beside the blast
-  run(edge, 2, useOnce({ x: -0.5, z: 6 }));
+  const edge = createDuel({ gap: 12 });
+  edge.thrown.push({ ...launch('boom', { x: 0, y: 0, z: 0 }, { x: 0, z: 9 }), owner: edge.fighters[0], isDone: true });
+  edge.fighters[1].car.z = 4.5; // beside the blast
+  run(edge, DT);
   const lost = lostBy(edge.fighters[1]);
   report('a far blast costs less', lost > 15 && lost < 35, `${lost.toFixed(0)}`);
 
-  const own = createDuel({ gap: 40, items: ['barrel', null] });
-  let fromZ = null;
-  run(own, 2, useOnce({ x: 0, z: -15 }), (events) => { fromZ = events.find(({ type }) => type === 'hurt')?.from.z ?? fromZ; });
+  const own = createWorld(arena, [{ x: 25, z: 22, yaw: Math.PI }]); // right in front of a container
+  own.boxes = [];
+  own.fighters[0].items = ['boom', null];
+  run(own, 1, useOnce({ x: 25, z: 9 }));
   const ownLost = lostBy(own.fighters[0]);
-  report('your own blast costs half', ownLost > 5 && ownLost <= 20 && fromZ > -20, `${ownLost.toFixed(0)}`);
+  report('your own blast costs half', ownLost > 5 && ownLost <= 20, `${ownLost.toFixed(0)}`);
 }
 
 function checkBumps() {

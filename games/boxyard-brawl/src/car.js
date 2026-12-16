@@ -37,6 +37,7 @@ const STEP_UP = 0.4; // metres of ledge the tyres climb
 const STICK = 0.25; // metres: a car on the ground follows small dips rather than hopping
 const TILT_RATE = 10;
 const MAX_TILT = 0.45;
+const LONGEST_MOVE = 0.6; // metres at once: a faster car goes in two moves, or it could jump through a thin wall
 
 const approach = (rate, dt) => 1 - Math.exp(-rate * dt);
 const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -241,9 +242,12 @@ export function stepCar(car, controls, arena, dt) {
 
   car.spin *= Math.exp(-SPIN_FADE * dt);
   car.yaw += (car.turnRate + car.spin) * dt;
-  car.x += car.vx * dt;
-  car.z += car.vz * dt;
-  hitWalls(car, arena);
+  const moves = Math.max(1, Math.ceil((Math.hypot(car.vx, car.vz) * dt) / LONGEST_MOVE));
+  for (let i = 0; i < moves; i++) {
+    car.x += (car.vx * dt) / moves;
+    car.z += (car.vz * dt) / moves;
+    hitWalls(car, arena);
+  }
   moveUpAndDown(car, arena, groundBefore, dt);
   tiltCar(car, arena, dt);
 }

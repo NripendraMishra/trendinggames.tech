@@ -7,12 +7,15 @@ import { createArena } from './arena.js';
 import { createWorld, othersOf } from './world.js';
 import { createMatch, isFighting, ranking, restartMatch, stepMatch } from './match.js';
 import { createNav } from './nav.js';
+import { createOnlineMatch } from './online-match.js';
+import { connect } from './connection.js';
 import { clearMind, controlBot, createBot } from './bot-brain.js';
 import { SKILLS, STAND_IN, TRAITS } from './bot-traits.js';
 import { isWrecked, rescueFighter } from './fighter.js';
 import { forwardSpeed, CAR } from './car.js';
+import { isHelpless } from './helpless.js';
 import { isThrown } from './items.js';
-import { autoTarget, helpAim, previewPath } from './aim.js';
+import { autoTarget, helpAim, lockOn, previewPath } from './aim.js';
 import { createChaseCamera, stepChaseCamera, shakeCamera } from './chase-camera.js';
 import { createShowCamera, stepGarageCamera, stepTitleCamera } from './show-camera.js';
 import { isTouch, listen, pressReset, readControls, readPointer, takeItemPresses, takeResetPress } from './input.js';
@@ -39,6 +42,7 @@ import { createTargetView } from './target-view.js';
 import { drawItemIcons } from './item-models.js';
 import { createHud } from './hud.js';
 import { createHealthHud } from './health-hud.js';
+import { createRocketWarning } from './rocket-warning.js';
 import { createCarLabels } from './car-labels.js';
 import { createMatchHud } from './match-hud.js';
 import { THEME } from './theme.js';
@@ -55,6 +59,7 @@ const WRECK_ORBIT = 0.08; // radians the camera keeps turning ahead: a slow walk
 const AIM_FAR = 60; // metres: the aim when the mouse points at the sky
 const SHAKE_SHARE = { full: 1, low: 0.4, off: 0 }; // the player's setting
 const RESULT_AFTER = 1.6; // seconds after the end: the last wreck is still worth a look
+const ONLINE_RESULT_FOR = 5; // seconds after the end of an online match
 const SHOW_AGAIN_AFTER = 4; // seconds after the end of a fight behind the menu
 const HINT_TIME = 16; // seconds the keys are shown in the very first match
 const SMOOTHED = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
@@ -66,15 +71,19 @@ const arena = createArena();
 const world = createWorld(arena, arena.starts.slice(0, 1 + TRAITS.length));
 const match = createMatch(world);
 const player = world.fighters[0];
+const onlineMatch = createOnlineMatch(match, (message) => connection?.send(message));
 let carsBefore = world.fighters.map(({ car }) => ({ ...car })); // the cars one simulation step ago
 const nav = createNav(arena);
 const drivers = [STAND_IN, ...TRAITS].map((trait, i) => createBot(world.fighters[i], trait, SKILLS[SHOW_LEVEL], nav, Math.random));
 const bots = drivers.slice(1); // without the one that drives the player's car behind the menu
 let mode = 'title'; // → 'playing' ⇄ 'paused'
+let connection = null; // to the server, while the player is online
+let isOnline = false; // is the match on the screen the server's?
+let wantsReset = false; // online: goes to the server with the next step
 let reward = null; // what the match brought, once it is over
 let hintLeft = 0; // seconds
 let hasNoShadows = false;
-let target = null; // the car that a phone's own aim goes for
+let target = null; // the car that a phone's own aim or a rocket goes for
 const showCamera = createShowCamera();
 let chaseCamera = createChaseCamera(player.car);
 
@@ -106,6 +115,7 @@ const targetView = createTargetView();
 const icons = drawItemIcons();
 const hud = createHud(icons);
 const healthHud = createHealthHud(player);
+const rocketWarning = createRocketWarning(world, player, sound.warn);
 const carLabels = createCarLabels(arena, camera, player, people);
 const matchHud = createMatchHud(match, player, people);
 const hudLayer = document.getElementById('hud');
@@ -157,6 +167,12 @@ function startOver(level) {
   for (const bot of drivers) bot.skill = SKILLS[level];
   drivers.forEach(clearMind);
   restartMatch(match);
+  isOnline = false;
+  clearScreen();
+}
+
+/** Nothing of the last match stays on the screen; the cars are on their first spots. */
+function clearScreen() {
   confetti.stop();
   matchHud.reset();
   reward = null;
@@ -190,6 +206,33 @@ function play(level) {
   matchStart(level);
 }
 
+function goOnline() {
+  connection = connect({ onMessage: hearServer, onClose: leaveOnline });
+  connection.send(['quick', 'Player', progress.paint]);
+}
+
+function hearServer(message) {
+  const [type, seat] = message;
+  if (type === 'start') playOnline(seat);
+  if (type === 's') onlineMatch.receive(message);
+}
+
+function playOnline(seat) {
+  onlineMatch.start(seat);
+  isOnline = true;
+  garage.hide();
+  clearScreen();
+  sound.restart();
+  enter('playing');
+  screens.set();
+}
+
+function leaveOnline() {
+  connection.hangUp();
+  connection = null;
+  if (isOnline) toTitle();
+}
+
 function restart() {
   play(progress.level);
 }
@@ -208,7 +251,7 @@ function toTitle(...then) {
 }
 
 function pause() {
-  if (mode !== 'playing' || match.phase === 'over') return;
+  if (mode !== 'playing' || match.phase === 'over' || isOnline) return; // online nobody waits
   enter('paused');
   screens.set('pause');
 }
@@ -295,11 +338,11 @@ function shakeFromStep() {
   if (hit && hit.strength > SHAKE.softest) knockView(hit.strength * SHAKE.perHit * (hit.isGlancing ? SHAKE.glancing : 1));
   if (landing > SHAKE.softest) knockView(landing * SHAKE.perLanding);
   for (const event of world.events) {
-    if (event.type === 'burst' && event.item === 'barrel') {
+    if (event.type === 'burst' && event.item === 'boom') {
       knockView(SHAKE.blast * Math.max(0, 1 - Math.hypot(event.x - x, event.z - z) / SHAKE.blastFades));
     }
     if (event.type === 'hurt' && event.fighter === player) knockView(SHAKE.hurtLeast + event.amount * SHAKE.perHealth);
-    if (event.type === 'wreck' && event.fighter === player) knockView(1);
+    if ((event.type === 'wreck' || event.type === 'crash') && event.fighter === player) knockView(1);
   }
 }
 
@@ -308,9 +351,9 @@ function everyonesControls(playerControls) {
 }
 
 /** New cars stand somewhere else: nothing may glide there from the wreck. */
-function noticeNewCars() {
-  for (const { type, fighter } of world.events) {
-    if (type !== 'return') continue;
+function noticeNewCars(moved) {
+  const returned = world.events.filter(({ type }) => type === 'return').map(({ fighter }) => fighter);
+  for (const fighter of isOnline ? moved : returned) {
     carsBefore[fighter.id] = { ...fighter.car };
     if (fighter === player) chaseCamera = createChaseCamera(player.car);
   }
@@ -319,24 +362,27 @@ function noticeNewCars() {
 /** The player's own big moments, and the end. */
 function noticeMoments() {
   for (const event of match.events) {
-    if (event.type === 'wrecked' && event.isPoint && event.by === player) slowMotion.start();
+    if (event.type === 'wrecked' && event.isPoint && event.by === player && !isOnline) slowMotion.start(); // online the clock is everyone's
     if (event.type !== 'phase' || event.phase !== 'over') continue;
-    finishMatch();
+    if (!isOnline) finishMatch();
     if (match.winner === player) confetti.start();
   }
 }
 
 function simulate() {
+  const moved = isOnline ? onlineMatch.catchUp(DT) : [];
   carsBefore = world.fighters.map(({ car }) => ({ ...car }));
   if (mode === 'title') {
     stepMatch(match, () => drivers.map((bot) => controlBot(bot, drivers, world, DT)), DT);
   } else {
-    const playerControls = { ...readControls(), ...takeItemPresses(), aim: aimedSpot() }; // read in every phase: a click before GO is no throw
-    stepMatch(match, () => everyonesControls(playerControls), DT);
+    const playerControls = { ...readControls(), ...takeItemPresses(), aim: aimedSpot(), isResetting: wantsReset }; // read in every phase: a click before GO is no throw
+    wantsReset = false;
+    if (isOnline) onlineMatch.step(playerControls, DT);
+    else stepMatch(match, () => everyonesControls(playerControls), DT);
     showOnPage();
   }
   effects.notice(world.events);
-  noticeNewCars();
+  noticeNewCars(moved);
   world.fighters.forEach(({ car }, i) => { if (car.landing > 0) fighterViews[i].land(car.landing); });
 }
 
@@ -353,9 +399,14 @@ function showOnPage() {
 /** A car between its last two steps, so it moves evenly on a 144 Hz screen too. */
 function poseBetweenSteps(i, share) {
   const { car } = world.fighters[i];
-  const pose = { ...car };
+  const pose = { ...car, boostTime: world.fighters[i].dash ? 1 : car.boostTime }; // a dash looks like a boost
   for (const key of SMOOTHED) pose[key] = carsBefore[i][key] + (car[key] - carsBefore[i][key]) * share;
+  if (isOnline) addGlide(pose, onlineMatch.glideOf(world.fighters[i]));
   return pose;
+}
+
+function addGlide(pose, glide) {
+  for (const key of SMOOTHED) pose[key] += glide[key];
 }
 
 function placeSun(pose) {
@@ -386,17 +437,18 @@ function placeCamera(view) {
 function showAim(pose, dt) {
   const [item] = player.items;
   target = null;
-  if (!isThrown(item)) {
+  if (!isThrown(item) || isHelpless(player)) {
     aimView.hide();
     targetView.show(null);
     return;
   }
   const others = othersOf(world, player);
   const aim = aimedSpot();
-  target = aim ? null : autoTarget(arena, item, pose, others)?.car;
+  const locked = lockOn(arena, item, pose, others, aim);
+  target = aim ? locked : autoTarget(arena, item, pose, others)?.car;
   targetView.show(target, dt);
   const spot = helpAim(arena, item, pose, others, aim);
-  aimView.show(item, previewPath(arena, item, pose, spot), dt);
+  aimView.show(item, previewPath(arena, item, pose, spot, locked), dt);
 }
 
 /** 0 up to near top speed, 1 in a boost. */
@@ -427,6 +479,7 @@ function drawMatch(poses, dt) {
   showAim(pose, dt);
   hud.show(player);
   healthHud.show(chaseCamera.yaw, dt);
+  rocketWarning.show(chaseCamera.yaw, dt);
   matchHud.show(dt);
   carLabels.show(world.fighters, poses, dt, target);
   hintLeft -= dt;
@@ -450,6 +503,7 @@ function drawBehindMenu(poses, dt) {
 
 applySettings();
 toTitle();
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('online')) goOnline(); // until step 8C brings the button
 renderer.compile(scene, camera); // hidden things too: the first blast or dent must not make the game stutter
 
 let lastTime = performance.now();
@@ -459,6 +513,7 @@ renderer.setAnimationLoop((now) => {
   lastTime = now;
   sharpness.step(realTime);
   const dt = mode === 'paused' ? 0 : slowMotion.step(Math.min(LONGEST_FRAME, realTime));
+  if (isOnline) onlineMatch.fadeGlides(dt);
   if (takeResetPress()) resetIfStuck();
   for (unsimulated += dt; unsimulated >= DT; unsimulated -= DT) simulate();
   if (match.phase === 'over') leaveOldMatch();
@@ -466,12 +521,20 @@ renderer.setAnimationLoop((now) => {
 });
 
 function resetIfStuck() {
+  if (isOnline) {
+    wantsReset = true;
+    return;
+  }
   if (!isFighting(match) || !rescueFighter(player, arena)) return;
   carsBefore[0] = { ...player.car };
   chaseCamera = createChaseCamera(player.car);
 }
 
 function leaveOldMatch() {
+  if (isOnline) {
+    if (match.time > ONLINE_RESULT_FOR) leaveOnline();
+    return;
+  }
   if (mode === 'title' && match.time > SHOW_AGAIN_AFTER) startShow();
   if (mode === 'playing' && match.time > RESULT_AFTER && !screens.current()) showResult();
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { damageLevel } from './car-damage.js';
 import { createCarView } from './car-view.js';
+import { flipAngle } from './helpless.js';
 import { THEME } from './theme.js';
 
 const SHIELD_WARNING = 1.2; // seconds left from which the bubble blinks
@@ -70,7 +71,7 @@ export function createFighterView(fighter, colours, name) {
     show(pose, dt) {
       time += dt;
       carView.showDamage(damageLevel(fighter));
-      carView.show(pose, dt);
+      carView.show(pose, dt, flipAngle(fighter.flipTime));
       carView.group.visible = fighter.safeTime <= 0 || Math.sin(time * 30) > -0.3; // a new car flickers while it is safe
       const isBlinking = fighter.shieldTime < SHIELD_WARNING && Math.sin(time * 25) < 0;
       shield.visible = fighter.shieldTime > 0 && !isBlinking;

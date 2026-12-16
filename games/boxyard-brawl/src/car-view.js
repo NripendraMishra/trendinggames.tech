@@ -14,6 +14,7 @@ const WEIGHT = { lean: 0.0052, maxLean: 0.2, dive: 0.0055, maxDive: 0.1, landing
 const DRIFT_COUNTER_STEER = 0.55; // radians the front wheels point back along the slide
 
 const BUMPER = { hinge: 0.8, hangs: 0.24, rattle: 0.07 }; // metres from the middle; radians
+const MIDDLE = 0.85; // metres over the wheels: what a car rolls round in a flip
 const WRECK_SINK = 0.3; // metres the body drops with its wheels gone
 
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
@@ -162,11 +163,12 @@ export function createCarView(colours, name) {
       bumper.visible = level !== DAMAGE.wreck;
       wheels.forEach((wheel, i) => { wheel.visible = level !== DAMAGE.wreck || i === 0; }); // the others fly off
     },
-    /** pose: the car as it stands in this frame, between two simulation steps. */
-    show(pose, dt) {
+    /** pose: the car as it stands in this frame, between two simulation steps. flip: radians it is rolled over. */
+    show(pose, dt, flip) {
       const speed = forwardSpeed(pose);
-      group.position.set(pose.x, pose.y, pose.z);
-      group.rotation.set(pose.pitch, pose.yaw, pose.roll);
+      const aside = Math.sin(flip) * MIDDLE;
+      group.position.set(pose.x + Math.cos(pose.yaw) * aside, pose.y + (1 - Math.cos(flip)) * MIDDLE, pose.z - Math.sin(pose.yaw) * aside);
+      group.rotation.set(pose.pitch, pose.yaw, pose.roll + flip);
       moveBody(pose, speed, dt);
       burn(pose, dt);
       wheels.forEach((wheel, i) => {

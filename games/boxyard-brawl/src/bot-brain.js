@@ -1,6 +1,7 @@
 // Where a bot wants to go and whom it is after. Each plan below is tried in turn; the first that makes sense wins.
 // It knows only what its eyes have seen (bot-eyes.js).
 import { isWrecked } from './fighter.js';
+import { isHelpless } from './helpless.js';
 import { isThrown } from './items.js';
 import { returnTime } from './world.js';
 import { canSeeSpot, look } from './bot-eyes.js';
@@ -193,6 +194,7 @@ export function controlBot(bot, bots, world, dt) {
     clearMind(bot);
     return IDLE;
   }
+  if (isHelpless(bot.fighter)) return IDLE;
   bot.throwsIn -= dt;
   bot.hidesFor -= dt;
   bot.thinksIn -= dt;

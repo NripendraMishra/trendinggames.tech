@@ -11,10 +11,11 @@ export const THEME = {
   graffiti: [['#ffd23f', '#ff3d6e'], ['#ff4fa3', '#ffe45c'], ['#ff3d2e', '#ffe45c'], ['#35d0ff', '#8dff3a'], ['#35d0ff', '#ff4fa3']],
   ramp: '#ffcf1f', rampStripe: '#2b2f45', rampBody: '#ff6a2b',
   smoke: '#ffffff', driftSparks: ['#35c8ff', '#ff7a18'], hitSparks: ['#fff3a0', '#ffc928', '#ff8a1f'], boostFlame: ['#ff8a1f', '#fff2a0'], trail: ['#fff2a0', '#ff8a1f', '#ff4b2a', '#35c8ff'],
-  items: { tyre: '#3fd0ff', magnet: '#ff3d6e', barrel: '#ff8a1f', paint: '#b45cff', nitro: '#2563ff', shield: '#3df08a', repair: '#ff9ec7', jackpot: '#ffd23f' },
+  items: { tyre: '#3fd0ff', magnet: '#ff3d6e', rocket: '#ff8a1f', boom: '#ff8a1f', sky: '#8ff5ff', flip: '#ff6fe0', turbo: '#ffe22e', paint: '#b45cff', nitro: '#2563ff', shield: '#3df08a', repair: '#ff9ec7', jackpot: '#ffd23f' },
   paints: ['#ff4fa3', '#35d0ff', '#8dff3a', '#ffb31f', '#a25cff'],
   // letters, burst behind them
-  words: { 'BOOM!': ['#ffe45c', '#ff3d2e'], 'POW!': ['#ffffff', '#ff8a1f'], 'ZAP!': ['#ffe45c', '#b43cff'], 'SPLAT!': ['#ffffff', '#1fc8a0'], 'CRASH!': ['#ff4b4b', '#ffe45c'], 'BLOCK!': ['#ffffff', '#12b85c'] },
+  words: { 'BOOM!': ['#ffe45c', '#ff3d2e'], 'POW!': ['#ffffff', '#ff8a1f'], 'ZAP!': ['#ffe45c', '#b43cff'], 'SPLAT!': ['#ffffff', '#1fc8a0'], 'CRASH!': ['#ff4b4b', '#ffe45c'], 'BLOCK!': ['#ffffff', '#12b85c'],
+    'WHEEE!': ['#ffffff', '#17b4e8'], 'FLIP!': ['#ffffff', '#e83cc0'], 'TURBO!': ['#ff3d2e', '#ffe22e'] },
   blast: ['#fff3a0', '#ffb31f', '#ff6a2b', '#4a4658'], shield: '#6dffb0', magnetBeam: '#ff3d6e',
   healing: ['#2fe07a', '#b8ffd4'], soot: '#1d1a22', bareMetal: '#aab2c4',
   // the player's colours in the garage, in the order they open (progress.js); none looks like a rival's

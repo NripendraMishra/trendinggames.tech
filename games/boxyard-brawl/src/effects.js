@@ -6,6 +6,7 @@ import { createComicWords } from './comic-words.js';
 import { createDamageEffects } from './damage-effects.js';
 import { createFightEffects } from './fight-effects.js';
 import { createGlow } from './glow.js';
+import { createRocketTrail } from './rocket-trail.js';
 import { isWrecked } from './fighter.js';
 import { ITEMS } from './items.js';
 import { THEME } from './theme.js';
@@ -15,12 +16,13 @@ const above = ({ x, y, z }, height) => ({ x, y: y + height, z });
 export function createEffects(world, camera, paintOf) {
   const glow = createGlow();
   const carEffects = world.fighters.map(createCarEffects);
-  const fightEffects = createFightEffects(glow);
+  const fightEffects = createFightEffects(world.arena, glow);
   const damageEffects = createDamageEffects(paintOf);
   const words = createComicWords(camera);
   const trail = createBoostTrail();
+  const rocketTrail = createRocketTrail();
   const group = new THREE.Group();
-  group.add(...carEffects.map((effects) => effects.group), fightEffects.group, damageEffects.group, words.group, trail.mesh, glow.points);
+  group.add(...carEffects.map((effects) => effects.group), fightEffects.group, damageEffects.group, words.group, trail.mesh, rocketTrail.mesh, glow.points);
   let time = 0;
 
   /** The things that shine for as long as they are there. */
@@ -45,6 +47,7 @@ export function createEffects(world, camera, paintOf) {
     notice(events) {
       world.fighters.forEach(({ car }, i) => carEffects[i].notice(car));
       for (const watcher of [fightEffects, damageEffects, words]) watcher.notice(events);
+      rocketTrail.notice(world.thrown);
     },
     step(poses, dt) {
       time += dt;
@@ -53,6 +56,7 @@ export function createEffects(world, camera, paintOf) {
       damageEffects.step(world.fighters, dt);
       words.step(dt);
       trail.step(world.fighters, dt);
+      rocketTrail.step(dt);
       lightUp(poses);
       glow.step(dt);
     },

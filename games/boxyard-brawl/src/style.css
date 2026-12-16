@@ -24,6 +24,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #4db8ff; fon
 .number.own { color: #ff5a5a; }
 #arrows i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
 #arrows i::before { content: ""; position: absolute; inset: -38vmin; border-radius: 50%; background: conic-gradient(from -24deg, #ff2d2d00, #ff2d2d 14deg, #ff2d2d 34deg, #ff2d2d00 48deg, #0000 0); mask: radial-gradient(closest-side, #0000 91%, #000 92%); }
+#rocket-warning { position: fixed; inset: 0; pointer-events: none; color: #ffe45c; animation: alarm 0.16s infinite alternate; }
+#rocket-warning b { position: absolute; left: 0; right: 0; bottom: 25vh; text-align: center; font-size: 46px; font-weight: 900; -webkit-text-stroke: 9px #1b2240; paint-order: stroke fill; }
+#rocket-warning i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#rocket-warning i::before { content: ""; position: absolute; left: -26px; top: -33vmin; border: 26px solid transparent; border-top: 0; border-bottom: 40px solid currentColor; filter: drop-shadow(0 0 3px #1b2240) drop-shadow(0 0 2px #1b2240); }
+@keyframes alarm { to { color: #ff5a1f; } }
+.slot { position: relative; }
+.slot:not([data-name=""])::before { content: attr(data-name); position: absolute; left: -20px; right: -20px; top: -13px; text-align: center; color: #fff; font-size: 15px; font-weight: 900; -webkit-text-stroke: 4px #1b2240; paint-order: stroke fill; }
 #wrecked { position: fixed; left: 0; right: 0; top: 17vh; text-align: center; color: #ff4a3d; font-size: 76px; font-weight: 900; -webkit-text-stroke: 10px #1b2240; paint-order: stroke fill; pointer-events: none; animation: pop 0.25s ease-out; }
 #wrecked span { display: block; color: #fff; font-size: 26px; -webkit-text-stroke-width: 6px; }
 [hidden] { display: none !important; }

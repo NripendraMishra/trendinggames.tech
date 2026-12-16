@@ -5,12 +5,12 @@ import { CAR, forwardSpeed } from '../src/car.js';
 import { findBlockers, clearShare } from '../src/collisions.js';
 import { autoTarget, helpAim, previewPath } from '../src/aim.js';
 import { launch, stepFlight } from '../src/flight.js';
-import { ITEMS } from '../src/items.js';
+import { isRocket, isThrown, ITEMS } from '../src/items.js';
 import { readStick } from '../src/stick.js';
 import { report, finish } from './report.js';
 
 const DT = 1 / 60;
-const THROWN = ['tyre', 'magnet', 'barrel', 'paint'];
+const THROWN = Object.keys(ITEMS).filter(isThrown);
 const arena = createArena();
 const IDLE = { throttle: 0, steer: 0, isDrifting: false };
 
@@ -47,7 +47,7 @@ function checkBoxes() {
   const spot = arena.boxes[0];
   const world = createWorld(arena, [{ x: spot.x, z: spot.z, yaw: 0 }]);
   run(world, DT);
-  const isTaken = world.fighters[0].items[0] === spot.item && world.boxes[0].waits > 0;
+  const isTaken = isRocket(world.fighters[0].items[0]) && world.boxes[0].waits > 0;
   world.fighters[0].car.x = 0;
   run(world, BOX.returnsAfter - 0.1);
   const isStillAway = world.boxes[0].waits > 0;
@@ -68,10 +68,10 @@ function checkHits() {
   });
   report('a tyre knocks a car', fastest > 8, `${fastest.toFixed(0)} m/s`);
 
-  const barrel = createDuel('barrel');
+  const boom = createDuel('boom');
   let highest = 0;
-  run(barrel, 2.7, useOnce({ x: 1, z: 6 }), () => { highest = Math.max(highest, barrel.fighters[1].car.y); });
-  report('a barrel throws a car up', highest > 0.6, `${highest.toFixed(1)} m`);
+  run(boom, 2.7, useOnce({ x: 1, z: 6 }), () => { highest = Math.max(highest, boom.fighters[1].car.y); });
+  report('a boom rocket throws a car up', highest > 0.6, `${highest.toFixed(1)} m`);
 
   const paint = createDuel('paint');
   run(paint, 1.8, useOnce({ x: 0, z: 6 }));
@@ -106,8 +106,8 @@ function checkSelfItems() {
 
 function checkFlights() {
   // a container stands between these two spots
-  const over = previewPath(arena, 'barrel', { x: 25, y: 0, z: 25 }, { x: 25, y: 0, z: 9 }).at(-1);
-  report('a barrel clears a container', Math.hypot(over.x - 25, over.z - 9) < 1.5, `lands at z ${over.z.toFixed(1)}, aimed at 9`);
+  const over = previewPath(arena, 'paint', { x: 25, y: 0, z: 25 }, { x: 25, y: 0, z: 9 }).at(-1);
+  report('a paint bomb clears a container', Math.hypot(over.x - 25, over.z - 9) < 1.5, `lands at z ${over.z.toFixed(1)}, aimed at 9`);
 
   const random = createRandom(11);
   const randomSpot = () => ({ x: (random() - 0.5) * (YARD_HALF * 2 - 8), y: 0, z: (random() - 0.5) * (YARD_HALF * 2 - 8) });
@@ -200,7 +200,7 @@ function checkAutoAim() {
   report('the own aim leaves a car behind alone', picks(openYard, [behind]) === undefined, 'nothing picked');
 
   const [near, hidden] = [{ ...still, x: 25, z: 25, yaw: Math.PI }, { ...still, x: 25, z: 9 }]; // a container between them
-  report('the own aim does not give away a hiding car', autoTarget(arena, 'barrel', near, [hidden]) === null, 'nothing picked');
+  report('the own aim does not give away a hiding car', autoTarget(arena, 'paint', near, [hidden]) === null, 'nothing picked');
 
   let backwards = 0;
   let hits = 0;
@@ -260,7 +260,7 @@ function checkChaos() {
     for (const { type } of world.events) counts[type] = (counts[type] ?? 0) + 1;
     for (const { car, health } of world.fighters) {
       if (!(health >= 0 && health <= 100)) badSteps++;
-      const isInside = Math.abs(car.x) < YARD_HALF && Math.abs(car.z) < YARD_HALF && car.y >= 0 && car.y < 12;
+      const isInside = Math.abs(car.x) < YARD_HALF && Math.abs(car.z) < YARD_HALF && car.y >= 0 && car.y < 14;
       const isBuried = findBlockers(arena, { x: car.x, y: car.y, z: car.z, radius: 0.2, height: CAR.height, stepUp: 0.4 }).length > 0;
       if (!isInside || isBuried) badSteps++;
     }
