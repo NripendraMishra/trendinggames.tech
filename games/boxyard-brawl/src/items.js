@@ -14,7 +14,7 @@ export const ITEMS = {
   turbo: { ...ROCKET, damage: 10, crashDamage: 30 },
   nitro: { use: 'self', boostTime: 2 },
   shield: { use: 'self', shieldTime: 5 },
-  repair: { use: 'self', heal: 50, healTime: 3, returnsAfter: 30 }, // a rare box, or nobody would ever be wrecked
+  repair: { use: 'self', heal: 50, healTime: 3 },
 };
 
 export const ROCKETS = ['boom', 'sky', 'flip', 'turbo'];
@@ -27,6 +27,12 @@ export function openBox(box, random) {
   if (box === 'jackpot') return [pickRocket(), 'magnet'];
   return [box];
 }
+
+const RETURNS_AFTER = { rocket: 6, repair: 30 }; // a kit is rare, or nobody would ever be wrecked
+const USUALLY_AFTER = 8;
+
+/** Seconds until a box that was taken is full again. */
+export const returnTime = (box) => RETURNS_AFTER[box] ?? USUALLY_AFTER;
 
 /** Also for what is written on a box. */
 export const isThrown = (item) => item === 'rocket' || item === 'jackpot' || (Boolean(item) && ITEMS[item].use !== 'self');

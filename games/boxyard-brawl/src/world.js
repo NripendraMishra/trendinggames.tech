@@ -7,10 +7,9 @@ import { hasCrashed, isHelpless } from './helpless.js';
 import { isTouching, strike, burst, bumpAll, crash } from './hits.js';
 import { launch, stepFlight } from './flight.js';
 import { helpAim, lockOn } from './aim.js';
-import { ITEMS, openBox } from './items.js';
+import { ITEMS, openBox, returnTime } from './items.js';
 
-export const BOX = { reach: 2, returnsAfter: 8 }; // metres, seconds
-export const returnTime = (item) => ITEMS[item]?.returnsAfter ?? BOX.returnsAfter;
+const BOX_REACH = 2; // metres
 const WRECK_DRAG = 3; // per second: without its wheels a wreck scrapes to a halt
 export const IDLE = { throttle: 0, steer: 0, isDrifting: false };
 
@@ -116,7 +115,7 @@ function driveFighter(world, fighter, controls, dt) {
   if (controls.isUsing) useItem(world, fighter, controls);
 }
 
-const isAtBox = (car, box) => Math.hypot(car.x - box.x, car.z - box.z) < BOX.reach && Math.abs(car.y - box.y) < CAR.height;
+const isAtBox = (car, box) => Math.hypot(car.x - box.x, car.z - box.z) < BOX_REACH && Math.abs(car.y - box.y) < CAR.height;
 
 function stepBoxes(world, dt) {
   for (const box of world.boxes) {

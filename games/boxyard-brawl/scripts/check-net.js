@@ -22,6 +22,7 @@ const LINES = [ // there and back, in milliseconds
   { name: 'phone', delay: 140, jitter: 50 },
   { name: 'bad', delay: 300, jitter: 120 },
 ];
+const LEAP = 0.7; // metres in one step beyond what the car's own speed explains, as a turbo rocket makes it three times as fast
 const arena = createArena();
 const nav = createNav(arena);
 
@@ -45,6 +46,7 @@ function createPipe({ delay, jitter }, random, deliver) {
 }
 
 const spotOf = (car, glide) => ({ x: car.x + glide.x, y: car.y + glide.y, z: car.z + glide.z });
+const speedOf = ({ vx, vy, vz }) => Math.hypot(vx, vy, vz);
 const between = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** A page with a bot's brain at the keys. pace: how fast its clock runs. */
@@ -72,7 +74,7 @@ function createPage(line, random, pace) {
   };
 
   function step() {
-    const shown = world.fighters.map((fighter) => ({ ...spotOf(fighter.car, online.glideOf(fighter)), isWrecked: isWrecked(fighter) }));
+    const shown = world.fighters.map((fighter) => ({ ...spotOf(fighter.car, online.glideOf(fighter)), isWrecked: isWrecked(fighter), speed: speedOf(fighter.car) }));
     const before = world.fighters.map((fighter) => ({ ...online.glideOf(fighter) }));
     const jumped = online.catchUp(DT);
     world.fighters.forEach((fighter, i) => {
@@ -84,7 +86,8 @@ function createPage(line, random, pace) {
     page.steps++;
     world.fighters.forEach((fighter, i) => {
       const leap = between(shown[i], spotOf(fighter.car, online.glideOf(fighter)));
-      if (leap > 1.2 && !jumped.includes(fighter) && isFighting(match)) page.leaps++; // twice what the fastest car does
+      const driven = Math.max(shown[i].speed, speedOf(fighter.car)) * DT;
+      if (leap > driven + LEAP && !jumped.includes(fighter) && isFighting(match)) page.leaps++;
       if (jumped.includes(fighter) && !shown[i].isWrecked) page.moved.push(between(shown[i], fighter.car));
     });
     for (const event of match.events) {

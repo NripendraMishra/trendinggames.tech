@@ -2,8 +2,7 @@
 // It knows only what its eyes have seen (bot-eyes.js).
 import { isWrecked } from './fighter.js';
 import { isHelpless } from './helpless.js';
-import { isThrown } from './items.js';
-import { returnTime } from './world.js';
+import { isThrown, returnTime } from './items.js';
 import { canSeeSpot, look } from './bot-eyes.js';
 import { createDriver, driveTo } from './bot-driver.js';
 import { useItems } from './bot-hands.js';

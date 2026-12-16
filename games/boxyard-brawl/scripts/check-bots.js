@@ -29,7 +29,7 @@ function createRandom(seed) {
 /** skills: one for each car. onStep(match, bots) after every step. */
 function playMatch(seed, skills, onStep = () => {}) {
   const random = createRandom(seed * 7919 + 13);
-  const match = createMatch(createWorld(arena, arena.starts.slice(0, CAST.length)));
+  const match = createMatch(createWorld(arena, arena.starts.slice(0, CAST.length), random));
   const { world } = match;
   const bots = world.fighters.map((fighter, i) => createBot(fighter, CAST[i], SKILLS[skills[i]], nav, random));
   let seconds = 0;

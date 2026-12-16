@@ -1,12 +1,13 @@
 // npm run check-fight: proves the power-ups without a browser: boxes, throws, hits, the shield and the aim line.
 import { createArena, YARD_HALF } from '../src/arena.js';
-import { createWorld, stepWorld, BOX } from '../src/world.js';
+import { createWorld, stepWorld } from '../src/world.js';
 import { CAR, forwardSpeed } from '../src/car.js';
 import { findBlockers, clearShare } from '../src/collisions.js';
 import { autoTarget, helpAim, previewPath } from '../src/aim.js';
 import { launch, stepFlight } from '../src/flight.js';
-import { isRocket, isThrown, ITEMS } from '../src/items.js';
+import { isRocket, isThrown, ITEMS, returnTime } from '../src/items.js';
 import { readStick } from '../src/stick.js';
+import { createNav } from '../src/nav.js';
 import { report, finish } from './report.js';
 
 const DT = 1 / 60;
@@ -49,10 +50,17 @@ function checkBoxes() {
   run(world, DT);
   const isTaken = isRocket(world.fighters[0].items[0]) && world.boxes[0].waits > 0;
   world.fighters[0].car.x = 0;
-  run(world, BOX.returnsAfter - 0.1);
+  run(world, returnTime('rocket') - 0.1);
   const isStillAway = world.boxes[0].waits > 0;
   run(world, 0.2);
-  report('a box is taken and comes back', isTaken && isStillAway && world.boxes[0].waits === 0, `after ${BOX.returnsAfter} s`);
+  report('a box is taken and comes back', isTaken && isStillAway && world.boxes[0].waits === 0, `a rocket after ${returnTime('rocket')} s`);
+
+  const rockets = arena.boxes.filter(({ y, item }) => y === 0 && item === 'rocket');
+  const toRocket = (spot) => Math.min(...rockets.map(({ x, z }) => Math.hypot(x - spot.x, z - spot.z)));
+  const farthest = Math.max(...createNav(arena).freeSpots.map(toRocket));
+  const fromStarts = arena.starts.map(toRocket);
+  report('a rocket is near wherever you are', rockets.length === 10 && farthest < 55, `${rockets.length} on the ground, ${farthest.toFixed(0)} m at most`);
+  report('no start spot is nearer to a rocket', Math.max(...fromStarts) - Math.min(...fromStarts) < 2, `${Math.max(...fromStarts).toFixed(0)} m`);
 
   const jump = createWorld(arena, [{ x: 2, z: -18, yaw: 0 }]);
   run(jump, 4, () => ({ ...IDLE, throttle: 1 }));

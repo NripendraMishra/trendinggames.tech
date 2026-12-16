@@ -156,6 +156,7 @@ function checkDriving() {
   const { world } = bout.match;
   const [{ car }] = world.fighters;
   const [fighter] = world.fighters;
+  world.boxes = []; // so that no bot finds a rocket for this car
   fighter.items = ['tyre', 'shield'];
   let number = 1;
   const say = (...rows) => {
