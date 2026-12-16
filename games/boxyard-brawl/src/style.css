@@ -186,6 +186,8 @@ body.touch #news p { font-size: 13px; }
 body.touch #news p:nth-child(n + 3) { display: none; }
 body.touch #keys { bottom: auto; top: calc(var(--top) + 54px); font-size: 14px; padding: 7px 14px; }
 
+#line-notice { position: fixed; left: 50%; top: 26vh; transform: translateX(-50%); padding: 10px 20px; border-radius: 14px; background: rgba(20, 30, 60, 0.88); color: #fff; font-size: 18px; font-weight: 800; text-align: center; pointer-events: none; }
+
 #turn-phone { display: none; }
 @media (orientation: portrait) and (pointer: coarse) {
   #turn-phone { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: #2f6bff; color: #fff; font-size: 24px; font-weight: 900; }

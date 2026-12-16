@@ -11,11 +11,11 @@ const REASONS = {
   code: 'There is no room with this code. Ask your friend for a new one.',
   full: 'This room is full: five players at most.',
   unreachable: 'The online server does not answer. Try again, or play against the bots.',
-  lost: 'The connection was lost. Try again.',
+  lost: 'The connection was lost, and your seat with it. Try again.',
   invited: 'A friend has invited you! Choose your name, then press JOIN.',
   short: `A code has ${CODE_LENGTH} letters.`,
 };
-const WHERE = { [AT.ready]: '', [AT.playing]: 'still playing', [AT.result]: 'at the result' };
+const WHERE = { [AT.ready]: '', [AT.playing]: 'still playing', [AT.result]: 'at the result', [AT.away]: 'connection lost' };
 const COPIED_FOR = 2000; // milliseconds
 const BOTS = 'Bots take the free seats.';
 

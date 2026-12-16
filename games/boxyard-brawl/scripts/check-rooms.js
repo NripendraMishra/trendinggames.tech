@@ -1,10 +1,10 @@
 // npm run check-rooms: the online server. First its rooms without a network: who meets whom, whole matches with
 // players and bots, leaving, playing again. Then the real server, with pages that behave and pages that don't.
 import WebSocket from 'ws';
-import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, quickMatch, startByHost, stepRooms } from '../server/rooms.js';
+import { askAgain, comeBack, createLobby, createPrivate, findPlayer, joinByCode, leaveRoom, loseLine, quickMatch, startByHost, stepRooms } from '../server/rooms.js';
 import { drive } from '../server/bout.js';
 import { startServer } from '../server/index.js';
-import { AT, cleanName, cleanPaint, PATH, QUICK_WAIT, readInputs } from '../src/protocol.js';
+import { AT, AWAY_LIMIT, cleanName, cleanPaint, PATH, QUICK_WAIT, readInputs } from '../src/protocol.js';
 import { MATCH } from '../src/match.js';
 import { report, finish } from './report.js';
 
@@ -18,7 +18,7 @@ function createRandom(seed) {
 }
 
 /** A page without a network: keeps every message it gets. */
-const fakePlayer = (name, paint = 0) => ({ room: null, name, paint, got: [], send(message) { this.got.push(message); } });
+const fakePlayer = (name, paint = 0) => ({ room: null, name, paint, key: `key of ${name}`, got: [], send(message) { this.got.push(message); } });
 const last = ({ got }, type) => got.findLast((message) => message[0] === type);
 const count = ({ got }, type) => got.filter((message) => message[0] === type).length;
 const codeOf = (player) => last(player, 'room')[3];
@@ -174,8 +174,8 @@ function checkDriving() {
   const speed = Math.hypot(car.vx, car.vz);
   run(lobby, 0.3);
   const isDrivingOn = Math.hypot(car.vx, car.vz) > speed;
-  run(lobby, 4);
-  report('a gap in the line is bridged', speed > 8 && isDrivingOn && Math.hypot(car.vx, car.vz) < 5, 'the car drives on for half a second, then rolls out');
+  run(lobby, 2.5);
+  report('a gap in the line is bridged', speed > 8 && isDrivingOn && Math.hypot(car.vx, car.vz) < speed / 2, 'the car drives on for half a second, then rolls out');
 
   say(row(0, SWAP));
   run(lobby, DT);
@@ -268,6 +268,111 @@ function checkLeaving() {
   report('a full server says so', last(late, 'no')?.[1] === 'server' && late.room === null, 'it opens no more rooms than it may');
 }
 
+/** Lines that break, for a moment or for good. */
+function checkBrokenLines() {
+  const lobby = newLobby();
+  const [ann, bob] = startedMatch(lobby, 'Ann', 'Bob');
+  const { room } = ann;
+  const { match, seats } = room.bout;
+  match.scores[0] = 2;
+  const { car } = match.world.fighters[0];
+  drive(room.bout, ann, readInputs([1, row(1)]));
+  run(lobby, DT);
+  loseLine(ann);
+  run(lobby, 2.5);
+  const isWaitedFor = !seats[0].isStoodIn;
+  run(lobby, 3);
+  const from = { x: car.x, z: car.z };
+  run(lobby, 5);
+  const isDriven = seats[0].isStoodIn && Math.hypot(car.x - from.x, car.z - from.z) > 3;
+  report('a bot stands in for a lost player', isWaitedFor && isDriven && count(bob, 'who') === 0, 'after 3 s, under the player’s name');
+
+  const isFound = findPlayer(lobby, ann.key) === ann && !findPlayer(lobby, 'other') && !findPlayer(lobby, undefined);
+  comeBack(ann);
+  run(lobby, 1);
+  const isStillBot = last(ann, 's')[4] === 1;
+  drive(room.bout, ann, readInputs([2, row(1)]));
+  run(lobby, 0.1);
+  const isOwn = last(ann, 's')[4] === 0 && !seats[0].isStoodIn;
+  const types = ann.got.slice(ann.got.findIndex(([type]) => type === 'back')).map(([type]) => type);
+  report('back in the same car with the same points', isFound && isStillBot && isOwn && types[1] === 'start' && match.scores[0] === 2, 'the first touch takes the wheel');
+
+  loseLine(ann);
+  run(lobby, AWAY_LIMIT - 1);
+  const isKept = count(bob, 'who') === 0 && ann.room === room;
+  run(lobby, 1.1);
+  report('too late: the seat is gone', isKept && count(bob, 'who') === 1 && !findPlayer(lobby, ann.key) && last(bob, 'who')[1][0][2] === 1, `after ${AWAY_LIMIT} s a bot has it for good`);
+
+  loseLine(bob);
+  run(lobby, 30);
+  comeBack(bob);
+  run(lobby, 1);
+  const isOn = bob.room === room && last(bob, 's')[2] !== undefined;
+  loseLine(bob);
+  run(lobby, AWAY_LIMIT + 0.1);
+  report('all gone at once: the match waits, then closes', isOn && lobby.rooms.size === 0, 'no room is left over');
+
+  const [cat, dan] = startedMatch(lobby, 'Cat', 'Dan');
+  const theirs = cat.room;
+  theirs.bout.match.time = 4; // seconds left
+  theirs.bout.match.scores[0] = 9;
+  loseLine(cat);
+  runToEnd(lobby, theirs);
+  const before = cat.got.length;
+  comeBack(cat);
+  const missed = cat.got.slice(before).map(([type]) => type).join();
+  report('the end is told to who missed it', missed === 'back,s,over' && JSON.stringify(last(cat, 'over')) === JSON.stringify(last(dan, 'over')), missed);
+
+  const eve = fakePlayer('Eve');
+  quickMatch(lobby, eve);
+  loseLine(eve);
+  run(lobby, QUICK_WAIT + 2);
+  comeBack(eve);
+  report('a match can start without you for a moment', count(eve, 'start') === 2 && last(eve, 'start')[1] === 0, 'cut while waiting');
+}
+
+/** Players who are there, but do nothing. */
+function checkSleepers() {
+  const lobby = newLobby();
+  const [ann] = startedMatch(lobby, 'Ann', 'Bob');
+  const { bout } = ann.room;
+  let number = 1;
+  const say = (seconds, input) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      drive(bout, ann, readInputs([number++, input]));
+      run(lobby, DT);
+    }
+  };
+  say(2, row(1));
+  say(19, row(0));
+  const isAwake = !bout.seats[0].isStoodIn;
+  say(2, row(0));
+  const isAsleep = bout.seats[0].isStoodIn;
+  say(0.1, row(-1));
+  report('a bot drives for a sleeper', isAwake && isAsleep && !bout.seats[0].isStoodIn, 'after 20 s without a touch, until the next one');
+
+  const friends = newLobby();
+  const [host, friend] = ['Host', 'Friend'].map((name) => fakePlayer(name));
+  createPrivate(friends, host);
+  joinByCode(friends, friend, codeOf(host));
+  const { room } = host;
+  startByHost(friends, host);
+  runToEnd(friends, room);
+  askAgain(friends, friend);
+  run(friends, 14);
+  startByHost(friends, friend);
+  const isPatient = !room.bout;
+  run(friends, 1.1);
+  const isTold = last(friend, 'room')[4] === last(friend, 'room')[2];
+  startByHost(friends, friend);
+  report('friends need not wait for a sleeping host', isPatient && isTold && room.bout !== null, 'after 15 s one who is ready is the host');
+
+  run(friends, 107);
+  const isGone = host.room === null && room.bout !== null;
+  askAgain(friends, host);
+  report('a result left open keeps no room', isGone && last(host, 'no')?.[1] === 'gone', 'after 2 minutes; the page then comes in anew');
+}
+
 function checkCleaning() {
   const names = ['', '   ', null, 'A\n\tB', '‮evil', 'abcdefghijklmnop', { x: 1 }].map(cleanName);
   const isNameSafe = names.every((name) => name.length > 0 && name.length <= 12 && !/[\p{C}\n]/u.test(name));
@@ -331,15 +436,28 @@ async function checkServer() {
   const isCutOff = await until(() => flood.isClosed);
   report('broken messages do no harm', isUnharmed && isCutOff, 'ignored; an oversized one closes the page');
 
-  friend.socket.terminate();
+  const [, key] = last(friend, 'key');
+  const thief = await openPage(port);
+  thief.say('back', 'guess');
+  await until(() => last(thief, 'no'));
+  const back = await openPage(port); // the server still believes in the old line
+  back.say('back', key);
+  await until(() => last(back, 'start'));
+  const isSame = last(back, 'start')?.[1] === 1 && await until(() => friend.isClosed) && !last(host, 'who');
+  back.socket.terminate();
+  const again = await openPage(port);
+  again.say('back', key);
+  await until(() => last(again, 's'));
+  report('a new line, the same seat', isSame && last(again, 's') && last(thief, 'no')[1] === 'gone' && last(host, 'key')[1] !== key, 'only with the right key');
+  again.socket.close(1000);
   const isBotIn = await until(() => last(host, 'who'));
-  report('a lost page becomes a bot', isBotIn && last(host, 'who')[1][1][2] === 1, 'the others are told');
+  report('who says goodbye becomes a bot at once', isBotIn && last(host, 'who')[1][1][2] === 1, 'the others are told');
 
   const health = await (await fetch(`http://127.0.0.1:${port}/health`)).text();
   clearInterval(pinging);
   const isDropped = await until(() => host.isClosed, 5000);
-  const isEmptied = await until(() => lobby.rooms.size === 0);
-  report('a silent page is dropped', isDropped && isEmptied && health === 'ok 1 rooms', 'and its room closes');
+  const isHeld = lobby.rooms.size === 1 && findPlayer(lobby, last(host, 'key')[1])?.isAway;
+  report('a silent page is dropped', isDropped && isHeld && health === 'ok 1 rooms', 'but keeps its seat for a while');
   await server.close();
 }
 
@@ -349,6 +467,8 @@ checkNextMatch();
 checkDriving();
 checkWholeMatches();
 checkLeaving();
+checkBrokenLines();
+checkSleepers();
 checkCleaning();
 await checkServer();
 finish();

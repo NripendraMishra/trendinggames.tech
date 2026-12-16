@@ -10,16 +10,21 @@
 //                 ['drive', number, ...inputs]   one input for each step of the page's clock, numbered on from there:
 //                                                [throttle, steer, buttons] or [throttle, steer, buttons, ahead];
 //                                                buttons: see BUTTONS; ahead = metres to throw, none on a phone
+//                 ['back', key]                  on a new line, after the old one broke: the same player again
 //                 ['ping', clientTime]
 // server → page:  ['room', people, you, code, host, secondsLeft, matchLeft]   waiting; people: [name, paint, where],
 //                                                where: see AT; you and host: places in that list. Quick match: code,
 //                                                host and matchLeft are null. Friends' room: secondsLeft is null, and
 //                                                matchLeft is the time of the match that is on, null if there is none
-//                 ['no', reason]                 'server' = no room left, 'code' = no such room, 'full' = that room is
+//                 ['no', reason]                 'server' = no room left, 'code' = no such room, 'full' = that room is,
+//                                                'gone' = the player has no place here any more
+//                 ['key', key]                   what 'back' needs; only this page knows it
+//                 ['back']                       welcome back; what the player's place is follows
 //                 ['start', you, people]         people: [name, paint, isBot] for each seat
 //                 ['who', people]                somebody left and a bot drives on
-//                 ['s', answered, match, events]   SNAPSHOT_EVERY steps: the match (snapshot.js) after the input with
-//                                                the number `answered`, and what happened since the last one
+//                 ['s', answered, match, events, isStoodIn]   SNAPSHOT_EVERY steps: the match (snapshot.js) after the
+//                                                input with the number `answered`, what happened since the last one, and
+//                                                1 while a bot drives for this player
 //                 ['over', winner, scores, wrecks]   a seat, then a number for each seat
 //                 ['pong', clientTime]
 import { NAME_MAX, PAINT_STARS } from './progress.js';
@@ -28,9 +33,10 @@ export const PATH = '/boxyard-brawl-ws';
 export const SEATS = 5;
 export const QUICK_WAIT = 10; // seconds a quick match waits for more players before bots fill it
 export const SNAPSHOT_EVERY = 3; // steps, so 20 a second
-export const AT = { ready: 0, playing: 1, result: 2 }; // where somebody in a room is
+export const AT = { ready: 0, playing: 1, result: 2, away: 3 }; // where somebody in a room is
 export const PING_EVERY = 2; // seconds between a page's pings
 export const SILENT_LIMIT = 20; // seconds a page may say nothing before the server drops it
+export const AWAY_LIMIT = 60; // seconds a player whose line broke keeps the seat
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read out to a friend
 export const CODE_LENGTH = 4;
@@ -68,6 +74,9 @@ export function packInput(input) {
   const buttons = Object.entries(BUTTONS).reduce((sum, [name, bit]) => sum + (input[name] ? bit : 0), 0);
   return [input.throttle, input.steer, buttons, ...(input.ahead === null ? [] : [input.ahead])];
 }
+
+/** Does the player do anything at all? */
+export const isActive = (input) => input.throttle !== 0 || input.steer !== 0 || Object.keys(BUTTONS).some((name) => input[name]);
 
 const readAhead = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(FARTHEST_THROW, value)) : null);
 

@@ -10,6 +10,7 @@ import { createNav } from './nav.js';
 import { createOnlineMatch } from './online-match.js';
 import { createOnlineSession } from './online-session.js';
 import { createOnlineView } from './online-view.js';
+import { createLineNotice } from './line-notice.js';
 import { takeInvite } from './invite.js';
 import { offlineCast, onlineCast } from './cast.js';
 import { connect } from './connection.js';
@@ -82,6 +83,7 @@ const drivers = [STAND_IN, ...TRAITS].map((trait, i) => createBot(world.fighters
 const bots = drivers.slice(1); // without the one that drives the player's car behind the menu
 let mode = 'title'; // → 'playing' ⇄ 'paused'
 let isOnline = false; // is the match on the screen the server's?
+let isLineBroken = false; // and a new one is being tried
 let seat = 0; // the player's in an online match
 let wantsReset = false; // online: goes to the server with the next step
 let reward = null; // what the match brought, once it is over
@@ -131,6 +133,8 @@ const session = createOnlineSession(connect, {
   start: playOnline,
   state: onlineMatch.receive,
   who: renameDrivers,
+  broken: (isBroken) => { isLineBroken = isBroken; },
+  back: onlineMatch.resume,
   end: endOnline,
 });
 const onlineView = createOnlineView({
@@ -139,6 +143,7 @@ const onlineView = createOnlineView({
   onCreate: (name) => enterRoom(name, () => session.create(name, progress.paint)),
   onJoin: (code, name) => enterRoom(name, () => session.join(code, name, progress.paint)),
 });
+const lineNotice = createLineNotice();
 createTouchControls();
 goFullScreenOnFirstTap();
 const sun = createSun();
@@ -606,6 +611,7 @@ renderer.setAnimationLoop((now) => {
   if (isOnline) onlineMatch.fadeGlides(dt);
   if (takeResetPress()) resetIfStuck();
   if (screens.current() === 'waiting') onlineView.tick();
+  lineNotice.show(isLineBroken, isOnline && isFighting(match) && onlineMatch.isStoodIn());
   for (unsimulated += dt; unsimulated >= DT; unsimulated -= DT) simulate();
   if (match.phase === 'over') leaveOldMatch();
   draw(unsimulated / DT, dt);

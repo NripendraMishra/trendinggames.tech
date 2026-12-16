@@ -3,7 +3,7 @@
 // at the moment the player's keys will count, and what still differs is glided away. No screen and no socket here.
 import { isFighting, restartMatch } from './match.js';
 import { replaceCar } from './fighter.js';
-import { packInput, roundInput, SEATS } from './protocol.js';
+import { isActive, packInput, roundInput, SEATS } from './protocol.js';
 import { unpackEvents, unpackMatch } from './snapshot.js';
 import { predictStep } from './predict.js';
 
@@ -28,10 +28,12 @@ export function createOnlineMatch(match, send) {
   let events = []; // rows from the server, not shown yet
   let held = []; // what each driver holds, as far as known
   let shownPhase = 'countdown';
+  let isStoodIn = false; // does a bot drive for the player?
   let glides = fighters.map(noGlide);
 
   const fighterOf = (seat) => fighters[(seat - you + SEATS) % SEATS];
-  const controlsWith = (input) => held.map((controls, i) => (i === player.id ? input : controls));
+  /** The player's input counts, unless a bot drives and the player does nothing. */
+  const controlsWith = (input) => held.map((controls, i) => (i === player.id && (!isStoodIn || isActive(input)) ? input : controls));
 
   function glideFrom({ id, car }, before) {
     const glide = glides[id];
@@ -53,11 +55,19 @@ export function createOnlineMatch(match, send) {
       }
       [lastNumber, unanswered, unsent, news, events, held, shownPhase] = [0, [], [], null, [], fighters.map(() => null), 'countdown'];
       glides = fighters.map(noGlide);
+      isStoodIn = false;
     },
 
-    /** ['s', answered, match, events] from the server. */
-    receive([, answered, state, rows]) {
-      news = { answered, state };
+    /** On a new line in the same match: what the old one swallowed is never answered. */
+    resume() {
+      [unanswered, unsent] = [[], []];
+    },
+
+    isStoodIn: () => isStoodIn,
+
+    /** ['s', answered, match, events, isStoodIn] from the server. */
+    receive([, answered, state, rows, stoodIn]) {
+      news = { answered, state, isStoodIn: stoodIn === 1 };
       events = [...events, ...rows].slice(-MOST_EVENTS);
     },
 
@@ -67,6 +77,7 @@ export function createOnlineMatch(match, send) {
       const before = fighters.map(({ car }) => ({ ...car }));
       held = unpackMatch(news.state, match, fighterOf);
       unanswered = unanswered.filter(({ number }) => number > news.answered);
+      ({ isStoodIn } = news);
       news = null;
       for (const input of unanswered) predictStep(match, controlsWith(input), dt);
       return fighters.filter((fighter) => glideFrom(fighter, before[fighter.id]));

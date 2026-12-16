@@ -1,13 +1,17 @@
 // Who plays with whom: rooms that wait, play a match and wait again. A quick room starts by itself a few seconds after
 // its first player came; a friends' room starts when its host says so. Bots take the seats that are left.
-// No sockets here: a player is any object { room: null, name, paint, send(message) }, so it can be tested without one.
+// A player whose line broke keeps the seat for a while; whoever leaves a result open for long loses it.
+// No sockets here: a player is any object { room: null, name, paint, key, send(message) }, so it can be tested without
+// one.
 import { createArena } from '../src/arena.js';
 import { createNav } from '../src/nav.js';
 import { timeLeft } from '../src/match.js';
-import { AT, cleanCode, makeCode, QUICK_WAIT, SEATS, SNAPSHOT_EVERY } from '../src/protocol.js';
-import { createBout, leaveBout, peopleOf, playersOf, sendSnapshot, stepBout } from './bout.js';
+import { AT, AWAY_LIMIT, cleanCode, makeCode, QUICK_WAIT, SEATS, SNAPSHOT_EVERY } from '../src/protocol.js';
+import { createBout, leaveBout, peopleOf, playersOf, sendSnapshot, sendSnapshotTo, sendStart, stepBout } from './bout.js';
 
 export const MAX_ROOMS = 20; // a first guess; the load test in step 8D decides
+const RESULT_LIMIT = 120; // seconds a player may look at a result: an open page must not keep a room for ever
+const HOST_LIMIT = 15; // seconds friends who are ready wait for a host who is not
 
 /** random: () => 0..1 (the checks pass a seeded one). */
 export function createLobby(random = Math.random, maxRooms = MAX_ROOMS) {
@@ -53,6 +57,7 @@ export function startByHost(lobby, player) {
  * and a friend waits for their next match. */
 export function askAgain(lobby, player) {
   const { room } = player;
+  if (!room) refuse(player, 'gone'); // looked at the result for too long
   if (!room?.watching.has(player)) return;
   if (room.isQuick && !isWaitingOpen(room)) {
     leaveRoom(lobby, player);
@@ -60,6 +65,31 @@ export function askAgain(lobby, player) {
   } else {
     enter(room, player);
   }
+}
+
+/** The player's line broke, but they may well be back in a moment. */
+export function loseLine(player) {
+  if (!player.room) return;
+  Object.assign(player, { isAway: true, awayFor: 0 });
+  tellWaiting(player.room);
+}
+
+/** Who has this key and still has a place? */
+export const findPlayer = (lobby, key) =>
+  [...lobby.rooms.values()].flatMap(everyoneIn).find((player) => typeof key === 'string' && player.key === key);
+
+/** A player found by findPlayer is on a new line: tells them where they are. */
+export function comeBack(player) {
+  const { room } = player;
+  player.isAway = false;
+  player.send(['back']);
+  if (room.watching.has(player)) {
+    sendSnapshotTo(room.lastBout, player); // it may have ended without them
+    player.send(overMessage(room.lastBout));
+  } else if (!room.waiting.includes(player)) {
+    sendStart(room.bout, player);
+  }
+  tellWaiting(room);
 }
 
 /** The player goes; in a match a bot takes over the car. */
@@ -90,6 +120,8 @@ function leaveMatch(room, player) {
 /** One fixed step of every room. */
 export function stepRooms(lobby, dt) {
   for (const room of lobby.rooms.values()) {
+    dropAbsent(lobby, room, dt);
+    replaceSlowHost(room, dt);
     if (room.bout) stepMatchOf(room, dt);
     else if (room.isQuick && room.waiting.length > 0) stepWaiting(lobby, room, dt);
   }
@@ -108,6 +140,8 @@ function openRoom(lobby, isQuick, host) {
     watching: new Set(), // players who still look at the last result
     waitLeft: QUICK_WAIT,
     bout: null, // the match, while there is one
+    lastBout: null, // the one the result is about
+    hostLateFor: 0, // seconds
   };
   lobby.rooms.set(code, room);
   return room;
@@ -125,6 +159,29 @@ function closeIfEmpty(lobby, { code, waiting, watching, bout }) {
   if (waiting.length === 0 && watching.size === 0 && !bout) lobby.rooms.delete(code);
 }
 
+function dropAbsent(lobby, room, dt) {
+  for (const player of everyoneIn(room)) {
+    if (player.isAway) player.awayFor += dt;
+    if (room.watching.has(player)) player.watchedFor += dt;
+    const isGone = (player.isAway && player.awayFor >= AWAY_LIMIT) || (room.watching.has(player) && player.watchedFor >= RESULT_LIMIT);
+    if (isGone) leaveRoom(lobby, player);
+  }
+}
+
+/** Friends must not be stuck because the host is still at the result, or has lost the line. */
+function replaceSlowHost(room, dt) {
+  const isReady = (player) => room.waiting.includes(player) && !player.isAway;
+  const next = room.waiting.find(isReady);
+  if (room.isQuick || room.bout || !next || isReady(room.host)) {
+    room.hostLateFor = 0;
+    return;
+  }
+  room.hostLateFor += dt;
+  if (room.hostLateFor < HOST_LIMIT) return;
+  room.host = next;
+  tellWaiting(room);
+}
+
 function stepWaiting(lobby, room, dt) {
   room.waitLeft -= dt;
   if (room.waitLeft <= 0 || room.waiting.length === SEATS) startMatch(lobby, room);
@@ -134,28 +191,36 @@ function startMatch(lobby, room) {
   room.bout = createBout(lobby.yard, room.waiting, lobby.random);
   room.waiting = [];
   room.waitLeft = QUICK_WAIT;
-  const people = peopleOf(room.bout);
-  playersOf(room.bout).forEach((player, seat) => player.send(['start', seat, people]));
+  for (const player of playersOf(room.bout)) sendStart(room.bout, player);
 }
 
 function stepMatchOf(room, dt) {
   const { bout } = room;
   stepBout(bout, dt);
-  const { phase, winner, scores, wrecks } = bout.match;
+  const { phase } = bout.match;
   if (phase === 'over' || bout.steps % SNAPSHOT_EVERY === 0) sendSnapshot(bout);
   if (phase !== 'over') return;
   const players = playersOf(bout);
-  sendAll(players, ['over', winner.id, scores, wrecks]);
-  for (const player of players) room.watching.add(player);
-  room.bout = null;
+  sendAll(players, overMessage(bout));
+  for (const player of players) {
+    player.watchedFor = 0;
+    room.watching.add(player);
+  }
+  Object.assign(room, { bout: null, lastBout: bout });
   tellWaiting(room);
 }
+
+const overMessage = ({ match: { winner, scores, wrecks } }) => ['over', winner.id, scores, wrecks];
 
 /** In a quick room only those who wait are shown: the others may well not come back. */
 function tellWaiting(room) {
   const { code, isQuick, waiting, watching, host, bout, waitLeft } = room;
   const shown = isQuick ? waiting : everyoneIn(room);
-  const stateOf = (player) => (waiting.includes(player) ? AT.ready : watching.has(player) ? AT.result : AT.playing);
+  const stateOf = (player) => {
+    if (player.isAway) return AT.away;
+    if (waiting.includes(player)) return AT.ready;
+    return watching.has(player) ? AT.result : AT.playing;
+  };
   const people = shown.map((player) => [player.name, player.paint, stateOf(player)]);
   const ends = isQuick
     ? [null, null, Math.ceil(waitLeft), null]

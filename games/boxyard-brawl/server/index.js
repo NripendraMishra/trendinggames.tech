@@ -1,9 +1,11 @@
 // The online server: a WebSocket endpoint at PATH and one clock that steps all the rooms 60 times a second.
-// One connection = one player. This file only moves messages and drops silent pages; the rooms are in rooms.js.
+// One connection = one player; whose line broke may come back on a new one. This file only moves messages and drops
+// silent pages; the rooms are in rooms.js.
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { PATH, SILENT_LIMIT, cleanName, cleanPaint, readInputs, readMessage } from '../src/protocol.js';
-import { askAgain, createLobby, createPrivate, joinByCode, leaveRoom, MAX_ROOMS, quickMatch, startByHost, stepRooms } from './rooms.js';
+import { askAgain, comeBack, createLobby, createPrivate, findPlayer, joinByCode, leaveRoom, loseLine, MAX_ROOMS, quickMatch, startByHost, stepRooms } from './rooms.js';
 import { drive, playersOf } from './bout.js';
 
 const DT = 1 / 60;
@@ -13,6 +15,8 @@ const CHECK_MS = 1000; // between two looks for silent pages
 const MAX_MESSAGE = 512; // bytes: every page message is tiny, anything bigger is not a player
 const MAX_BACKLOG = 256 * 1024; // bytes waiting to go out to one page: one this far behind is gone
 
+const GOODBYES = [1000, 1001]; // close codes: the player left; the page was closed. Any other is an accident
+
 const actions = {
   quick(lobby, player, [name, paint]) { introduce(player, name, paint); quickMatch(lobby, player); },
   create(lobby, player, [name, paint]) { introduce(player, name, paint); createPrivate(lobby, player); },
@@ -20,6 +24,7 @@ const actions = {
   start: startByHost,
   again: askAgain,
   leave: leaveRoom,
+  back: returnTo,
   ping(lobby, player, [time]) { player.send(['pong', time]); },
   drive(lobby, player, fields) {
     const bout = player.room?.bout;
@@ -29,7 +34,25 @@ const actions = {
 const TYPES = Object.keys(actions);
 
 function introduce(player, name, paint) {
-  if (!player.room) Object.assign(player, { name: cleanName(name), paint: cleanPaint(paint) });
+  if (player.room) return;
+  Object.assign(player, { name: cleanName(name), paint: cleanPaint(paint) });
+  player.send(['key', player.key]);
+}
+
+/** The new line gets the player of the old one, which may not even know yet that it is dead. */
+function returnTo(lobby, newcomer, [key]) {
+  if (newcomer.room) return;
+  const player = findPlayer(lobby, key);
+  if (!player) {
+    newcomer.send(['no', 'gone']);
+    return;
+  }
+  const { socket } = newcomer;
+  const oldSocket = player.socket;
+  player.socket = socket;
+  socket.player = player;
+  oldSocket.terminate();
+  comeBack(player);
 }
 
 /**
@@ -62,16 +85,22 @@ export function startServer(port, { silentLimit = SILENT_LIMIT, maxRooms = MAX_R
 }
 
 function connect(lobby, socket) {
-  const player = { room: null, name: '', paint: 0, send: (message) => send(socket, message) };
+  const newcomer = { room: null, name: '', paint: 0, key: randomUUID(), socket, isAway: false, send: (message) => send(newcomer.socket, message) };
+  socket.player = newcomer;
   socket.heardAt = performance.now();
   socket.on('message', (data) => {
     socket.heardAt = performance.now();
     const message = readMessage(String(data), TYPES);
-    if (message) actions[message[0]](lobby, player, message.slice(1));
+    if (message && socket.player.socket === socket) actions[message[0]](lobby, socket.player, message.slice(1));
   });
   // a broken or oversized frame: ws closes this connection itself; without a listener the error would stop the server
   socket.on('error', () => socket.terminate());
-  socket.on('close', () => leaveRoom(lobby, player));
+  socket.on('close', (code) => {
+    const { player } = socket;
+    if (player.socket !== socket) return; // already back on another line
+    if (GOODBYES.includes(code)) leaveRoom(lobby, player);
+    else loseLine(player);
+  });
 }
 
 /** Fixed steps in real time, so a match runs at the same speed as offline. */

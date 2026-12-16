@@ -7,6 +7,7 @@ import { PATH } from '../src/protocol.js';
 
 const PAGE_PORT = 5190;
 const SERVER_PORT = 8792;
+const GOODBYES = [1000, 1001]; // see server/index.js
 const [delay = 150, jitter = 50, port = 5193] = process.argv.slice(2).map(Number);
 
 /** Passes messages on late but in order. */
@@ -17,7 +18,7 @@ function passOn(from, to) {
     last = Math.max(last, now + (delay + Math.random() * jitter) / 2);
     setTimeout(() => { if (to.readyState === WebSocket.OPEN) to.send(String(data)); }, last - now);
   });
-  from.on('close', () => to.close());
+  from.on('close', (code) => { if (GOODBYES.includes(code)) to.close(code); else to.terminate(); }); // a goodbye stays one, a cut a cut
   from.on('error', () => to.close());
 }
 
