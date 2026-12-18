@@ -14,7 +14,7 @@
 //   tractor-haul/                                            ← games/tractor-haul build (+ horror/ version)
 //   trap-temple/                                             ← games/trap-temple build
 //   rickshaw-jam/                                            ← games/rickshaw-jam build
-// The Google Analytics tag is added to every page here (not in the sources, so local dev sends no hits).
+// The Google Analytics and AdSense tags are added to every page here (not in the sources, so local dev sends no hits).
 // Game pages also get VideoGame + BreadcrumbList JSON-LD here; sitemap.xml lists every page except 404.html; llms-full.txt is built from game-info.mjs.
 // Every game page also gets its text from scripts/game-info.mjs as a section under the game (+ FAQPage JSON-LD).
 //
@@ -32,6 +32,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
+const ADSENSE_ID = 'ca-pub-3327734760434766';
 const GAMES = ['basti-se-bhaago-2', 'boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
@@ -60,6 +61,12 @@ const GA_TAG = `    <script>
         gtag('config', '${GA_ID}');
       }
     </script>
+`;
+
+// Google AdSense: who owns the site and the ad code, on every page (site/ads.txt names the same account)
+const ADSENSE_TAG = `    <meta name="google-adsense-account" content="${ADSENSE_ID}">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_ID}"
+     crossorigin="anonymous"></script>
 `;
 
 // the homepage's "Recently played" line: a game page puts itself first in a list that stays in the player's browser
@@ -94,7 +101,7 @@ function moveTwin(game, twin) {
   fs.rmSync(path.join(OUT, game, 'classic'), { recursive: true });
 }
 
-// analytics on every page
+// analytics and AdSense on every page
 const htmlFiles = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
@@ -103,7 +110,7 @@ const htmlFiles = (dir) =>
 for (const file of htmlFiles(OUT)) {
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</head>')) throw new Error(`no </head> in ${file}`);
-  fs.writeFileSync(file, html.replace('</head>', `${GA_TAG}  </head>`));
+  fs.writeFileSync(file, html.replace('</head>', `${GA_TAG}${ADSENSE_TAG}  </head>`));
 }
 
 // VideoGame + BreadcrumbList structured data (JSON-LD) on every game page, built from the page's own title / description / image
@@ -113,6 +120,7 @@ const INFO = {
     genre: ['Horror', 'Driving', 'Survival', 'Action'],
     category: { name: 'Horror Games', url: '/horror-games/' },
     language: 'hi', // the game's own; the text under it is in English
+    searchLanguages: ['hi', 'en-IN'], // who search engines should send here: English readers elsewhere get the English version
     languageName: 'Hindi',
     keywords: 'hindi horror game, indian horror game, horror driving game, scary car game online, 3d horror game browser, first person horror game, free no download',
   },
@@ -211,11 +219,18 @@ const INFO = {
   },
 };
 const sourceDir = (g) => Object.keys(TWINS).find((h) => TWINS[h] === g) ?? gameOf(g);
+// the same games on our itch.io page, by page on this site
+const ITCH = 'https://kraftsmen-impact.itch.io';
+const ON_ITCH = {
+  '/basti-se-bhaago/horror/': `${ITCH}/basti-se-bhaago`,
+  '/midnight-wicket/': `${ITCH}/midnight-wicket`,
+  '/tractor-haul/horror/': `${ITCH}/tractor-haul-horror`,
+};
 /** Every language of a game, its own page first: [page]. A game in one language: []. */
 const languagesOf = (g) => (LANGUAGE_PAGES[gameOf(g)] ? [gameOf(g), ...pagesIn(gameOf(g))] : []);
 /** [[language, url]] for search engines. x-default: for whoever reads none of them. */
 const hreflangOf = (g) => {
-  const all = languagesOf(g).map((page) => [INFO[page].language, `${SITE}/${page}/`]);
+  const all = languagesOf(g).flatMap((page) => (INFO[page].searchLanguages ?? [INFO[page].language]).map((language) => [language, `${SITE}/${page}/`]));
   return all.length ? [...all, ['x-default', all.find(([language]) => language === 'en')[1]]] : [];
 };
 const categoryOf = (g, horror) => (horror ? { name: 'Horror Games', url: '/horror-games/' } : INFO[g].category);
@@ -266,6 +281,8 @@ for (const [g, horror] of gamePages) {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     publisher: { '@type': 'Organization', name: 'TrendingGames.tech', url: `${SITE}/` },
   };
+  const itchPage = ON_ITCH[url.replace(SITE, '')];
+  if (itchPage) data.sameAs = itchPage;
   if (horror) data.isBasedOn = { '@type': 'VideoGame', name: INFO[g].name, url: `${SITE}/${g}/` };
   else if (HORROR.includes(g)) data.workExample = { '@type': 'VideoGame', name: `${INFO[g].name} Horror`, url: `${url}horror/` };
   else if (TWINS[g]) data.isBasedOn = { '@type': 'VideoGame', name: INFO[TWINS[g]].name, url: `${SITE}/${TWINS[g]}/` };

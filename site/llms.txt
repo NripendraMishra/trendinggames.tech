@@ -64,7 +64,7 @@ The horror version of a game has the same rules and levels as the classic one; o
 - Publisher: TrendingGames.tech (`kraftsmenimpact@gmail.com`)
 - [Full game reference for LLMs](https://trendinggames.tech/llms-full.txt): complete rules, controls, and FAQs for every game.
 - [XML Sitemap](https://trendinggames.tech/sitemap.xml): canonical list of all indexable URLs.
-- [itch.io — Tractor Haul Horror](https://kraftsmen-impact.itch.io/tractor-haul-horror): HTML5 release on itch.io.
+- [itch.io — Kraftsmen Impact](https://kraftsmen-impact.itch.io/): the same studio's page on itch.io, with [Basti Se Bhaago Horror](https://kraftsmen-impact.itch.io/basti-se-bhaago), [Midnight Wicket](https://kraftsmen-impact.itch.io/midnight-wicket) and [Tractor Haul Horror](https://kraftsmen-impact.itch.io/tractor-haul-horror).
 - [About](https://trendinggames.tech/about/)
 - [Privacy](https://trendinggames.tech/privacy/)
 - [Contact](https://trendinggames.tech/contact/)
