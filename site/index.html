@@ -176,20 +176,195 @@
       .logo span {
         color: var(--gold);
       }
+      /* our own game, shown above everything else */
+      .banner {
+        background: #05070e;
+        border-bottom: 3px solid #d8401c;
+      }
+      .banner .stage {
+        position: relative;
+        max-width: 1500px;
+        margin: 0 auto;
+        overflow: hidden;
+      }
+      .banner .scene {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 68%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 40%;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%, #000 88%, transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 38%, #000 88%, transparent);
+      }
+      .banner .wrap {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 540px;
+        padding-top: 36px;
+        padding-bottom: 36px;
+      }
+      .exclusive {
+        margin: 0 0 18px;
+        padding: 5px 12px;
+        border: 1px solid var(--gold);
+        border-radius: 4px;
+        background: rgba(5, 7, 14, 0.7);
+        color: var(--gold);
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .banner h2 {
+        margin: 0;
+        line-height: 0;
+      }
+      .banner h2 img {
+        width: 360px;
+        max-width: 100%;
+        height: auto;
+      }
+      .banner .story {
+        margin: 18px 0 22px;
+        max-width: 400px;
+        font-size: 18px;
+        text-shadow: 0 1px 6px #05070e;
+        text-wrap: balance;
+      }
+      .banner .go {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+      }
+      .banner .start {
+        padding: 14px 38px;
+        border-radius: 10px;
+        background: #d8401c;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 800;
+        text-decoration: none;
+      }
+      .banner .start:hover,
+      .banner .start:focus-visible {
+        background: #f04e26;
+      }
+      .banner .warning {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .banner nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 14px;
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .banner nav a {
+        padding: 9px 0;
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .banner nav a:hover,
+      .banner nav a:focus-visible {
+        color: var(--text);
+        text-decoration: underline;
+      }
+      .banner nav a[aria-current] {
+        color: var(--gold);
+        font-weight: 700;
+      }
+      .banner nav .part1 {
+        margin-left: 4px;
+        padding-left: 18px;
+        border-left: 1px solid rgba(255, 243, 220, 0.25);
+        line-height: 1;
+        color: var(--text);
+        font-weight: 600;
+      }
+      @media (max-width: 760px) and (orientation: portrait) {
+        .banner .scene {
+          position: static;
+          display: block;
+          width: 100%;
+          height: auto;
+          aspect-ratio: 3 / 2;
+          -webkit-mask-image: linear-gradient(#000 60%, transparent);
+          mask-image: linear-gradient(#000 60%, transparent);
+        }
+        .banner .wrap {
+          min-height: 0;
+          margin-top: -56px;
+          padding-top: 0;
+          padding-bottom: 18px;
+        }
+        .exclusive {
+          margin-bottom: 14px;
+          font-size: 12px;
+        }
+        .banner h2 img {
+          width: 250px;
+        }
+        .banner .story {
+          margin: 14px 0 16px;
+          font-size: 16px;
+        }
+      }
+      /* short screens: the Play button still has to fit without scrolling */
+      @media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+        .banner .scene {
+          aspect-ratio: 2 / 1;
+        }
+      }
+      @media (max-height: 500px) and (orientation: landscape) {
+        .banner .wrap {
+          min-height: 0;
+          padding-top: 12px;
+          padding-bottom: 8px;
+        }
+        .exclusive {
+          margin-bottom: 10px;
+          padding: 2px 10px;
+          font-size: 11px;
+        }
+        .banner h2 img {
+          width: 180px;
+        }
+        .banner .story {
+          margin: 8px 0 10px;
+          max-width: 340px;
+          font-size: 15px;
+          line-height: 1.35;
+        }
+        .banner .start {
+          padding: 8px 32px;
+          font-size: 18px;
+        }
+        .banner nav {
+          margin-top: 4px;
+        }
+      }
       .hero {
-        padding: 44px 0 28px;
+        padding: 36px 0 28px;
       }
       .hero h1 {
         margin: 0 0 8px;
-        font-size: clamp(28px, 5vw, 44px);
+        font-size: clamp(24px, 3vw, 32px);
         line-height: 1.15;
         letter-spacing: -0.02em;
       }
       .hero p {
         margin: 0;
         color: var(--muted);
-        font-size: 18px;
-        max-width: 560px;
+        font-size: 17px;
+        max-width: 760px;
       }
       .shelf {
         padding-bottom: 44px;
@@ -411,10 +586,51 @@
       </div>
     </header>
 
+    <section class="banner" aria-labelledby="banner-title">
+      <div class="stage">
+        <img class="scene" src="/img/basti-se-bhaago-2-banner-1600.webp" srcset="/img/basti-se-bhaago-2-banner-800.webp 800w, /img/basti-se-bhaago-2-banner-1600.webp 1600w" sizes="(max-width: 760px) and (orientation: portrait) 100vw, 68vw" width="1600" height="974" fetchpriority="high" alt="Through the windscreen of a car on a moonlit mountain road, a pale woman with wet black hair presses both hands against the glass" />
+        <div class="wrap">
+          <p class="exclusive">★ TrendingGames Exclusive</p>
+          <h2 id="banner-title"><img src="/img/basti-se-bhaago-2-title.svg" width="499" height="286" alt="Basti Se Bhaago 2: Pahadi Raasta" /></h2>
+          <p class="story">2 am. A closed mountain road. She wants her 5 lost things back, and you are the only car out tonight.</p>
+          <div class="go">
+            <a class="start" data-own-language href="/basti-se-bhaago-2/">Play free</a>
+            <span class="warning">16+ · Horror, jump scares</span>
+          </div>
+          <nav aria-label="Basti Se Bhaago versions">
+            <a data-language="hindi" href="/basti-se-bhaago-2/">Hindi</a>
+            <a data-language="english" href="/basti-se-bhaago-2/en/">English</a>
+            <a data-language="spanish" href="/basti-se-bhaago-2/es/" hreflang="es" lang="es">Español</a>
+            <a class="part1" href="/basti-se-bhaago/horror/">Play Part 1</a>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      // Play opens the game in the player's own language; without this script it opens the Hindi page.
+      // Many phones in India are set to English, so the time zone counts too (browsers use either name for it).
+      function languageFor(languages, timeZone) {
+        var first = (languages[0] || '').toLowerCase();
+        if (/^es\b/.test(first)) return 'spanish';
+        var knowsHindi = languages.some(function (language) { return /^hi\b/i.test(language); });
+        var isInIndia = timeZone === 'Asia/Kolkata' || timeZone === 'Asia/Calcutta';
+        return knowsHindi || isInIndia ? 'hindi' : 'english';
+      }
+      function openGameIn(language) {
+        var chosen = document.querySelector('.banner [data-language="' + language + '"]');
+        chosen.setAttribute('aria-current', 'true');
+        document.querySelectorAll('[data-own-language]').forEach(function (link) { link.href = chosen.href; });
+      }
+      document.addEventListener('DOMContentLoaded', function () {
+        openGameIn(languageFor(navigator.languages || [navigator.language || ''], Intl.DateTimeFormat().resolvedOptions().timeZone));
+      });
+    </script>
+
     <main class="wrap">
       <section class="hero">
         <h1>Free online games. No downloads. Instant web games.</h1>
-        <p>Instant-play HTML5 web games built as online games for PC, Chromebook, phone, or tablet — free games to play with instant loading and free online games no downloads required. Jump into snake .io multiplayer, car driving &amp; parking puzzles, classic arcade &amp; troll platformers, cricket, and 2 player horror games when you are bored.</p>
+        <p>Original games, made by us. Play snake .io, car driving, puzzles, cricket and horror games right in your browser, on phone, Chromebook or PC.</p>
       </section>
 
       <section class="shelf" aria-labelledby="shelf-io">
@@ -425,7 +641,7 @@
         <div class="grid">
             <a class="card horror" href="/soul-serpent-io/">
               <div class="thumb">
-                <img src="/img/soul-serpent-io.jpg" width="1200" height="675" alt="Soul Serpent .io: skull-headed serpents in a graveyard at night, one bursting into glowing souls after a kill, among gravestones and candles" />
+                <img src="/img/soul-serpent-io.jpg" width="1200" height="675" loading="lazy" alt="Soul Serpent .io: skull-headed serpents in a graveyard at night, one bursting into glowing souls after a kill, among gravestones and candles" />
                 <span class="badge horror">Horror</span>
               </div>
               <div class="body">
@@ -438,7 +654,7 @@
 
             <a class="card" href="/snake-mela-io/">
               <div class="thumb">
-                <img src="/img/snake-mela-io.jpg" width="1200" height="675" alt="Snake Mela .io: long striped snakes on a sandy fair ground with colourful rangoli, a fair stall and bunting at the edge" />
+                <img src="/img/snake-mela-io.jpg" width="1200" height="675" loading="lazy" alt="Snake Mela .io: long striped snakes on a sandy fair ground with colourful rangoli, a fair stall and bunting at the edge" />
               </div>
               <div class="body">
                 <h3>Snake Mela .io</h3>
@@ -450,7 +666,7 @@
 
             <a class="card" href="/kart-clash/">
               <div class="thumb">
-                <img src="/img/kart-clash.jpg" width="1200" height="675" alt="Kart Clash .io: colourful karts bumping on an icy arena round a ring of tyres, with a KNOCKOUT message and a leaderboard" />
+                <img src="/img/kart-clash.jpg" width="1200" height="675" loading="lazy" alt="Kart Clash .io: colourful karts bumping on an icy arena round a ring of tyres, with a KNOCKOUT message and a leaderboard" />
               </div>
               <div class="body">
                 <h3>Kart Clash .io</h3>
@@ -462,7 +678,7 @@
 
             <a class="card horror" href="/kart-clash/horror/">
               <div class="thumb">
-                <img src="/img/kart-clash-horror.jpg" width="1200" height="675" alt="Kart Clash .io Horror: karts in a dark abandoned arena at midnight, lit by headlights, with blood stains and bones on the floor" />
+                <img src="/img/kart-clash-horror.jpg" width="1200" height="675" loading="lazy" alt="Kart Clash .io Horror: karts in a dark abandoned arena at midnight, lit by headlights, with blood stains and bones on the floor" />
                 <span class="badge horror">Horror</span>
               </div>
               <div class="body">
@@ -483,7 +699,7 @@
         <div class="grid">
             <a class="card horror" href="/midnight-wicket/">
               <div class="thumb">
-                <img src="/img/midnight-wicket.jpg" width="1200" height="675" alt="Midnight Wicket: a batsman at the crease at midnight on a cremation ground, a ghost bowler running in past burning pyres under a full moon" />
+                <img src="/img/midnight-wicket.jpg" width="1200" height="675" loading="lazy" alt="Midnight Wicket: a batsman at the crease at midnight on a cremation ground, a ghost bowler running in past burning pyres under a full moon" />
                 <span class="badge horror">Horror</span>
               </div>
               <div class="body">
@@ -504,7 +720,7 @@
         <div class="grid">
             <a class="card" href="/pumpkin-patch-merge/">
               <div class="thumb">
-                <img src="/img/pumpkin-patch-merge.jpg" width="1200" height="675" alt="Pumpkin Patch Merge: a wooden garden bed full of seeds, sprouts, blossoms and pumpkins, with order cards and a seed bag" />
+                <img src="/img/pumpkin-patch-merge.jpg" width="1200" height="675" loading="lazy" alt="Pumpkin Patch Merge: a wooden garden bed full of seeds, sprouts, blossoms and pumpkins, with order cards and a seed bag" />
               </div>
               <div class="body">
                 <h3>Pumpkin Patch Merge</h3>
@@ -516,7 +732,7 @@
 
             <a class="card horror" href="/pumpkin-patch-merge/horror/">
               <div class="thumb">
-                <img src="/img/pumpkin-patch-merge-horror.jpg" width="1200" height="675" alt="Pumpkin Patch Merge Horror: carved glowing pumpkins and gravestones in a patch in a moonlit graveyard" />
+                <img src="/img/pumpkin-patch-merge-horror.jpg" width="1200" height="675" loading="lazy" alt="Pumpkin Patch Merge Horror: carved glowing pumpkins and gravestones in a patch in a moonlit graveyard" />
                 <span class="badge horror">Horror</span>
               </div>
               <div class="body">
@@ -529,7 +745,7 @@
 
             <a class="card" href="/spice-belt/">
               <div class="thumb">
-                <img src="/img/spice-belt.jpg" width="1200" height="675" alt="Spice Belt: jars of haldi, mirchi and dhaniya riding conveyor belts over a bridge to their boxes" />
+                <img src="/img/spice-belt.jpg" width="1200" height="675" loading="lazy" alt="Spice Belt: jars of haldi, mirchi and dhaniya riding conveyor belts over a bridge to their boxes" />
               </div>
               <div class="body">
                 <h3>Spice Belt</h3>
@@ -541,7 +757,7 @@
 
             <a class="card" href="/rickshaw-jam/">
               <div class="thumb">
-                <img src="/img/rickshaw-jam.jpg" width="1200" height="675" alt="Rickshaw Jam: a grid full of colourful auto-rickshaws in a traffic jam" />
+                <img src="/img/rickshaw-jam.jpg" width="1200" height="675" loading="lazy" alt="Rickshaw Jam: a grid full of colourful auto-rickshaws in a traffic jam" />
               </div>
               <div class="body">
                 <h3>Rickshaw Jam</h3>
@@ -553,7 +769,7 @@
 
             <a class="card" href="/sand-pour/">
               <div class="thumb">
-                <img src="/img/sand-pour.jpg" width="1200" height="675" alt="Sand Pour: glass bottles of coloured sand on a wooden shelf, one pouring a stream of yellow sand" />
+                <img src="/img/sand-pour.jpg" width="1200" height="675" loading="lazy" alt="Sand Pour: glass bottles of coloured sand on a wooden shelf, one pouring a stream of yellow sand" />
               </div>
               <div class="body">
                 <h3>Sand Pour</h3>
@@ -565,7 +781,7 @@
 
             <a class="card horror" href="/sand-pour/horror/">
               <div class="thumb">
-                <img src="/img/sand-pour-horror.jpg" width="1200" height="675" alt="Sand Pour Horror: grimy bottles of cursed sand on a stone shelf in a candlelit crypt" />
+                <img src="/img/sand-pour-horror.jpg" width="1200" height="675" loading="lazy" alt="Sand Pour Horror: grimy bottles of cursed sand on a stone shelf in a candlelit crypt" />
                 <span class="badge horror">Horror</span>
               </div>
               <div class="body">
@@ -584,9 +800,9 @@
           <a href="/car-games/">All car games →</a>
         </div>
         <div class="grid">
-            <a class="card horror" href="/basti-se-bhaago-2/">
+            <a class="card horror" data-own-language href="/basti-se-bhaago-2/">
               <div class="thumb">
-                <img src="/img/basti-se-bhaago-2.jpg" width="1200" height="675" alt="Basti Se Bhaago 2: a pale woman with wet black hair pressing both hands against the car's windscreen on a moonlit mountain road" />
+                <img src="/img/basti-se-bhaago-2.jpg" width="1200" height="675" loading="lazy" alt="Basti Se Bhaago 2: a pale woman with wet black hair pressing both hands against the car's windscreen on a moonlit mountain road" />
                 <span class="badge horror">New · 16+</span>
               </div>
               <div class="body">
@@ -599,7 +815,7 @@
 
             <a class="card" href="/boxyard-brawl/">
               <div class="thumb">
-                <img src="/img/boxyard-brawl.jpg" width="1200" height="675" alt="Boxyard Brawl: a red buggy races through a container yard while a rival car is blown into the air behind it and a rocket flies overhead" />
+                <img src="/img/boxyard-brawl.jpg" width="1200" height="675" loading="lazy" alt="Boxyard Brawl: a red buggy races through a container yard while a rival car is blown into the air behind it and a rocket flies overhead" />
                 <span class="badge">New</span>
               </div>
               <div class="body">
@@ -612,8 +828,7 @@
 
             <a class="card" href="/basti-se-bhaago/">
               <div class="thumb">
-                <img src="/img/basti-se-bhaago.jpg" width="1200" height="675" alt="Basti Se Bhaago: the view from an old car's driver's seat on a village road, with a woman in a red saree in the rear mirror" />
-                <span class="badge">New</span>
+                <img src="/img/basti-se-bhaago.jpg" width="1200" height="675" loading="lazy" alt="Basti Se Bhaago: the view from an old car's driver's seat on a village road, with a woman in a red saree in the rear mirror" />
               </div>
               <div class="body">
                 <h3>Basti Se Bhaago</h3>
@@ -625,8 +840,8 @@
 
             <a class="card horror" href="/basti-se-bhaago/horror/">
               <div class="thumb">
-                <img src="/img/basti-se-bhaago-horror.jpg" width="1200" height="675" alt="Basti Se Bhaago Horror: a pale chudail with glowing red eyes pressing both hands against the car's windscreen at night" />
-                <span class="badge horror">New · 16+</span>
+                <img src="/img/basti-se-bhaago-horror.jpg" width="1200" height="675" loading="lazy" alt="Basti Se Bhaago Horror: a pale chudail with glowing red eyes pressing both hands against the car's windscreen at night" />
+                <span class="badge horror">Horror · 16+</span>
               </div>
               <div class="body">
                 <h3>Basti Se Bhaago Horror</h3>
@@ -638,7 +853,7 @@
 
             <a class="card" href="/tractor-haul/">
               <div class="thumb">
-                <img src="/img/tractor-haul.jpg" width="1200" height="675" alt="Tractor Haul: a red tractor pulling a trailer of pumpkins over a wobbly plank bridge" />
+                <img src="/img/tractor-haul.jpg" width="1200" height="675" loading="lazy" alt="Tractor Haul: a red tractor pulling a trailer of pumpkins over a wobbly plank bridge" />
               </div>
               <div class="body">
                 <h3>Tractor Haul</h3>
@@ -650,7 +865,7 @@
 
             <a class="card horror" href="/tractor-haul/horror/">
               <div class="thumb">
-                <img src="/img/tractor-haul-horror.jpg" width="1200" height="675" alt="Tractor Haul Horror: a rusty tractor with glowing jack-o'-lanterns crossing a plank bridge under a full moon" />
+                <img src="/img/tractor-haul-horror.jpg" width="1200" height="675" loading="lazy" alt="Tractor Haul Horror: a rusty tractor with glowing jack-o'-lanterns crossing a plank bridge under a full moon" />
                 <span class="badge horror">Horror</span>
               </div>
               <div class="body">
@@ -663,7 +878,7 @@
 
             <a class="card" href="/trap-temple/">
               <div class="thumb">
-                <img src="/img/trap-temple.jpg" width="1200" height="675" alt="Trap Temple: an explorer in a sandstone temple with two doors" />
+                <img src="/img/trap-temple.jpg" width="1200" height="675" loading="lazy" alt="Trap Temple: an explorer in a sandstone temple with two doors" />
               </div>
               <div class="body">
                 <h3>Trap Temple</h3>
