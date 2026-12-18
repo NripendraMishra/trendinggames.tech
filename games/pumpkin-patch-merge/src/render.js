@@ -50,7 +50,11 @@ export function drawBackdrop(ctx, ui, L) {
   const key = `${ui.w}x${ui.h}@${ui.dpr}|${bed ? `${L.x},${L.y},${L.cs},${L.cols}x${L.rows}` : 'meadow'}`;
   if (key !== cacheKey) {
     cacheKey = key;
-    cache = cache || document.createElement('canvas');
+    if (!cache) {
+      cache = document.createElement('canvas');
+      // a graphics crash in the browser wipes this canvas, so paint it again once it is back
+      cache.addEventListener('contextrestored', () => (cacheKey = ''));
+    }
     cache.width = Math.round(ui.w * ui.dpr);
     cache.height = Math.round(ui.h * ui.dpr);
     const c = cache.getContext('2d');

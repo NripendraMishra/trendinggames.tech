@@ -115,6 +115,8 @@ function leaf(ctx, x, y, len, wid, ang) {
 
 /** A five-lobed pumpkin leaf centred at (x, y), its tip pointing along `ang`. */
 function lobedLeaf(ctx, x, y, R, ang) {
+  // round ends on the tiny veins often crash Chrome's graphics process (seen in Chrome 159)
+  ctx.lineCap = 'butt';
   ctx.beginPath();
   const n = 60;
   for (let i = 0; i <= n; i++) {
