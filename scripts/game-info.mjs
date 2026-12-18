@@ -11,13 +11,23 @@
 // Keywords: written for players' searches (free online games, no download, scary / jump scare games, and each
 // genre's high-volume global terms), always as natural sentences, never as keyword lists.
 
-const SNAKE_HOW_TO = [
-  'Steer your snake round a round arena and eat the food lying about: every bite makes you longer. Snakes that die turn into a trail of food, so big kills mean big meals.',
-  'Run your head into another snake\'s body, or into the edge of the arena, and you die. Your own body is safe. Head to head, the shorter snake dies; the same length, both do.',
-  'Boost to go faster. It costs length: you leave a trail of crumbs behind you while you boost, and a very short snake cannot boost at all.',
-  'Online: pick a name and join a room of 12 snakes with real players from anywhere. Computer snakes fill the empty places and step aside the moment a player arrives. There is no clock: grow as long as you can, climb the top-10 list, and when you die, play again in the same room.',
-  'Solo: one life, 3 minutes, against 11 computer snakes. Die and you lose. Alive when the clock runs out and you are ranked by length: finish in the top 3 to win.',
-  'Party: 2 to 4 players on one screen, plus 4 computer snakes. Each round lasts 2 minutes and goes to the last player alive, or to the longest player when time runs out. The first to win 2 rounds wins the match.',
+// the same rules told two ways: Snake Mela starts with friends on one screen, Soul Serpent with the graveyard
+const SNAKE_MELA_HOW_TO = [
+  'With friends on one screen: 2 to 4 of you share one keyboard, gamepads or a single phone, with 4 computer snakes in the ring. A round lasts 2 minutes, and the last player alive takes it; if time runs out, the longest one does. Win 2 rounds and the match is yours.',
+  'Play Online: type a name and you are in a fair ground of 12 snakes with real players. There is no clock, so grow for as long as you like and climb the top-10 list. If you crash, start again in the same room.',
+  'Solo: 3 minutes and one life against 11 computer snakes. Be among the 3 longest at the end to win.',
+  'Eat the sweets on the ground. Each one adds length, and a snake that crashes leaves a long line of them behind.',
+  'Do not touch another snake\'s body or the edge of the ring with your head. Crossing your own body is fine. When two heads meet, the longer snake survives.',
+  'Boost for a short sprint. You pay for it in length, so save it for a snake you are about to cut off.',
+];
+
+const SOUL_SERPENT_HOW_TO = [
+  'Move through the graveyard and swallow the glowing souls between the stones. The more you take, the longer your serpent grows.',
+  'Fog and darkness hide what is coming, so use your ears: the heartbeat speeds up when another serpent\'s head is near you.',
+  'One touch is the end. Your skull against another serpent\'s body, or against the spiked fence, kills you. In a skull to skull crash the shorter one dies, and equal ones both do.',
+  'To kill, cross in front of a serpent so that it runs into your side. Its body breaks up into souls: get there before the others do.',
+  'Hold boost to escape or to strike. It burns your own length and drops souls behind you, and a serpent that is too short cannot do it at all.',
+  'Choose your night: an online room of 12 serpents that never closes, 3 minutes alone against 11 computer serpents where only the top 3 win, or a party for 2 to 4 on one screen.',
 ];
 
 const SNAKE_CONTROLS = [
@@ -431,13 +441,10 @@ export const GAME_INFO = {
   },
   // a horror game whose classic version has its own name and page (Snake Mela .io, below); build-site TWINS
   'soul-serpent-io': {
-    howTo: [
-      ...SNAKE_HOW_TO,
-      'Listen for the heartbeat audio cue in the dark graveyard: it speeds up whenever another serpent closes in through the fog.',
-    ],
+    howTo: SOUL_SERPENT_HOW_TO,
     controls: SNAKE_CONTROLS,
     horror: {
-      h1: 'Soul Serpent .io – Free Snake Game Online & Worm .io',
+      h1: 'Soul Serpent .io – Horror Snake .io Game Online',
       facts: [
         ['Genre', 'Horror Snake .io, Multiplayer Arena'],
         ['Modes', 'Online Multiplayer (12-snake rooms), Solo (3 min), Local Party (2–4 players)'],
@@ -448,7 +455,7 @@ export const GAME_INFO = {
       ],
       intro: [
         'Soul Serpent .io is a free horror snake .io game you play online in your browser on phone, Chromebook, or PC. Your skull-headed serpent hunts glowing souls in a graveyard at night among gravestones, crosses, bones, and flickering candles. Eat, grow long, and cut off rival serpents before their coils trap you — no download or sign-up.',
-        'If you enjoy classic slither-style .io arena games with a scary twist, fog drifts over the graves while lightning lights up the spiked arena fence. Play online multiplayer against real players worldwide, 3-minute solo matches against 11 computer serpents, or 2 to 4 player local party mode on one keyboard or one phone.',
+        'It plays like the slither-style games you know, with one difference: here you are afraid of the dark. Lightning shows you the arena for a moment, then the fog closes again, and something with a skull for a head is moving beside you. Go in alone, or meet real players from anywhere in an online graveyard.',
       ],
       effects: [
         'A graveyard at night: gravestones, crosses, bones and flickering candles, dead trees and tombs outside a spiked iron fence.',
@@ -460,23 +467,22 @@ export const GAME_INFO = {
       versions:
         'Prefer it bright without scares? Snake Mela .io is the same snake .io game set on a colourful village fair ground with sweets to eat and no jump scares.',
       faq: [
-        ['Is Soul Serpent .io free?', 'Yes. It is a free online horror snake .io game. There is nothing to download and no account to create.'],
-        ['Is Soul Serpent .io online multiplayer?', 'Yes. Play Online puts you in a room of 12 serpents with real players from anywhere, under the name you pick. When few people are online, computer serpents fill the room, and each one leaves as soon as a real player joins.'],
-        ['Can I play with friends?', 'Yes, two ways. Press Play Online at the same time and you usually land in the same room, because new players are sent to the busiest room first. Or play party mode: 2 to 4 players on one keyboard, with gamepads, or on one phone.'],
-        ['Can I play it on my phone or Chromebook?', 'Yes. On phones drag anywhere to steer and hold the BOOST button to speed up; in party mode each player gets a part of the screen. On Chromebook and PC you can use the mouse, keyboard, or gamepads. Turn the sound up for the full effect.'],
-        ['How scary is it?', 'It has a dark graveyard, creepy sounds and a jump scare when you die. It may be too scary for young children.'],
-        ['How do I get long fast?', 'Cut in front of a bigger snake so its head hits your body: it dies and turns into a trail of food for you. Boost only when it wins you something, because boosting costs length.'],
-        ['Is my best length saved?', 'Yes. Your best length, matches played and top 3 finishes are saved in your browser on this device.'],
+        ['When does the jump scare come?', 'When you die, alone or online. In a party it comes at the end of every round. Stay alive for the whole 3 minutes of a solo match and you get through without one.'],
+        ['What does the heartbeat mean?', 'It is your warning. The closer another serpent\'s head is to you, the faster it beats. It also speeds up in the last seconds of a solo match. Play with headphones or with the sound turned up.'],
+        ['How scary is it?', 'It has a dark graveyard, whispers, thunder, dripping blood on the LOST screen and a sudden scare with a loud sound. It may be too much for young children.'],
+        ['Can I play without the scares?', 'Not in this game, but Snake Mela .io has the same rules on a bright fair ground, with no jump scares.'],
+        ['Are the other serpents real people?', 'In an online room, some of them are. Computer serpents fill the empty places, and one leaves whenever a real player arrives. Alone and in a party, all your rivals outside the group are computer serpents.'],
+        ['Does it cost anything?', 'No. It is a free online horror game that runs in the browser of your phone, Chromebook or PC, without a download or an account.'],
       ],
     },
   },
 
   // the classic version of Soul Serpent .io, at its own URL (built from the same game)
   'snake-mela-io': {
-    howTo: SNAKE_HOW_TO,
+    howTo: SNAKE_MELA_HOW_TO,
     controls: SNAKE_CONTROLS,
     normal: {
-      h1: 'Snake Mela .io – Free Multiplayer Snake .io Game',
+      h1: 'Snake Mela .io – Snake Game for 1 to 4 Players, Online or on One Screen',
       facts: [
         ['Genre', 'Snake .io, Multiplayer Arena'],
         ['Modes', 'Online Multiplayer (12-snake rooms), Solo (3 min), Local Party (2–4 players)'],
@@ -487,18 +493,17 @@ export const GAME_INFO = {
       ],
       intro: [
         'Snake Mela .io is a free multiplayer snake .io game you play online right in your browser on phone, Chromebook, or PC. Slither across a colourful village fair ground, eat sweets, grow long, and cut off rival snakes so they crash into you — no download or login.',
-        'Built for fans of fast slither-style snake games and quick games to play when bored, Snake Mela .io offers three ways to play: 12-snake online multiplayer rooms against real players, 3-minute solo matches against 11 bots, or local 2 to 4 player party mode on one keyboard, gamepads, or one shared touch screen.',
+        'A mela is a village fair, and this one is made for company. Sit down with up to three friends at one keyboard or around one phone, or play online in a ring of 12 snakes with people from anywhere. On your own there is a quick 3-minute match, good for a short break.',
       ],
       versions:
         'Snake Mela .io also comes as a scary horror game: Soul Serpent .io is the same snake .io game in a graveyard at night, with skull-headed serpents, fog, lightning and a jump scare when you die.',
       faq: [
-        ['Is Snake Mela .io free?', 'Yes. It is a free online snake .io game. There is nothing to download and no account to create.'],
-        ['Is Snake Mela .io online multiplayer?', 'Yes. Play Online puts you in a room of 12 snakes with real players from anywhere, under the name you pick. When few people are online, computer snakes fill the room, and each one leaves as soon as a real player joins.'],
-        ['Can I play with friends on one keyboard or online?', 'Yes, two ways. Press Play Online at the same time and you usually land in the same room, because new players are sent to the busiest room first. Or play party mode: 2 to 4 players on one keyboard, with gamepads, or on one phone.'],
-        ['Can I play Snake Mela on my phone or Chromebook?', 'Yes. On touch screens drag anywhere to steer and hold BOOST to speed up, or split the screen for 2 to 4 players. On Chromebook and desktop you can play with mouse, keyboard, or gamepads.'],
-        ['How do I get long fast?', 'Cut in front of a bigger snake so its head hits your body: it dies and turns into a trail of food for you. Boost only when it wins you something, because boosting costs length.'],
-        ['How do I win a solo match?', 'Stay alive for the 3 minutes and finish in the top 3 by length. If you die, the match is lost.'],
-        ['Is there a scary version?', 'Yes. Soul Serpent .io is the same game in a haunted graveyard, with a jump scare when you die.'],
+        ['How do 4 players share one keyboard?', 'Everybody gets three keys. Player 1 turns with A and D and boosts with W, player 2 uses the arrow keys, player 3 has J, L and I, and player 4 has 4, 6 and 8 on the number pad. You can plug in gamepads instead, one for each player.'],
+        ['How do we split one phone screen?', 'Two players get half the screen each, and three or four get a corner each. Put the phone flat between you: the top places are turned to face the other side. Touch the left or right of your own place to turn, and both at once to boost.'],
+        ['Can I meet my friends online?', 'Usually, yes. Press Play Online at the same time: new players are sent to the busiest room first, so you will most likely land together. There are no private rooms.'],
+        ['Is it good for children?', 'Yes. The fair ground is bright, the food is sweets, and there is no blood and no jump scare. Solo and one-screen matches need no contact with strangers. The horror version, Soul Serpent .io, is a separate game.'],
+        ['How do I grow quickly?', 'Follow the big fights. A snake that crashes turns into a line of sweets, so wait at the side and eat when it happens. To cause a crash yourself, cut across in front of a longer snake.'],
+        ['Do I need to download or pay for anything?', 'No. Snake Mela .io is free and opens in the browser on phones, tablets, Chromebooks and PCs. You do not need an account, and your best length is kept on your device.'],
       ],
     },
   },
