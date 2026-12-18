@@ -350,7 +350,7 @@ export const GAME_INFO = {
     howTo: BASTI_HOW_TO,
     related: {
       heading: 'Part 2 is here',
-      text: 'The driver gets away from the village, but the night is not over. In Basti Se Bhaago 2: Pahadi Raasta the way home is a haunted mountain road, with a clear, moonlit picture, Hindi voices and a new ghost. It is a horror game for players aged 16 and over.',
+      text: 'The driver gets away from the village, but the night is not over. In Basti Se Bhaago 2: Pahadi Raasta the way home is a haunted mountain road, with a clear, moonlit picture, Hindi or English voices and a new ghost. It is a horror game for players aged 16 and over.',
       name: 'Basti Se Bhaago 2',
       url: '/basti-se-bhaago-2/',
     },

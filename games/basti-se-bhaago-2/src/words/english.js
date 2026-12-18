@@ -7,8 +7,8 @@ export const ENGLISH = {
   page: {
     name: 'English',
     language: 'en',
-    title: 'Basti Se Bhaago 2 – Horror Driving Game in English, Free',
-    description: 'A closed mountain road, 2 am, and a ghost who wants her 5 lost things back. Play the free 3D horror driving game in English, with voices. 16+, no download.',
+    title: 'Basti Se Bhaago 2 – 3D Horror Driving Game, Free Online',
+    description: 'Play a free 3D horror driving game online: a closed mountain road, 2 am, and a ghost who wants her 5 lost things back. English voices, 16+, no download.',
   },
   things: { payal: 'anklet', chunri: 'scarf', ticket: 'bus ticket', chitthi: 'letter', photo: 'photo' },
   speakers: { driver: 'You', naina: 'Naina', radio: 'Radio', nainaOnRadio: 'Radio (Naina)' },
