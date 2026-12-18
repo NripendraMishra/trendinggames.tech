@@ -89,17 +89,49 @@ export function head(page) {
 `;
 }
 
+// The page's own words, for each language a game page is written in. shelves: the links at the foot of it.
+const LABELS = {
+  en: {
+    games: 'Games', breadcrumb: 'Breadcrumb', playNow: 'Play now', facts: 'Quick facts', howTo: 'How to play', controls: 'Controls', faq: 'FAQ', effects: 'What makes it scary',
+    play: 'Play', more: 'More free games', languages: 'This game in other languages',
+    shelves: [['/', 'All games'], ['/horror-games/', 'Horror games'], ['/io-games/', '.io games'], ['/snake-games/', 'Snake games'], ['/2-player-games/', '2 player games'], ['/multiplayer-games/', 'Multiplayer games'], ['/cricket-games/', 'Cricket games'], ['/puzzle-games/', 'Puzzle games'], ['/relaxing-games/', 'Relaxing games'], ['/car-games/', 'Car games'], ['/arcade-games/', 'Arcade games'], ['/addictive-games/', 'Addictive games'], ['/games-to-play-when-bored/', 'Games when bored'], ['/about/', 'About'], ['/privacy/', 'Privacy'], ['/contact/', 'Contact']],
+    coffee: 'Buy me a coffee',
+  },
+  es: {
+    games: 'Juegos', breadcrumb: 'Ruta de navegación', playNow: 'Jugar ahora', facts: 'Datos rápidos', howTo: 'Cómo se juega', controls: 'Controles', faq: 'Preguntas frecuentes', effects: 'Qué lo hace aterrador',
+    play: 'Jugar', more: 'Más juegos gratis', languages: 'Este juego en otros idiomas',
+    shelves: [['/es/', 'Todos los juegos'], ['/about/', 'Acerca de (en inglés)'], ['/privacy/', 'Privacidad (en inglés)'], ['/contact/', 'Contacto (en inglés)']],
+    coffee: 'Invítame un café',
+  },
+};
+
 const list = (items) => items.map((s) => `<li>${esc(s)}</li>`).join('');
 
 /** Horror page (also a horror-only game): what makes it scary. A game with two versions: the other one. */
-function versionsHtml(page, other, horror) {
-  const effects = horror ? `\n        <h2>What makes it scary</h2>\n        <ul>${list(page.effects)}</ul>` : '';
+function versionsHtml(page, other, horror, words) {
+  const effects = horror ? `\n        <h2>${words.effects}</h2>\n        <ul>${list(page.effects)}</ul>` : '';
   if (!other) return effects;
   const heading = horror ? 'Classic or horror?' : 'Classic or horror? Two ways to play';
   return `${effects}
         <h2>${heading}</h2>
         <p>${esc(page.versions)}</p>
         <p><a href="${other.url}">Play ${esc(other.name)} →</a></p>`;
+}
+
+/** The part before or after this game, or ''. */
+function relatedHtml(related, words) {
+  if (!related) return '';
+  return `
+        <h2>${esc(related.heading)}</h2>
+        <p>${esc(related.text)}</p>
+        <p><a href="${related.url}">${words.play} ${esc(related.name)} →</a></p>`;
+}
+
+/** The same game in other languages, or ''. */
+function languagesHtml(languages, words) {
+  if (!languages.length) return '';
+  const links = languages.map(({ name, url, language }) => `<a href="${url}" lang="${language}">${esc(name)}</a>`).join(' · ');
+  return `\n        <p>${words.languages}: ${links}</p>`;
 }
 
 function warningHtml(warning) {
@@ -111,42 +143,45 @@ function warningHtml(warning) {
 /**
  * The visible section under the game.
  * page: { h1, intro: [paragraphs], facts?: [[label, value]], faq, howTo, controls, versions?, effects? (horror),
+ *   related? { heading, text, name, url }: the part before or after this game,
  *   warning? [label, text]: an age warning in a red box under the h1 (e.g. a gory horror page) }
  * others: [{ name, url, img }] — the other game pages to link to
  * other: { name, url } — this game's other version (classic ↔ horror), or null; horror: is this a horror page
  * cover: { img, alt } — this game's own picture, shown under the h1 so search engines pick it as the page's thumbnail
  * crumb: { name, category: { name, url } } — visible breadcrumb matching BreadcrumbList JSON-LD
+ * language: what the page is written in, one of LABELS; languages: [{ name, url, language }] — this game in other languages
  */
-export function body(page, others, other, horror, cover, crumb) {
+export function body(page, others, other, horror, cover, crumb, language, languages) {
+  const words = LABELS[language];
   const keys = page.controls.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
   const factsHtml = page.facts?.length
-    ? `\n        <h2>Quick facts</h2>\n        <table class="tg-facts"><tbody>${page.facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`
+    ? `\n        <h2>${words.facts}</h2>\n        <table class="tg-facts"><tbody>${page.facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`
     : '';
   const faq = page.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('');
   const more = others
     .map((o) => `<li><a href="${o.url}"><img src="${o.img}" width="320" height="180" loading="lazy" alt="${esc(o.name)}" /><span>${esc(o.name)}</span></a></li>`)
     .join('');
   const crumbHtml = crumb
-    ? `\n        <nav class="tg-crumb" aria-label="Breadcrumb"><a href="/">Games</a><span aria-hidden="true">›</span><a href="${esc(crumb.category.url)}">${esc(crumb.category.name)}</a><span aria-hidden="true">›</span><span aria-current="page">${esc(crumb.name)}</span></nav>`
+    ? `\n        <nav class="tg-crumb" aria-label="${words.breadcrumb}"><a href="${words.shelves[0][0]}">${words.games}</a><span aria-hidden="true">›</span><a href="${esc(crumb.category.url)}">${esc(crumb.category.name)}</a><span aria-hidden="true">›</span><span aria-current="page">${esc(crumb.name)}</span></nav>`
     : '';
   return `    <section class="tg-info" aria-labelledby="tg-title">
       <div class="tg-wrap">${crumbHtml}
-        <h1 id="tg-title">${esc(page.h1)}</h1>${warningHtml(page.warning)}
+        <h1 id="tg-title">${esc(page.h1)}</h1>${languagesHtml(languages, words)}${warningHtml(page.warning)}
         <img class="tg-cover" src="${cover.img}" width="1200" height="675" loading="lazy" alt="${esc(cover.alt)}" />
         ${page.intro.map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
-        <a class="tg-play" href="#">▶ Play now</a>${factsHtml}
-        <h2>How to play</h2>
+        <a class="tg-play" href="#">▶ ${words.playNow}</a>${factsHtml}
+        <h2>${words.howTo}</h2>
         <ol>${list(page.howTo)}</ol>
-        <h2>Controls</h2>
-        <table class="tg-keys"><tbody>${keys}</tbody></table>${versionsHtml(page, other, horror)}
-        <h2>FAQ</h2>
+        <h2>${words.controls}</h2>
+        <table class="tg-keys"><tbody>${keys}</tbody></table>${versionsHtml(page, other, horror, words)}${relatedHtml(page.related, words)}
+        <h2>${words.faq}</h2>
         ${faq}
-        <h2>More free games</h2>
+        <h2>${words.more}</h2>
         <ul class="tg-more">${more}</ul>
-        <p class="tg-foot"><a href="/">All games</a><a href="/horror-games/">Horror games</a><a href="/io-games/">.io games</a><a href="/snake-games/">Snake games</a><a href="/2-player-games/">2 player games</a><a href="/multiplayer-games/">Multiplayer games</a><a href="/cricket-games/">Cricket games</a><a href="/puzzle-games/">Puzzle games</a><a href="/relaxing-games/">Relaxing games</a><a href="/car-games/">Car games</a><a href="/arcade-games/">Arcade games</a><a href="/addictive-games/">Addictive games</a><a href="/games-to-play-when-bored/">Games when bored</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a><a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+        <p class="tg-foot">${words.shelves.map(([url, name]) => `<a href="${url}">${name}</a>`).join('')}<a href="https://buymeacoffee.com/nripendra" target="_blank" rel="noopener">☕ ${words.coffee}</a></p>
       </div>
     </section>
-    <a class="tg-hint" href="#tg-title">↓ How to play</a>${HINT_SCRIPT}
+    <a class="tg-hint" href="#tg-title">↓ ${words.howTo}</a>${HINT_SCRIPT}
 `;
 }
 

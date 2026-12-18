@@ -1,0 +1,62 @@
+/* A phone held sideways: the boards and words are smaller, keep off the thumbs' buttons (touch.css) and off the camera's notch.
+   "body" in front of each: these must win over the styles in index.html. */
+@media (max-height: 480px) {
+  body { --edge-left: env(safe-area-inset-left, 0px); --edge-right: env(safe-area-inset-right, 0px); }
+
+  body #message { place-content: start center; justify-items: center; padding-top: 11vh; }
+  body #message > * { max-width: min(600px, 72vw); }
+  body #message.over { place-content: center; padding-top: 0; }
+  body #message h2 { font-size: 25px; }
+  body #message b { margin-top: 6px; font-size: 16px; }
+  body #message.warns b { font-size: 18px; }
+  body #message p { margin-top: 6px; font-size: 14px; line-height: 1.35; }
+
+  body #hunt { left: calc(10px + var(--edge-left)); top: 10px; padding: 6px 10px; border-left-width: 4px; font-size: 14px; }
+  body #hunt small, body #mission small { font-size: 11px; }
+  body #hunt div { gap: 3px; max-width: 25vw; margin: 3px 0; }
+  body #hunt span { padding: 1px 6px; font-size: 12px; }
+  body #hunt.near em { font-size: 17px; }
+
+  body #mission { top: 10px; min-width: 210px; max-width: 46vw; padding: 5px 12px 8px; border-left-width: 4px; font-size: 14px; }
+  body #mission b { margin-right: 8px; font-size: 16px; }
+  body #mission span { font-size: 16px; white-space: nowrap; }
+  body #mission u { margin-top: 2px; font-size: 11px; }
+  body #mission div { height: 8px; margin-top: 2px; }
+  body #arrow { top: 39%; font-size: 76px; } /* below a mission of two lines */
+
+  body #line { bottom: 7%; max-width: 40vw; padding: 4px 12px; font-size: 15px; }
+  body #found { padding: 5px 12px; font-size: 16px; }
+  body #found small { font-size: 12px; }
+  body #give { bottom: 9%; padding: 10px 20px; font-size: 19px; }
+  body #give span { font-size: 13px; }
+  body #stuck { padding: 8px 18px; font-size: 19px; }
+  body #stuck b { font-size: 14px; }
+
+  body #mission.new { animation-name: announce-small; } /* as large as on a wide screen it would cover Naina's things */
+
+  /* the menu: all of it without scrolling, for a player who has come further too */
+  .logo span { display: inline; margin-right: 0.14em; }
+  .deal { margin-top: 8px; }
+  #menu > [data-page='main'] .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  #menu > [data-page='main'] .buttons button { flex: 1; max-width: none; margin: 0; }
+  #menu > [data-page='main'] .buttons .first { flex-basis: 100%; }
+  .panel { padding: 10px calc(5vw + var(--edge-right)) 10px calc(5vw + var(--edge-left)); }
+  #screen h2 { font-size: 30px; }
+  #screen .deal { font-size: 15px; }
+  .panel dl { gap: 4px 20px; margin-bottom: 8px; font-size: 15px; }
+  .volume { margin-top: 12px; font-size: 15px; }
+}
+
+@keyframes announce-small { 0%, 72% { transform: translate(calc(17vw - 50%), 5vh) scale(1.15); } 100% { transform: none; } }
+@media (max-height: 480px) and (prefers-reduced-motion: reduce) { body #mission.new { animation: none; } }
+
+/* Level chuno: two beside each other, so that all six are seen at once */
+@media (max-height: 480px) and (min-width: 600px) {
+  .panel > [data-page='levels'] { width: min(680px, 100%); }
+  .levels { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+}
+
+/* The website's own button to the text below: it would lie on the menu's buttons */
+@media (pointer: coarse) and (orientation: landscape) {
+  body .tg-hint { left: auto; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}

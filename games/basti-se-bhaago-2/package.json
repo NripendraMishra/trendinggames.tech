@@ -1,0 +1,18 @@
+{
+  "name": "basti-se-bhaago-2",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node build.mjs",
+    "preview": "vite preview",
+    "check": "node checks/check-road.mjs && node checks/check-drive.mjs && node checks/check-naina.mjs && node checks/check-levels.mjs && node checks/check-keepsakes.mjs && node checks/check-scares.mjs && node checks/check-ending.mjs && node checks/check-voices.mjs && node checks/check-menu.mjs && node checks/check-screens.mjs && node checks/check-stuck.mjs && node checks/check-words.mjs"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,75 @@
+/* The menu and the loading picture. The colours are the road's own: a milestone's yellow and the tail lights' red. */
+#loading, .panel { position: fixed; inset: 0; box-sizing: border-box; color: #f0f3f9; font-family: system-ui, sans-serif; }
+#loading { display: flex; flex-direction: column; justify-content: center; padding: 0 7vw; background: #05070c; }
+#loading .bar { width: min(420px, 80vw); height: 4px; margin-top: 30px; background: rgb(255 255 255 / 0.16); }
+#loading .bar i { display: block; width: 0; height: 100%; background: #f0c069; }
+#loading p { margin: 12px 0 0; font-size: 16px; color: #b9c5da; }
+
+.panel { display: flex; align-items: center; padding: 24px 7vw; overflow-y: auto; background: linear-gradient(90deg, rgb(3 5 9 / 0.9) 0%, rgb(3 5 9 / 0.66) 34%, transparent 62%); }
+.panel > * { width: min(470px, 100%); margin: auto 0; }
+
+.logo { margin: 0; font-weight: 800; line-height: 0.92; text-transform: uppercase; text-shadow: 0 2px 18px #000; }
+.logo small { display: block; margin-bottom: 14px; font-size: 19px; font-weight: 700; line-height: 1.2; color: #f0c069; }
+.logo span { display: block; font-size: clamp(50px, 6.4vw, 92px); letter-spacing: -0.035em; }
+
+.panel h2 { margin: 0 0 18px; font-size: 34px; }
+.deal { margin: 22px 0 0; max-width: 27em; font-size: 17px; line-height: 1.45; color: #d5dceb; }
+.deal b { color: #ff8a78; }
+.finds { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.finds li { padding: 3px 10px; border-radius: 4px; background: rgb(255 255 255 / 0.12); font-size: 15px; color: #b4bece; }
+.finds li.has { background: #f0c069; color: #17120a; font-weight: 700; }
+.count { margin: 8px 0 0; font-size: 14px; color: #b4bece; }
+
+.panel button { display: block; box-sizing: border-box; width: 100%; max-width: 340px; min-height: 48px; margin-top: 10px; padding: 11px 18px; border: 0; border-left: 5px solid transparent; border-radius: 4px; background: rgb(255 255 255 / 0.1); font: 600 18px/1.3 system-ui, sans-serif; text-align: left; color: #f0f3f9; cursor: pointer; }
+.panel button:hover { background: rgb(255 255 255 / 0.18); }
+.panel button:focus-visible { outline: 3px solid #f0c069; outline-offset: 2px; }
+.panel button.first { background: #f0c069; font-size: 21px; font-weight: 800; color: #17120a; }
+.panel button.first:hover { background: #ffd58a; }
+.panel button:disabled { background: rgb(255 255 255 / 0.05); color: #8b95a6; cursor: default; }
+.buttons { margin-top: 24px; }
+
+.levels button { max-width: none; }
+.panel .levels button { padding: 8px 16px; }
+.levels small { display: block; font-size: 14px; font-weight: 400; color: #b4bece; }
+.levels small.has { color: #f0c069; }
+.levels small.missing { color: #ff9a88; }
+.levels button:disabled small { color: #8b95a6; }
+
+.warning { margin: 24px 0 0; font-size: 14px; line-height: 1.5; color: #b9c5da; }
+.warning b { margin-right: 6px; padding: 1px 6px; border: 1px solid #ff8a78; border-radius: 3px; color: #ff8a78; }
+.panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 22px; margin: 0 0 22px; font-size: 17px; }
+.panel dt { font-weight: 700; color: #f0c069; }
+.panel dd { margin: 0; }
+/* the same game in the other languages */
+.languages { position: absolute; top: calc(18px + env(safe-area-inset-top, 0px)); right: calc(20px + env(safe-area-inset-right, 0px)); display: flex; border-radius: 4px; background: rgb(3 5 9 / 0.66); }
+.languages a { padding: 10px 13px; font-size: 15px; font-weight: 600; text-decoration: none; color: #d5dceb; }
+.languages a:hover { color: #fff; text-decoration: underline; }
+.languages a:focus-visible { outline: 3px solid #f0c069; }
+.languages a[aria-current] { color: #f0c069; }
+/* the screens that stop the game. Lost and the end: nothing of the road is left */
+#screen h2 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.02; letter-spacing: -0.02em; }
+#screen .deal { margin-top: 0; font-size: 18px; }
+#screen[data-kind='lost'], #screen[data-kind='ended'] { background: radial-gradient(ellipse at 78% 60%, #2a0505 0%, #000 62%); animation: darken 0.35s ease-out; }
+#screen[data-kind='lost'] h2 { color: #ff5a45; }
+.volume { display: flex; align-items: center; gap: 14px; max-width: 340px; margin-top: 22px; font-size: 17px; font-weight: 600; }
+.volume input { flex: 1; height: 28px; accent-color: #f0c069; cursor: pointer; }
+.volume input:focus-visible { outline: 3px solid #f0c069; outline-offset: 2px; }
+
+/* the test keys of the page are not for the menu */
+body:has(.panel:not([hidden])) :is(#help, #fps) { display: none; }
+
+/* a low window, such as a small laptop's: all of it without scrolling */
+@media (max-height: 740px) {
+  .panel { padding-block: 14px; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent; }
+  .logo small { margin-bottom: 6px; font-size: 16px; }
+  .logo span { font-size: clamp(34px, 9vh, 60px); }
+  .panel h2 { margin-bottom: 10px; font-size: 26px; }
+  .deal { margin-top: 12px; font-size: 15px; }
+  .finds { margin-top: 8px; }
+  .count { margin-top: 4px; }
+  .buttons { margin-top: 12px; }
+  .panel button { min-height: 40px; margin-top: 7px; padding-block: 7px; font-size: 16px; }
+  .panel button.first { font-size: 18px; }
+  .panel .levels button { padding-block: 5px; }
+  .warning { margin-top: 12px; }
+}

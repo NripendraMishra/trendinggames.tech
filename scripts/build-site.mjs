@@ -3,6 +3,7 @@
 //
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, llms.txt, llms-full.txt, img/   ← from site/ (+ generated files)
+//   basti-se-bhaago-2/                                       ← games/basti-se-bhaago-2 build (horror only; Hindi, with en/ and es/)
 //   boxyard-brawl/                                           ← games/boxyard-brawl build (no horror version)
 //   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
 //   snake-mela-io/                                           ← its classic page (dist/classic/), under its own name
@@ -31,16 +32,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
-const GAMES = ['boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['basti-se-bhaago-2', 'boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
-const HORROR_ONLY = ['midnight-wicket'];
+const HORROR_ONLY = ['basti-se-bhaago-2', 'midnight-wicket'];
 // horror games whose classic version has its own name and URL: built from the same game (its dist/classic/ page);
 // the horror text is under "horror" in game-info, the classic page has its own entry under its own name
 const TWINS = { 'soul-serpent-io': 'snake-mela-io' };
 const twinOf = (g) => TWINS[g] ?? Object.keys(TWINS).find((h) => TWINS[h] === g) ?? null;
-const SCARY = [...HORROR_ONLY, ...Object.keys(TWINS)]; // games at their own URL whose page is a horror page
+// games in other languages: more pages inside the game's own build, as <game>/<language>; each has its own text in game-info and INFO
+const LANGUAGE_PAGES = { 'basti-se-bhaago-2': ['en', 'es'] };
+const pagesIn = (game) => (LANGUAGE_PAGES[game] ?? []).map((language) => `${game}/${language}`);
+const gameOf = (g) => g.split('/')[0];
+const SCARY = [...HORROR_ONLY, ...HORROR_ONLY.flatMap(pagesIn), ...Object.keys(TWINS)]; // games at their own URL whose page is a horror page
 
 // only on the real domain — local previews of site-dist must not count as visits
 const GA_TAG = `    <script>
@@ -93,6 +98,31 @@ for (const file of htmlFiles(OUT)) {
 
 // VideoGame + BreadcrumbList structured data (JSON-LD) on every game page, built from the page's own title / description / image
 const INFO = {
+  'basti-se-bhaago-2': {
+    name: 'Basti Se Bhaago 2',
+    genre: ['Horror', 'Driving', 'Survival', 'Action'],
+    category: { name: 'Horror Games', url: '/horror-games/' },
+    language: 'hi', // the game's own; the text under it is in English
+    languageName: 'Hindi',
+    keywords: 'hindi horror game, indian horror game, horror driving game, scary car game online, 3d horror game browser, first person horror game, free no download',
+  },
+  'basti-se-bhaago-2/en': {
+    name: 'Basti Se Bhaago 2 in English',
+    genre: ['Horror', 'Driving', 'Survival', 'Action'],
+    category: { name: 'Horror Games', url: '/horror-games/' },
+    language: 'en',
+    languageName: 'English',
+    keywords: 'horror driving game, scary car game online, 3d horror game browser, first person horror game, ghost chase game, free no download',
+  },
+  'basti-se-bhaago-2/es': {
+    name: 'Basti Se Bhaago 2 en español',
+    genre: ['Terror', 'Manejo', 'Supervivencia', 'Acción'],
+    category: { name: 'Juegos de terror (en inglés)', url: '/horror-games/' },
+    language: 'es',
+    languageName: 'Español',
+    textLanguage: 'es', // the text under the game
+    keywords: 'juego de terror gratis, juego de terror en español, juego de manejar de noche, juego de miedo online, juego de terror 3d, sin descargar',
+  },
   'boxyard-brawl': {
     name: 'Boxyard Brawl',
     genre: ['Action', 'Driving', 'Vehicular Combat', 'Battle', 'Multiplayer'],
@@ -170,7 +200,14 @@ const INFO = {
     keywords: 'parking jam game online, traffic jam puzzle, car escape puzzle free, auto rickshaw tuk tuk game',
   },
 };
-const sourceDir = (g) => Object.keys(TWINS).find((h) => TWINS[h] === g) ?? g;
+const sourceDir = (g) => Object.keys(TWINS).find((h) => TWINS[h] === g) ?? gameOf(g);
+/** Every language of a game, its own page first: [page]. A game in one language: []. */
+const languagesOf = (g) => (LANGUAGE_PAGES[gameOf(g)] ? [gameOf(g), ...pagesIn(gameOf(g))] : []);
+/** [[language, url]] for search engines. x-default: for whoever reads none of them. */
+const hreflangOf = (g) => {
+  const all = languagesOf(g).map((page) => [INFO[page].language, `${SITE}/${page}/`]);
+  return all.length ? [...all, ['x-default', all.find(([language]) => language === 'en')[1]]] : [];
+};
 const categoryOf = (g, horror) => (horror ? { name: 'Horror Games', url: '/horror-games/' } : INFO[g].category);
 const attr = (html, re, file) => {
   const m = html.match(re);
@@ -191,7 +228,7 @@ const jsonLdScript = (obj) => {
   const json = JSON.stringify(obj, null, 2).replace(/</g, '\\u003c').replace(/\n/g, '\n    ');
   return `  <script type="application/ld+json">\n    ${json}\n    </script>`;
 };
-const gamePages = [...GAMES.flatMap((g) => (TWINS[g] ? [[g, false], [TWINS[g], false]] : [[g, false]])), ...HORROR.map((g) => [g, true])];
+const gamePages = [...GAMES.flatMap((g) => (TWINS[g] ? [[g, false], [TWINS[g], false]] : [[g, false]])), ...HORROR.map((g) => [g, true]), ...GAMES.flatMap(pagesIn).map((g) => [g, false])];
 for (const [g, horror] of gamePages) {
   const file = path.join(OUT, g, ...(horror ? ['horror'] : []), 'index.html');
   if (!fs.existsSync(file)) throw new Error(`no page ${file}`);
@@ -213,7 +250,7 @@ for (const [g, horror] of gamePages) {
     applicationCategory: 'Game',
     operatingSystem: 'Any (web browser)',
     playMode: INFO[g].playMode ?? 'SinglePlayer',
-    inLanguage: 'en',
+    inLanguage: INFO[g].language ?? 'en',
     dateModified: lastmod(`games/${sourceDir(g)}`),
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -223,21 +260,24 @@ for (const [g, horror] of gamePages) {
   else if (HORROR.includes(g)) data.workExample = { '@type': 'VideoGame', name: `${INFO[g].name} Horror`, url: `${url}horror/` };
   else if (TWINS[g]) data.isBasedOn = { '@type': 'VideoGame', name: INFO[TWINS[g]].name, url: `${SITE}/${TWINS[g]}/` };
   else if (twinOf(g)) data.workExample = { '@type': 'VideoGame', name: INFO[twinOf(g)].name, url: `${SITE}/${twinOf(g)}/` };
+  if (gameOf(g) !== g) data.translationOfWork = { '@type': 'VideoGame', name: INFO[gameOf(g)].name, url: `${SITE}/${gameOf(g)}/` };
+  else if (languagesOf(g).length) data.workTranslation = pagesIn(g).map((page) => ({ '@type': 'VideoGame', name: INFO[page].name, url: `${SITE}/${page}/`, inLanguage: INFO[page].language }));
   const breadcrumb = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Games', item: `${SITE}/` },
+      INFO[g].textLanguage === 'es' ? { '@type': 'ListItem', position: 1, name: 'Juegos', item: `${SITE}/es/` } : { '@type': 'ListItem', position: 1, name: 'Games', item: `${SITE}/` },
       { '@type': 'ListItem', position: 2, name: category.name, item: `${SITE}${category.url}` },
       { '@type': 'ListItem', position: 3, name: displayName, item: url },
     ],
   };
+  const alternates = hreflangOf(g).map(([language, href]) => `  <link rel="alternate" hreflang="${language}" href="${href}" />\n`).join('');
   // max-image-preview:large lets Google show a big picture of the game in search results and Discover
   fs.writeFileSync(
     file,
     html.replace(
       '</head>',
-      `  <meta name="robots" content="max-image-preview:large" />\n  <link rel="alternate" type="text/plain" title="LLM Context" href="/llms.txt" />\n${jsonLdScript(data)}\n${jsonLdScript(breadcrumb)}\n  </head>`,
+      `  <meta name="robots" content="max-image-preview:large" />\n  <link rel="alternate" type="text/plain" title="LLM Context" href="/llms.txt" />\n${alternates}${jsonLdScript(data)}\n${jsonLdScript(breadcrumb)}\n  </head>`,
     ),
   );
 }
@@ -246,7 +286,7 @@ for (const [g, horror] of gamePages) {
 const pageLink = ([g, horror]) => ({
   name: INFO[g].name + (horror ? ' Horror' : ''),
   url: `/${g}/${horror ? 'horror/' : ''}`,
-  img: `/img/${g}${horror ? '-horror' : ''}.jpg`,
+  img: `/img/${gameOf(g)}${horror ? '-horror' : ''}.jpg`,
 });
 // a game's own picture on its page reuses the homepage card's alt text (one place to write it)
 const homeHtml = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
@@ -260,21 +300,23 @@ for (const [g, horror] of gamePages) {
   const other = HORROR.includes(g) ? pageLink([g, !horror]) : twinOf(g) ? pageLink([twinOf(g), false]) : null;
   if (other && !page.versions) throw new Error(`${g}${horror ? ' horror' : ''}: no "versions" text in game-info.mjs`);
   if (isScary && !page.effects) throw new Error(`${g} horror: no "effects" list in game-info.mjs`);
-  const others = gamePages.filter(([o, h]) => o !== g || h !== horror).map(pageLink);
+  const others = gamePages.filter(([o, h]) => gameOf(o) === o && (o !== gameOf(g) || h !== horror)).map(pageLink);
   for (const o of others) if (!fs.existsSync(path.join(OUT, o.img))) throw new Error(`no thumbnail ${o.img}`);
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</body>')) throw new Error(`no </body> in ${file}`);
   const crumb = { name: INFO[g].name + (horror ? ' Horror' : ''), category: categoryOf(g, horror) };
+  const languages = languagesOf(g).filter((page) => page !== g).map((page) => ({ name: INFO[page].languageName, url: `/${page}/`, language: INFO[page].textLanguage ?? 'en' }));
   fs.writeFileSync(
     file,
     html
       .replace('</head>', `${InfoSection.head(page)}  </head>`)
-      .replace('</body>', `${InfoSection.body(page, others, other, isScary, coverOf(pageLink([g, horror])), crumb)}  </body>`),
+      .replace('</body>', `${InfoSection.body(page, others, other, isScary, coverOf(pageLink([g, horror])), crumb, INFO[g].textLanguage ?? 'en', languages)}  </body>`),
   );
 }
 
 // llms-full.txt: complete markdown knowledge base built directly from GAME_INFO & INFO so it never drifts
-const fullGameDocs = gamePages.map(([g, horror]) => {
+// (a game in several languages: once, its own page)
+const fullGameDocs = gamePages.filter(([g]) => gameOf(g) === g).map(([g, horror]) => {
   const info = GAME_INFO[g];
   const isScary = horror || SCARY.includes(g);
   const page = { ...info, ...info[isScary ? 'horror' : 'normal'] };
@@ -285,6 +327,7 @@ const fullGameDocs = gamePages.map(([g, horror]) => {
   const lines = [
     `## ${name}`,
     `- URL: ${url}`,
+    ...pagesIn(g).map((page) => `- In ${INFO[page].languageName}: ${SITE}/${page}/`),
     `- Genre: ${genres}`,
     `- Modes: ${modes}`,
     `- Platforms: Web browser (phone, tablet, PC — touch, mouse, keyboard${g.includes('serpent') || g.includes('mela') ? ', gamepad' : ''})`,
@@ -322,6 +365,7 @@ fs.writeFileSync(
 const urls = [
   ['/', ['site/index.html']],
   ...GAMES.map((g) => [`/${g}/`, [`games/${g}`]]),
+  ...GAMES.flatMap(pagesIn).map((g) => [`/${g}/`, [`games/${gameOf(g)}`]]),
   ...Object.entries(TWINS).map(([g, twin]) => [`/${twin}/`, [`games/${g}`]]),
   ...HORROR.map((g) => [`/${g}/horror/`, [`games/${g}`]]),
   ['/horror-games/', ['site/horror-games', 'site/pages.css']],
@@ -355,6 +399,7 @@ const HREFLANG_URLS = {
 HREFLANG_URLS['/pt/'] = HREFLANG_URLS['/'];
 HREFLANG_URLS['/es/'] = HREFLANG_URLS['/'];
 HREFLANG_URLS['/id/'] = HREFLANG_URLS['/'];
+for (const g of GAMES) for (const page of languagesOf(g)) HREFLANG_URLS[`/${page}/`] = hreflangOf(g);
 for (const [u] of urls) if (!fs.existsSync(path.join(OUT, u, 'index.html'))) throw new Error(`sitemap: no page for ${u}`);
 fs.writeFileSync(
   path.join(OUT, 'sitemap.xml'),

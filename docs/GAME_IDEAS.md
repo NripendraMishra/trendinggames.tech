@@ -88,6 +88,41 @@ Research date: 26 Nov 2026. All 7 ideas are original concepts. They use common g
 - **Trend:** Car games are 10% of all US Poki plays (see Tractor Haul). Desi horror sets it apart on international portals.
 - **Effort:** Large (first-person 3D PS1-style low-poly, 6 levels, chase AI, sound design).
 
+### Basti Se Bhaago 2: Pahadi Raasta
+- **Why:** A player of the first game said a clean view would be more fun than the PS1 look. The first game stays as it is; this is a separate game.
+- **Story:** The driver has escaped the basti and reaches a mountain ghat road at 2 am. Home is on the other side. The radio warns: "Ghat road raat ko band hai. Kisi ko lift na dein."
+- **The ghost:** Naina. Years ago, on a rainy night, she asked for a lift on this road. A car hit her and drove off, and she fell into the gorge. Now she is a Pichal Peri (backward feet) and looks for that driver in every car.
+- **The secret:** The driver is innocent. He bought the car second-hand, and it is the car that hit her. Naina recognises the car, not him.
+- **Camera:** First person from the driver's seat, with a rear-view mirror, as in the first game.
+- **Look / tech:** Clean look in Three.js: full resolution, smooth edges, moonlight, light mist; no PS1 effects. Models (Naina and her animations, car interior, deodar trees, mountains, tunnel, bridge) are made in Blender. No Unity: its web build is heavy and the first game's code could not be reused.
+- **Reuse from the first game:** Car, collisions, chase, battery, mirror and sound code where it fits. The road needs much new code for bends, slopes and the gorge.
+- **Levels:**
+  1. Ghat ki shuruaat: a woman asks for a lift. At the next bend she is there again, and her backward feet show.
+  2. Deodar ka jungle: she runs beside the car between the trees. Her voice on the radio: "Us raat bhi koi nahi ruka tha."
+  3. Purani surang: the lights flicker, old "LAPATA: NAINA" posters on the walls. In the mirror she sits on the back seat.
+  4. Toota pul: a puzzle of choosing the right way. She calls from the wrong road; her footprints are backward, so the right way is opposite to where they point. Not a repeat of the first game's bridge level.
+  5. Chhoda hua hill station: find petrol. An old newspaper shows the car that hit her, and it looks like the driver's own.
+  6. Aakhri utraai: the brakes fail and she is in the next seat: "Ye gaadi tumne kisse kharidi thi?"
+- **Lost:** Naina catches you, or the car falls into the gorge.
+- **Normal ending:** The driver gets out. In the morning the back seat is empty in the mirror, but it is wet.
+- **Secret ending:** Find Naina's 5 things across the levels (payal, chitthi, photo, chunri, bus ticket) and the driver takes her home. For the first time she walks with her feet the right way round.
+- **Part 3 hint:** The old owner's address on the car's papers says "Basti".
+- **Normal version:** None: this game is horror only (decided at step 10).
+- **Build steps:**
+  1. Story and design in this file
+  2. Look test on desktop: one ghat bend, moonlight, car interior and Naina. The user approves the look before the rest is built.
+  3. Ghat road: bends, slopes, gorge
+  4. Driving and collisions
+  5. Naina: chase, mirror and seat scares
+  6. Levels 1-3
+  7. Levels 4-6
+  8. Story, the 5 things, both endings
+  9. Sound and radio
+  10. Menu, lost and win screens
+  11. Site pages
+  12. Mobile: full screen from the first tap, as in Boxyard Brawl
+- **Effort:** Large (Blender models and animation, new road code, 6 levels, 2 endings).
+
 ## Genres to avoid (saturated or declining)
 Match-3, blast, generic endless runner, generic .io arena, plain dress-up, word, hidden objects.
 
