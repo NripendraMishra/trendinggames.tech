@@ -15,53 +15,55 @@ const CSS = `
       html { overflow-x: hidden; scrollbar-width: none; }
       html::-webkit-scrollbar { display: none; } /* a scrollbar would cover the game's right edge */
       #game { position: fixed; inset: 0; touch-action: none; }
-      .tg-info { position: relative; z-index: 1; margin-top: 100vh; margin-top: 100dvh; background: #1c1410; color: #fff3dc;
+      .tg-info { position: relative; z-index: 1; margin-top: 100vh; margin-top: 100dvh; background: #080b18; color: #f4f6ff;
+        --tg-kind: #ffd22e; --tg-chunky: 900 italic 1em/1.15 'Segoe UI Black', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
         font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; user-select: text; -webkit-user-select: text;
-        border-top: 1px solid rgba(255, 243, 220, 0.1); }
+        border-top: 1px solid rgba(160, 180, 255, 0.14); }
       .tg-wrap { max-width: 820px; margin: 0 auto; padding: 36px 20px 40px; }
-      .tg-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 14px; color: rgba(255, 243, 220, 0.66); }
+      .tg-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 14px; color: #a9b2d6; }
       .tg-crumb a { text-decoration: none; }
       .tg-crumb a:hover, .tg-crumb a:focus-visible { text-decoration: underline; }
-      .tg-info h1 { margin: 0 0 12px; font-size: clamp(26px, 4.4vw, 38px); line-height: 1.2; }
-      .tg-info h2 { margin: 34px 0 10px; font-size: 23px; }
+      .tg-info h1 { margin: 0 0 14px; font: var(--tg-chunky); font-size: clamp(26px, 4.4vw, 42px); letter-spacing: -0.02em; text-wrap: balance; }
+      .tg-info h2 { margin: 36px 0 12px; padding-left: 14px; border-left: 7px solid var(--tg-kind); font: var(--tg-chunky); font-size: 23px; }
       .tg-info h3 { margin: 18px 0 4px; font-size: 17px; }
-      .tg-info p, .tg-info li { color: rgba(255, 243, 220, 0.78); }
+      .tg-info p, .tg-info li { color: #d3d9f2; }
       .tg-info p { margin: 0 0 10px; }
       .tg-info ol, .tg-info ul:not(.tg-more) { margin: 0; padding-left: 22px; }
       .tg-info li { margin: 4px 0; }
-      .tg-info a { color: #ffd36e; }
+      .tg-info a { color: #ffd22e; }
       .tg-warning { margin: 0 0 16px; padding: 12px 16px; border: 2px solid #c0281c; border-radius: 10px; background: #2a0c0a; }
       .tg-info .tg-warning p { margin: 0; color: #ffd8cc; }
       .tg-warning strong { color: #ff5a3c; }
       .tg-cover { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 16 / 9; margin: 4px 0 16px; border-radius: 12px; }
-      .tg-play { display: inline-block; margin-top: 8px; padding: 10px 24px; border-radius: 10px; background: #ffd36e;
-        color: #2a1d14 !important; font-weight: 800; text-decoration: none; }
+      .tg-play { display: inline-block; margin-top: 8px; padding: 13px 30px; border-radius: 12px; background: #ffd22e; box-shadow: 0 5px 0 #a8840a;
+        color: #14100a !important; font-size: 18px; font-weight: 900; text-decoration: none; }
       .tg-keys, .tg-facts { border-collapse: collapse; }
       .tg-facts { width: 100%; margin-top: 6px; }
-      .tg-keys td, .tg-facts td, .tg-facts th { padding: 6px 16px 6px 0; vertical-align: top; color: rgba(255, 243, 220, 0.78); }
-      .tg-facts td, .tg-facts th { border-bottom: 1px solid rgba(255, 243, 220, 0.1); text-align: left; }
-      .tg-keys td:first-child, .tg-facts th { color: #fff3dc; font-weight: 700; white-space: nowrap; }
-      .tg-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-      .tg-more a { display: block; overflow: hidden; border: 1px solid rgba(255, 243, 220, 0.1); border-radius: 12px;
-        background: #2a1f18; color: #fff3dc; font-weight: 700; font-size: 15px; text-decoration: none; }
-      .tg-more a:hover, .tg-more a:focus-visible { border-color: rgba(255, 211, 110, 0.6); }
+      .tg-keys td, .tg-facts td, .tg-facts th { padding: 6px 16px 6px 0; vertical-align: top; color: #d3d9f2; }
+      .tg-facts td, .tg-facts th { border-bottom: 1px solid rgba(160, 180, 255, 0.14); text-align: left; }
+      .tg-keys td:first-child, .tg-facts th { color: #f4f6ff; font-weight: 700; white-space: nowrap; }
+      .tg-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+      .tg-more a { display: block; overflow: hidden; border-radius: 12px; transition: box-shadow 0.15s;
+        background: #161c36; color: #f4f6ff; font-weight: 800; font-size: 15px; text-decoration: none; }
+      .tg-more a:hover, .tg-more a:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--tg-kind); }
       .tg-more img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
       .tg-more span { display: block; padding: 8px 10px; }
       .tg-foot { margin-top: 34px; font-size: 14px; }
-      .tg-foot a { display: inline-block; color: rgba(255, 243, 220, 0.66); margin-right: 16px; }
+      .tg-foot a { display: inline-block; color: #a9b2d6; margin-right: 16px; }
       /* a small pill leads to the text below without stealing canvas input; fades out as soon as play starts or user scrolls.
          Bottom-left, raised 40px on touch devices: bottom-centre holds some games' own hint line. */
       .tg-hint { display: block; position: fixed; z-index: 2; left: calc(12px + env(safe-area-inset-left, 0px));
         bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 7px 14px; border-radius: 999px;
-        border: 1px solid rgba(255, 211, 110, 0.55); background: rgba(28, 20, 16, 0.82); color: #ffd36e;
+        border: 1px solid rgba(255, 210, 46, 0.55); background: rgba(8, 11, 24, 0.82); color: #ffd22e;
         font: 700 14px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-decoration: none; transition: opacity 0.25s; }
       @media (pointer: coarse) { .tg-hint { bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } }
       .tg-hint.tg-off { opacity: 0; pointer-events: none; }
       html[data-theme='horror'] .tg-hint { border-color: rgba(255, 122, 77, 0.55); background: rgba(11, 7, 8, 0.85); color: #ff7a4d; }
-      html[data-theme='horror'] .tg-info { background: #0b0708; }
-      html[data-theme='horror'] .tg-info a, html[data-theme='horror'] .tg-more a span { color: #ff7a4d; }
-      html[data-theme='horror'] .tg-play { background: #d8401c; color: #fff3dc !important; }
-      html[data-theme='horror'] .tg-more a { background: #150c0b; }
+      html[data-theme='horror'] .tg-info { background: #0a060a; --tg-kind: #ff3b2f; }
+      html[data-theme='horror'] .tg-info a { color: #ff7a6b; }
+      html[data-theme='horror'] .tg-info .tg-more a { color: #f4f6ff; }
+      html[data-theme='horror'] .tg-play { background: #ff3b2f; box-shadow: 0 5px 0 #a3160d; color: #fff !important; }
+      html[data-theme='horror'] .tg-more a { background: #1c1016; }
     </style>`;
 
 // Space / arrows / Page keys would scroll the page while playing; they belong to the game.

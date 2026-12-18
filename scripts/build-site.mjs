@@ -62,6 +62,16 @@ const GA_TAG = `    <script>
     </script>
 `;
 
+// the homepage's "Recently played" line: a game page puts itself first in a list that stays in the player's browser
+const RECENT_TAG = `  <script>
+      try {
+        var played = JSON.parse(localStorage.getItem('recently-played')) || [];
+        played = played.filter(function (page) { return page !== location.pathname; });
+        localStorage.setItem('recently-played', JSON.stringify([location.pathname].concat(played)));
+      } catch (error) {} // storage is blocked: the game plays the same without it
+    </script>
+`;
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'site'), OUT, { recursive: true });
 
@@ -277,7 +287,7 @@ for (const [g, horror] of gamePages) {
     file,
     html.replace(
       '</head>',
-      `  <meta name="robots" content="max-image-preview:large" />\n  <link rel="alternate" type="text/plain" title="LLM Context" href="/llms.txt" />\n${alternates}${jsonLdScript(data)}\n${jsonLdScript(breadcrumb)}\n  </head>`,
+      `  <meta name="robots" content="max-image-preview:large" />\n  <link rel="alternate" type="text/plain" title="LLM Context" href="/llms.txt" />\n${alternates}${jsonLdScript(data)}\n${jsonLdScript(breadcrumb)}\n  ${RECENT_TAG}  </head>`,
     ),
   );
 }
@@ -401,16 +411,39 @@ HREFLANG_URLS['/es/'] = HREFLANG_URLS['/'];
 HREFLANG_URLS['/id/'] = HREFLANG_URLS['/'];
 for (const g of GAMES) for (const page of languagesOf(g)) HREFLANG_URLS[`/${page}/`] = hreflangOf(g);
 for (const [u] of urls) if (!fs.existsSync(path.join(OUT, u, 'index.html'))) throw new Error(`sitemap: no page for ${u}`);
+
+// share pictures: apps that show a link preview (WhatsApp, Facebook, X) get the size and a description of the page's og:image.
+// Game pictures take both from their homepage card.
+const SITE_PICTURE = '/img/og-home.jpg';
+const sharePictureDetails = (img) => {
+  if (img === SITE_PICTURE) return { width: 1200, height: 630, alt: 'TrendingGames.tech: free online games, with Basti Se Bhaago 2, Boxyard Brawl, Midnight Wicket, Snake Mela .io, Kart Clash .io and Basti Se Bhaago' };
+  const tag = attr(homeHtml, new RegExp(`(<img src="${img}"[^>]*>)`), 'homepage');
+  return { width: attr(tag, /width="(\d+)"/, img), height: attr(tag, /height="(\d+)"/, img), alt: attr(tag, /alt="([^"]+)"/, img) };
+};
+const sharePictureOf = {};
+for (const [u] of urls) {
+  const file = path.join(OUT, u, 'index.html');
+  const html = fs.readFileSync(file, 'utf8');
+  const tag = attr(html, /(<meta property="og:image" content="[^"]+" \/>)/, file);
+  const img = attr(tag, /content="([^"]+)"/, file).replace(SITE, '');
+  if (!fs.existsSync(path.join(OUT, img))) throw new Error(`${file}: no share picture ${img}`);
+  const { width, height, alt } = sharePictureDetails(img);
+  const details = [['width', width], ['height', height], ['alt', alt]].map(([name, value]) => `\n    <meta property="og:image:${name}" content="${value}" />`).join('');
+  fs.writeFileSync(file, html.replace(tag, () => tag + details));
+  sharePictureOf[u] = img;
+}
 fs.writeFileSync(
   path.join(OUT, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${urls
   .map(([u, src]) => {
     const alts = HREFLANG_URLS[u]
       ? '\n' + HREFLANG_URLS[u].map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}" />`).join('\n') + '\n  '
       : '';
-    return `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod(...src)}</lastmod>${alts}</url>`;
+    // the site's own collage is for link previews only, not a picture of a game
+    const picture = sharePictureOf[u] === SITE_PICTURE ? '' : `<image:image><image:loc>${SITE}${sharePictureOf[u]}</image:loc></image:image>`;
+    return `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod(...src)}</lastmod>${picture}${alts}</url>`;
   })
   .join('\n')}
 </urlset>
