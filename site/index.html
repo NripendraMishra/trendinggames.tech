@@ -443,12 +443,18 @@
       .shelf-head .more a {
         white-space: nowrap;
       }
-      /* a wall of pictures. Big takes 4 places and wide 2: every shelf adds up to 12, so 6, 4 and 2 columns all end in a full row */
+      /* a wall of pictures. Big takes 4 places and wide 2: every shelf adds up to 12, so 6, 4 and 2 columns all end in a full row.
+         A roomy shelf adds up to 8: it never has more than 4 columns */
       .grid {
         display: grid;
         grid-template-columns: repeat(6, 1fr);
         grid-auto-flow: dense;
         gap: 14px;
+      }
+      @media (min-width: 1101px) {
+        .grid.roomy {
+          grid-template-columns: repeat(4, 1fr);
+        }
       }
       .card {
         position: relative;
@@ -796,6 +802,31 @@
         <h1>Trending games to play free online. No downloads.</h1>
       </section>
 
+      <section class="shelf" style="--kind: var(--red)" aria-labelledby="shelf-top">
+        <div class="shelf-head">
+          <h2 id="shelf-top">Top multiplayer games</h2>
+          <a href="/multiplayer-games/">All multiplayer games →</a>
+        </div>
+        <div class="grid roomy">
+          <a class="card big titled" href="/paintball-brawl/">
+            <img src="/img/paintball-brawl.jpg" width="1200" height="675" loading="lazy" alt="Paintball Brawl: a fighter in yellow runs and fires a paint gun, a rival in red is already half yellow, and players in other colours come from behind in a container yard" />
+            <span class="badge left">New</span>
+            <div class="label">
+              <h3>Paintball Brawl</h3>
+              <p>3D gun game with paint: shoot rivals into your team. Online with friends or against bots.</p>
+            </div>
+          </a>
+          <a class="card big titled" href="/boxyard-brawl/">
+            <img src="/img/boxyard-brawl.jpg" width="1200" height="675" loading="lazy" alt="Boxyard Brawl: a red buggy races through a container yard while a rival car is blown into the air behind it and a rocket flies overhead" />
+            <span class="badge">New</span>
+            <div class="label">
+              <h3>Boxyard Brawl</h3>
+              <p>3D car fight with rockets and magnets. Online with friends or against bots.</p>
+            </div>
+          </a>
+        </div>
+      </section>
+
       <section class="shelf recent" style="--kind: #b18cff" aria-labelledby="shelf-recent" hidden>
         <div class="shelf-head">
           <h2 id="shelf-recent">Recently played</h2>
@@ -808,21 +839,13 @@
           <h2 id="shelf-drive">Driving &amp; car games</h2>
           <a href="/car-games/">All car games →</a>
         </div>
-        <div class="grid">
+        <div class="grid roomy">
           <a class="card big titled" data-own-language href="/basti-se-bhaago-2/">
             <img src="/img/basti-se-bhaago-2.jpg" width="1200" height="675" loading="lazy" alt="Basti Se Bhaago 2: a pale woman with wet black hair pressing both hands against the car's windscreen on a moonlit mountain road" />
             <span class="badge horror">New · 16+</span>
             <div class="label">
               <h3>Basti Se Bhaago 2</h3>
               <p>2 am, a closed mountain road, and a ghost is after your car.</p>
-            </div>
-          </a>
-          <a class="card big titled" href="/boxyard-brawl/">
-            <img src="/img/boxyard-brawl.jpg" width="1200" height="675" loading="lazy" alt="Boxyard Brawl: a red buggy races through a container yard while a rival car is blown into the air behind it and a rocket flies overhead" />
-            <span class="badge">New</span>
-            <div class="label">
-              <h3>Boxyard Brawl</h3>
-              <p>3D car fight with rockets and magnets. Online with friends or against bots.</p>
             </div>
           </a>
           <a class="card titled" href="/basti-se-bhaago/horror/">
@@ -860,22 +883,14 @@
 
       <section class="shelf" style="--kind: var(--cyan)" aria-labelledby="shelf-online">
         <div class="shelf-head">
-          <h2 id="shelf-online">Online, shooting, cricket &amp; .io games</h2>
+          <h2 id="shelf-online">Online, cricket &amp; .io games</h2>
           <div class="more">
             <a href="/multiplayer-games/">Multiplayer games →</a>
             <a href="/cricket-games/">Cricket games →</a>
             <a href="/io-games/">All .io games →</a>
           </div>
         </div>
-        <div class="grid">
-          <a class="card big titled" href="/paintball-brawl/">
-            <img src="/img/paintball-brawl.jpg" width="1200" height="675" loading="lazy" alt="Paintball Brawl: a fighter in yellow runs and fires a paint gun, a rival in red is already half yellow, and players in other colours come from behind in a container yard" />
-            <span class="badge left">New</span>
-            <div class="label">
-              <h3>Paintball Brawl</h3>
-              <p>3D gun game with paint: shoot rivals into your team. Online with friends or against bots.</p>
-            </div>
-          </a>
+        <div class="grid roomy">
           <a class="card big" href="/midnight-wicket/">
             <img src="/img/midnight-wicket.jpg" width="1200" height="675" loading="lazy" alt="Midnight Wicket: a batsman at the crease at midnight on a cremation ground, a ghost bowler running in past burning pyres under a full moon" />
             <span class="badge horror">Horror</span>
