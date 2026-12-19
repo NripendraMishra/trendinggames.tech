@@ -34,11 +34,11 @@ export function createMenu({ onPlay, onRestart, onTouch }) {
     openPage('main');
   }
 
-  function levelButton({ number, name, isOpen, thing, isFound }) {
+  function levelButton({ number, name, isOpen, isElsewhere, thing, isFound }) {
     const one = button('', () => onPlay(number));
     const [title, note] = [document.createElement('b'), document.createElement('small')];
     title.textContent = `${number}. ${name}`;
-    note.textContent = !isOpen ? words.isShut : !thing ? words.nothingHere : isFound ? words.isFound(thing) : words.isMissing(thing);
+    note.textContent = isElsewhere ? WORDS.full.isThere : !isOpen ? words.isShut : !thing ? words.nothingHere : isFound ? words.isFound(thing) : words.isMissing(thing);
     note.className = isOpen && thing ? (isFound ? 'has' : 'missing') : '';
     one.append(title, note);
     one.disabled = !isOpen;

@@ -33,6 +33,12 @@ export const ENGLISH = {
     isMissing: (thing) => `${capital(thing)} not found yet`,
     tally: (found, all) => (found === all ? 'You have all five. Now give them back to Naina.' : `Naina's things: ${found} of ${all} found`),
   },
+  full: {
+    part: (last, all) => `First ${last} of ${all} levels`,
+    play: 'Play the full game free',
+    isThere: 'In the full game, free on trendinggames.tech',
+    more: 'The road goes on: more levels, the rest of her things, and two endings. You go on from here, with what you have found.',
+  },
   restart: {
     heading: 'Start a new game?',
     text: 'This erases the levels you have opened and the things of Naina\'s you have found.',

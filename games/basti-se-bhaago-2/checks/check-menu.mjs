@@ -7,6 +7,7 @@ import { createTitleScene, TITLE } from '../src/title-scene.js';
 import { isBlinkedOut } from '../src/lights.js';
 import { LEVELS } from '../src/courses/index.js';
 import { WORDS } from '../src/words.js';
+import { ITCH_LEVELS } from '../src/itch.js';
 
 let failures = 0;
 const expect = (isTrue, text) => {
@@ -46,6 +47,12 @@ for (const spoilt of ['9', '-1', '2.5', 'x', '']) {
   shelf.set('basti-se-bhaago-2:level', spoilt);
   if (createProgress(storage, 6).open() !== 1) expect(false, `"${spoilt}" in the storage is not a level`);
 }
+shelf.clear();
+const onItch = createProgress(storage, ITCH_LEVELS);
+for (let level = 1; level <= ITCH_LEVELS; level++) onItch.finish(level);
+const there = menuOf(LEVELS, onItch.open(), () => false, ITCH_LEVELS);
+expect(openOnes(there) === '12' && there.levels.filter(({ isElsewhere }) => isElsewhere).map(({ number }) => number).join('') === '3456', 'on itch.io two levels are played and the other four are in the full game');
+expect(visit().menu().levels.every(({ isElsewhere }) => !isElsewhere), 'on our own site all of them are here');
 const refused = createProgress({ getItem() { throw new Error(); }, setItem() { throw new Error(); } }, 6);
 refused.finish(1);
 expect(refused.open() === 2, 'a browser that keeps nothing does not stop the game');

@@ -43,6 +43,7 @@
 /* the same game in the other languages */
 .languages { position: absolute; top: calc(18px + env(safe-area-inset-top, 0px)); right: calc(20px + env(safe-area-inset-right, 0px)); display: flex; border-radius: 4px; background: rgb(3 5 9 / 0.66); }
 .languages a { padding: 10px 13px; font-size: 15px; font-weight: 600; text-decoration: none; color: #d5dceb; }
+.languages span { padding: 10px 0 10px 13px; font-size: 15px; color: #b4bece; } /* itch.io: how much of the game this is */
 .languages a:hover { color: #fff; text-decoration: underline; }
 .languages a:focus-visible { outline: 3px solid #f0c069; }
 .languages a[aria-current] { color: #f0c069; }

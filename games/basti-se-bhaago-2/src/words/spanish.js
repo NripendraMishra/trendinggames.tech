@@ -35,6 +35,12 @@ export const SPANISH = {
     isMissing: (thing) => `Todavía falta ${thing}`,
     tally: (found, all) => (found === all ? 'Tienes las cinco. Ahora devuélveselas a Naina.' : `Cosas de Naina: ${found} de ${all}`),
   },
+  full: {
+    part: (last, all) => `Primeros ${last} de ${all} niveles`,
+    play: 'Juega gratis al juego completo',
+    isThere: 'En el juego completo, gratis en trendinggames.tech',
+    more: 'El camino sigue: más niveles, el resto de sus cosas y dos finales. Sigues desde aquí, con lo que has encontrado.',
+  },
   restart: {
     heading: '¿Empezar un juego nuevo?',
     text: 'Se borrarán los niveles que abriste y las cosas de Naina que encontraste.',

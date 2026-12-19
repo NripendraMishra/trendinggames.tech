@@ -37,6 +37,12 @@ export const HINDI = {
     isMissing: (thing) => `${thing} abhi nahi mili`,
     tally: (found, all) => (found === all ? 'Paanchon cheezein mil gayi. Ab Naina ko lautao.' : `Naina ki cheezein: ${found ? '' : 'abhi '}${all} mein se ${found} mili`),
   },
+  full: {
+    part: (last, all) => `${all} mein se pehle ${last} level`,
+    play: 'Poora game free khelo',
+    isThere: 'Poore game mein, trendinggames.tech par free',
+    more: 'Raasta abhi baaki hai: aur level, uski baaki cheezein, aur do ant. Wahan yahin se aage chaloge, mili hui cheezon ke saath.',
+  },
   restart: {
     heading: 'Naya safar shuru karein?',
     text: 'Khule hue level aur Naina ki mili hui cheezein mit jaayengi.',

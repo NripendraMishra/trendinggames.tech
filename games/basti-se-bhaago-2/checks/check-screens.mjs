@@ -23,6 +23,8 @@ const lost = ['fallen', 'dead', 'empty', 'caught'].map((state) => at(state));
 expect(lost.every((screen) => does(screen) === 'back,again,menu' && screen.text) && new Set(lost.map(({ heading }) => heading)).size === 4, 'lost: four reasons, each in its own words');
 expect(at('finished').text.includes(WORDS.screens.leftBehind('payal')) && at('finished', { thing: { name: 'payal', isFound: true } }).text.includes(WORDS.screens.found('payal')), 'level done: it says whether the thing was found');
 expect(!/undefined|null/.test(at('finished', { thing: null }).text), 'also where nothing lies');
+const lastHere = at('finished', { isLastHere: true });
+expect(does(lastHere) === 'full,replay,menu' && lastHere.text.endsWith(WORDS.full.more) && does(at('finished')) === 'next,replay,menu', 'on itch.io the last level there leads to the full game, elsewhere to the next level');
 const death = at('ended', { missing: missingOf(LEVELS, found('payal', 'ticket', 'photo')) });
 expect(does(death) === 'level,menu' && death.choices[0].level === 2 && death.choices[0].label === WORDS.screens.choices.fetch(WORDS.things.chunri, 2), `dead at home: straight to the first one missing (${death.choices[0].label})`);
 expect(does(at('ended', { isSecret: true, missing: [] })) === 'menu', 'she is home: the menu');

@@ -53,9 +53,12 @@ import { QUALITY } from './quality.js';
 import { createLoading } from './loading.js';
 import { createProgress } from './progress.js';
 import { createMenu } from './menu.js';
+import { IS_ITCH, ITCH_LEVELS } from './itch.js';
+import { goOnUrl, arrivalFrom, withoutArrival } from './arrival.js';
 import { menuOf } from './menu-rules.js';
 import { TITLE, createTitleScene } from './title-scene.js';
 
+const PLAYED = IS_ITCH ? LEVELS.slice(0, ITCH_LEVELS) : LEVELS; // the others are only named
 const LENS = 56; // degrees, vertical
 const CLOSE_LENS = 32; // the camera study's normal lens
 const LOOKS_BACK = 1.2; // radians: the driver has turned round far enough to see the back seat
@@ -77,6 +80,7 @@ const CHOICES = { // what the buttons of the screens do
   replay: () => start(world.course),
   next: () => start(levelAfter(world.course)),
   level: (number) => start(LEVELS[number - 1]),
+  full: () => window.open(goOnUrl(collection.has), '_blank', 'noopener'),
 };
 const NOBODY = { place: 'none', age: 0, flicker: 0, light: 1 }; // in the endings nothing of hers is a scare
 const BEFORE_VISIT = 80; // metres before Naina's next visit: where the N key jumps to
@@ -130,7 +134,8 @@ const sparks = createSparks();
 scene.add(sparks.lines);
 const keepsakes = createKeepsakeFigures(models.keepsakes, textures.keepsakes, scene, camera);
 const collection = createCollection(window.localStorage);
-const progress = createProgress(window.localStorage, LEVELS.length);
+const progress = createProgress(window.localStorage, PLAYED.length);
+if (!IS_ITCH) goOnFromItch();
 const updateFindCard = createFindCard();
 const glass = createGlass();
 const papers = createPapers(textures);
@@ -181,7 +186,7 @@ const volume = createVolume(window.localStorage);
 const onVolume = () => sound.setVolume(volume.share());
 onVolume();
 const screens = createScreens({ volume, onVolume, onChoice({ does, level }) {
-  goFullScreen();
+  if (does !== 'full') goFullScreen(); // it would use up the click that a new tab needs
   CHOICES[does](level);
 } });
 let readControls = input.read;
@@ -203,6 +208,15 @@ loading.end();
 soundsAreHere = loadSounds(); // the menu needs none of them, so it does not wait
 renderer.setAnimationLoop(frame);
 
+/** Whoever comes from the end of the itch.io build goes on after its levels, with what was found there. */
+function goOnFromItch() {
+  const found = arrivalFrom(location.search);
+  if (!found) return;
+  progress.finish(ITCH_LEVELS); // closes nothing for a player who has come further here
+  found.forEach(collection.add);
+  history.replaceState(null, '', withoutArrival(location.href));
+}
+
 /** The menu over a still car on Level 1, with Naina in front of it. */
 async function openMenu() {
   await start(LEVELS[0]);
@@ -211,7 +225,7 @@ async function openMenu() {
   world.run.goTo(TITLE.carAt);
   setNight(NIGHTS[TITLE.night]);
   look.reset();
-  menu.show(menuOf(LEVELS, progress.open(), collection.has));
+  menu.show(menuOf(LEVELS, progress.open(), collection.has, PLAYED.length));
 }
 
 /** Puts the car at the start of a course, in place of the level before. */
@@ -343,7 +357,7 @@ function step(dt, time) {
   });
   const { keepsake } = run;
   screens.update(title ? null : screenOf({
-    state, isAsking, title: titleOf(world.course), isSecret: ending?.isSecret === true, missing: missingOf(LEVELS, collection.has),
+    state, isAsking, title: titleOf(world.course), isSecret: ending?.isSecret === true, missing: missingOf(LEVELS, collection.has), isLastHere: IS_ITCH && world.course === PLAYED.at(-1),
     thing: keepsake && { name: WORDS.things[keepsake.kind], isFound: keepsake.isTaken },
   }), findsOf(collection.has));
   touch.update(title || screens.isOpen() || !['driving', 'ending'].includes(state) ? null : state);
@@ -562,7 +576,7 @@ function resize() {
 }
 
 function loadSounds() {
-  const voices = new Set(WORDS.isSpoken ? linesIn([LEVELS, PLOTS]).map(voiceOf) : []);
+  const voices = new Set(WORDS.isSpoken ? linesIn(IS_ITCH ? PLAYED : [LEVELS, PLOTS]).map(voiceOf) : []);
   return Promise.all([
     loadRecordings(Object.keys(RECORDINGS), (name) => asset(`sounds/${name}.mp3`), recordings),
     loadRecordings([...voices], (name) => asset(`voices/${WORDS.folder}${name}.mp3`), recordings),
