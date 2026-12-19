@@ -31,6 +31,12 @@ Midnight in the basti. The lanes are empty, the windows are lit, and a chudail i
 
 Your car drives on its own. You steer, boost and brake through six places, each one worse than the last: the village lanes, the foggy fields, the cremation ground where your engine dies, the riverbank, a bridge with broken railings and, at last, the highway. Look in the rear mirror. She is always there, and she is getting closer.
 
+**Part 2 is out**
+
+A new road, a new ghost and a clean 3D look. Play the first 2 levels of Basti Se Bhaago 2: Haunted Mountain Road here on itch, free.
+
+(link "Basti Se Bhaago 2: Haunted Mountain Road" to: https://kraftsmen-impact.itch.io/basti-se-bhaago-2)
+
 **Features**
 
 - 6 levels in one run, from the village to the highway
