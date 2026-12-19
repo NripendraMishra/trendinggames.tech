@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#4db8ff" />
+    <title>Paintball Brawl – Multiplayer 3D Shooting Game Online</title>
+    <meta name="description" content="Free multiplayer paintball shooting game: 10 players, 10 colours. Paint rivals into your team in a 3D gun game, online with friends or with bots. No download." />
+    <link rel="canonical" href="https://trendinggames.tech/paintball-brawl/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TrendingGames.tech" />
+    <meta property="og:title" content="Paintball Brawl – Multiplayer 3D Shooting Game Online" />
+    <meta property="og:description" content="Free multiplayer paintball shooting game: 10 players, 10 colours. Paint rivals into your team in a 3D gun game, online with friends or with bots. No download." />
+    <meta property="og:url" content="https://trendinggames.tech/paintball-brawl/" />
+    <meta property="og:image" content="https://trendinggames.tech/img/paintball-brawl.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="hurt-edge"></div>
+    <div id="hurt-arc"></div>
+    <div id="crosshair"></div>
+    <div id="touch">
+      <div id="look-zone"></div>
+      <div id="stick-zone"><div class="stick"><i></i></div></div>
+      <div id="fire">FIRE</div>
+      <div id="jump">JUMP</div>
+      <div id="zoom">ZOOM</div>
+      <button type="button" id="pause-button" aria-label="Pause">II</button>
+    </div>
+    <div id="board">
+      <div id="time"></div>
+      <div id="teams"></div>
+      <div id="points"></div>
+    </div>
+    <div id="medicine" hidden><b>+</b><span></span></div>
+    <div id="news" hidden></div>
+    <div id="body-paint"></div>
+
+    <section id="title" class="screen" hidden>
+      <div class="logo"><span>PAINTBALL</span><span>BRAWL</span></div>
+      <p class="tagline">Paint them all in your colour!</p>
+      <button type="button" class="main" data-action="offline" data-primary>PLAY</button>
+      <button type="button" class="main online" data-open="online">PLAY ONLINE</button>
+    </section>
+
+    <section id="online" class="screen shade" hidden>
+      <h2>Play online</h2>
+      <label class="name"><span>Your name</span><input type="text" name="player" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>
+      <p class="notice" role="alert" hidden></p>
+      <div class="ways">
+        <div><button type="button" class="main quick" data-primary>QUICK MATCH</button><p>With whoever is there. Bots take the free seats.</p></div>
+        <div><button type="button" class="main online create">WITH FRIENDS</button><p>A room of your own: send them the link.</p></div>
+      </div>
+      <div class="by-code"><label><span>Got a code?</span><input type="text" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" /></label><button type="button" class="join">JOIN</button></div>
+      <button type="button" data-back>Back</button>
+    </section>
+
+    <section id="waiting" class="screen shade" hidden>
+      <h2></h2>
+      <div class="code"><span>Code</span><b></b><button type="button" class="invite">Send link</button></div>
+      <ol class="seats"></ol>
+      <p class="status" role="status"></p>
+      <button type="button" class="main start" data-primary>START</button>
+      <button type="button" data-action="leaveRoom">Leave</button>
+    </section>
+
+    <section id="pause" class="screen" hidden>
+      <h2></h2>
+      <button type="button" class="main" data-action="resume" data-primary><span class="keys-only">CLICK</span><span class="touch-only">TAP</span> TO PLAY</button>
+      <button type="button" class="touch-only" data-action="sound"></button>
+      <button type="button" data-action="quit">Main menu</button>
+    </section>
+
+    <section id="result" class="screen" hidden>
+      <div class="card">
+        <b></b>
+        <p></p>
+        <table>
+          <thead><tr><th></th><th>Player</th><th>Taken</th><th>Points</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="row">
+          <button type="button" class="main" data-action="again" data-primary>PLAY AGAIN</button>
+          <button type="button" data-action="quit">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <p id="keys"><span class="touch-only">Left thumb runs. Right thumb aims: swipe anywhere, hold FIRE to shoot.</span><span class="keys-only"><kbd>WASD</kbd> run <kbd>Mouse</kbd> aim <kbd>Click</kbd> shoot <kbd>Right click</kbd> zoom <kbd>Space</kbd> jump <kbd>M</kbd> sound <kbd>Esc</kbd> pause</span></p>
+    <div id="line-notice" role="status" hidden></div>
+    <div id="muted" hidden>Sound off <kbd class="keys-only">M</kbd></div>
+    <div id="turn-phone"><i></i>Turn your phone sideways</div>
+    <canvas id="confetti" hidden></canvas>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

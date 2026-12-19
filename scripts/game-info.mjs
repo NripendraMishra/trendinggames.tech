@@ -62,6 +62,17 @@ const BOXYARD_HOW_TO = [
   'Win matches against the computer for stars: 1 on Easy, 2 on Normal and 3 on Hard. Stars open new car colours in the garage.',
 ];
 
+const PAINTBALL_BRAWL_HOW_TO = [
+  'Ten players start in a yard full of shipping containers, each in a colour of their own. Shoot paint at the others to bring them into your team.',
+  'Every ball that hits covers 10% of a body with your colour. The one who covers all 100% gets the player, who then fights on in that colour. Five balls leave the gun every second.',
+  'A body can carry several colours at once. Each new hit takes its paint from the other colours on it, so nobody can steal a player with one lucky last shot.',
+  'Are you being painted? Get behind a container and find a green medicine pack: it cleans off half a body of paint. It helps only as long as you still have your own colour. There are 12 packs, in tunnels and on roofs, and a new one comes 20 seconds after one is taken.',
+  'Whoever joins a new team starts clean and cannot be hit for 2 seconds. Team mates cannot hurt each other.',
+  'Use the heights: ramps and crates lead onto the containers, and the gaps between the roofs are made for jumping.',
+  'The match ends when everybody wears one colour, or after 8 minutes. Then the biggest team wins; if two are equally big, the one with more paint on all bodies.',
+  'You get 10 points for a hit and 50 for every player you bring into your team.',
+];
+
 const KART_CLASH_HOW_TO = [
   'Every match is 3 minutes in an arena with 8 karts: you and 7 rival karts.',
   'Ram other karts to damage them. The kart that pushes into the other deals the damage, and a boosting ram hits harder. At 0 HP a kart is knocked out.',
@@ -100,6 +111,50 @@ const BASTI_HOW_TO = [
 ];
 
 export const GAME_INFO = {
+  'paintball-brawl': {
+    howTo: PAINTBALL_BRAWL_HOW_TO,
+    controls: [
+      ['WASD or arrow keys', 'run'],
+      ['Mouse', 'look and aim'],
+      ['Left click', 'shoot; hold it to keep firing'],
+      ['Right click', 'hold it to zoom in and aim at rivals far away'],
+      ['Space', 'jump'],
+      ['Touch', 'left thumb runs; swipe on the right to aim, hold FIRE to shoot; JUMP and ZOOM buttons'],
+      ['Esc', 'let go of the mouse: pause against bots; an online match goes on'],
+      ['M', 'sound on / off'],
+    ],
+    normal: {
+      h1: 'Paintball Brawl – Multiplayer 3D Paintball Shooting Game',
+      facts: [
+        ['Genre', '3D Paintball, Third-Person Shooter, Gun Game'],
+        ['Match', '10 players, 10 colours, up to 8 minutes; one colour for all, or the biggest team, wins'],
+        ['Multiplayer', 'Online, up to 10 players: quick match, or a friends’ room with a link and a 4-letter code'],
+        ['Single player', 'Against 9 bots'],
+        ['Weapon', 'A paint gun: 10% of a body per hit, 5 shots a second, no reloading'],
+        ['Healing', '12 medicine packs, each cleans off 50%'],
+        ['Controls', 'WASD or arrows and the mouse; touch buttons on a phone or tablet'],
+        ['Platforms', 'Web browser on PC, laptop, Chromebook, phone or tablet'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+      ],
+      intro: [
+        'Paintball Brawl is a free multiplayer 3D shooting game you play online in your browser, with friends, with other players or against bots. Ten players start in ten colours, and everybody has a paint gun. Cover a rival in your colour from head to toe and they fight on in your team, until the whole yard is one colour or the clock runs out. No download and no sign-up.',
+        'It is a gun game without blood: nobody is knocked out of the match. Get painted over and you change sides, and you can still win with your new team. Between the containers of a colourful harbour yard you hide behind crates, jump from roof to roof, run for medicine before the last of your colour is gone, and watch the biggest team grow. Every colour also has its own sign, such as a star, a heart or a bolt, so you can tell the teams apart without relying on colour.',
+      ],
+      faq: [
+        ['Is Paintball Brawl free?', 'Yes. It is a free online shooting game. There is nothing to download and no account to create.'],
+        ['Is Paintball Brawl multiplayer?', 'Yes. Up to ten players fight online in one match, each on their own computer, phone or tablet. A quick match starts after 10 seconds at most, and bots take the places nobody has. You can also play alone against nine bots.'],
+        ['How do I play with my friends?', 'Press PLAY ONLINE and then WITH FRIENDS. Send your friends the link, or tell them the 4-letter code, and press START when everybody is there.'],
+        ['Can I play it on my phone?', 'Yes. Hold the phone sideways: the left thumb runs, the right thumb aims and shoots. The game helps you a little with aiming, and phones and computers play in the same online match.'],
+        ['Is it a gun game?', 'Yes, with paint instead of bullets. You aim and shoot as in other 3D gun games, but there is no blood and nobody dies: a player who is covered in paint joins the team that painted them.'],
+        ['How do I bring a player into my team?', 'Your colour has to cover the whole body. A clean player takes ten hits. If others have already painted that player too, your hits replace their paint as well, so the one who keeps hitting gets the player, not the one who happens to shoot last.'],
+        ['Can I get my old colour back?', 'Not with medicine: once another colour covers you completely, you belong to that team. But you can be painted over again and change sides once more.'],
+        ['What does the medicine do?', 'A pack gives you back half a body of your own colour. Take it while you are only partly painted. A green marker shows the nearest pack when you need one.'],
+        ['How long is a match?', 'Eight minutes at most. It ends as soon as everybody wears one colour; against bots that often takes only one to two minutes.'],
+        ['Who wins the match?', 'The colour everybody wears, or the biggest team after 8 minutes. You see YOU WIN! when the colour you started with wins and you are still wearing it.'],
+        ['What happens if my connection breaks during a match?', 'The game connects again by itself. Your place is kept for a minute, and a bot plays for you in the meantime.'],
+      ],
+    },
+  },
   'boxyard-brawl': {
     howTo: BOXYARD_HOW_TO,
     controls: [

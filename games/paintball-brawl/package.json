@@ -1,0 +1,27 @@
+{
+  "name": "paintball-brawl",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check-walk": "node scripts/check-walk.js",
+    "check-paint": "node scripts/check-paint.js",
+    "check-bots": "node scripts/check-bots.js",
+    "check-round": "node scripts/check-round.js",
+    "check-touch": "node scripts/check-touch.js",
+    "server": "node server/main.js",
+    "check-rooms": "node scripts/check-rooms.js",
+    "check-net": "node scripts/check-net.js",
+    "check-load": "node scripts/check-load.js"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.2"
+  }
+}

@@ -4,6 +4,7 @@
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, llms.txt, llms-full.txt, img/   ← from site/ (+ generated files)
 //   basti-se-bhaago-2/                                       ← games/basti-se-bhaago-2 build (horror only; Hindi, with en/ and es/)
+//   paintball-brawl/                                         ← games/paintball-brawl build (no horror version)
 //   boxyard-brawl/                                           ← games/boxyard-brawl build (no horror version)
 //   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
 //   snake-mela-io/                                           ← its classic page (dist/classic/), under its own name
@@ -33,7 +34,7 @@ const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
 const ADSENSE_ID = 'ca-pub-3327734760434766';
-const GAMES = ['basti-se-bhaago-2', 'boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['basti-se-bhaago-2', 'paintball-brawl', 'boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
@@ -140,6 +141,13 @@ const INFO = {
     languageName: 'Español',
     textLanguage: 'es', // the text under the game
     keywords: 'juego de terror gratis, juego de terror en español, juego de manejar de noche, juego de miedo online, juego de terror 3d, sin descargar',
+  },
+  'paintball-brawl': {
+    name: 'Paintball Brawl',
+    genre: ['Action', 'Shooter', 'Third-Person Shooter', 'Paintball', 'Multiplayer'],
+    playMode: ['SinglePlayer', 'MultiPlayer'],
+    category: { name: 'Multiplayer Games', url: '/multiplayer-games/' },
+    keywords: 'paintball games online, gun games online, multiplayer shooting games, free shooting games, 3d shooting games, paint gun game, shooting games to play with friends, no download',
   },
   'boxyard-brawl': {
     name: 'Boxyard Brawl',
