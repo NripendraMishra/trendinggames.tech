@@ -8,7 +8,7 @@ import { createNavMap } from '../src/nav-map.js';
 import { AT, AWAY_LIMIT, cleanCode, makeCode, QUICK_WAIT, SEATS, SNAPSHOT_EVERY } from '../src/protocol.js';
 import { createBout, joinBout, leaveBout, peopleOf, playersOf, sendSnapshot, sendSnapshotTo, sendStart, stepBout } from './bout.js';
 
-export const MAX_ROOMS = 10; // see npm run check-load; the live computer is small and shared
+export const MAX_ROOMS = 8; // the most that keeps full speed on the live computer, which is small and shared: npm run check-load
 const RESULT_LIMIT = 120; // seconds a player may look at a result: an open page must not keep a room for ever
 const LATEST_JOIN = 60; // seconds a match must still have for a newcomer
 const HOST_LIMIT = 15; // seconds friends who are ready wait for a host who is not
