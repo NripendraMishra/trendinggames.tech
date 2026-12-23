@@ -1,99 +1,33 @@
-# The sitting room of the old bungalow without its furniture: walls, panels, window, door, curtains, carpet and the bulb.
-# Usage: blender -b --factory-startup --python room.py -- <folder of make_textures.py> <folder of fetch_props.py>
-# (writes ../public/models/room.glb). Blender: x right, y into the room, z up, metres; in the game x right, -z into the room, y up.
+# A room of the old bungalow without its furniture: walls, panels, window, door, curtains, carpet and the bulb.
+# Usage: blender -b --factory-startup --python room.py -- <room> <folder of make_textures.py> <folder of fetch_props.py>
+# (writes ../public/models/<room>.glb). Blender: x right, y into the room, z up, metres; in the game x right, -z into the room, y up.
 import bpy, math, os, sys
 
-DRAWN, SOURCE = sys.argv[sys.argv.index("--") + 1:][:2]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "models", "room.glb")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from building import add, boxes, material, quads
 
-HALF_WIDTH, FRONT, BACK, HEIGHT = 3.0, -4.3, 2.6, 3.5
+ROOMS = {
+    "sitting-room": dict(
+        half_width=3.0, height=3.5, panel_top=1.0,
+        window=(-1.95, -.75, .72, 2.72),  # left, right, bottom, top
+        door=(1.55, 2.55, 2.35), hinge=1,  # left, right, top; hinged on the right (1) or the left (-1)
+        bulb=(.1, -.5, 2.5),
+        wallpaper="wallpaper", wallpaper_repeat=1.25, curtain=(.125, .02, .021),
+        carpet="carpet", carpet_at=(.1, -.15, 3.9, 2.6)),  # middle, width, depth
+    "bedroom": dict(
+        half_width=3.0, height=3.3, panel_top=.82,
+        window=(.42, 1.58, .85, 2.6),
+        door=(-2.62, -1.7, 2.25), hinge=-1,
+        bulb=(-.25, -.35, 2.42),
+        wallpaper="wallpaper_stripes", wallpaper_repeat=1.1, curtain=(.13, .075, .018),
+        carpet="carpet_blue", carpet_at=(-.35, -.35, 2.9, 1.95)),
+}
+ROOM, DRAWN, SOURCE = sys.argv[sys.argv.index("--") + 1:][:3]
+OUT = os.path.join(HERE, "..", "public", "models", ROOM + ".glb")
+SPEC = ROOMS[ROOM]
+FRONT, BACK = -4.3, 2.6
 THICK = .22            # of the back wall: how deep the window and the door sit
-PANEL_TOP = 1.0        # the wood below the wallpaper
-WINDOW = (-1.95, -.75, .72, 2.72)   # left, right, bottom, top
-DOOR = (1.55, 2.55, 0, 2.35)
-BULB = (.1, -.5, 2.5)
-WALLPAPER_REPEAT = 1.25  # metres
-
-
-def material(name, colour=(1, 1, 1), rough=.8, metal=0, picture=None, normal=None, roughness=None, glow=0, both_sides=False):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    m.use_backface_culling = not both_sides
-    nodes, links = m.node_tree.nodes, m.node_tree.links
-    s = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
-    s.inputs['Base Color'].default_value = (*colour, 1)
-    s.inputs['Roughness'].default_value = rough
-    s.inputs['Metallic'].default_value = metal
-
-    def image(path, is_colour):
-        n = nodes.new('ShaderNodeTexImage')
-        n.image = bpy.data.images.load(path)
-        if not is_colour:
-            n.image.colorspace_settings.name = 'Non-Color'
-        return n
-
-    if picture:
-        n = image(picture, True)
-        links.new(n.outputs['Color'], s.inputs['Base Color'])
-        if glow:
-            links.new(n.outputs['Color'], s.inputs['Emission Color'])
-    elif glow:
-        s.inputs['Emission Color'].default_value = (*colour, 1)
-    s.inputs['Emission Strength'].default_value = glow
-    if normal:
-        n = nodes.new('ShaderNodeNormalMap')
-        links.new(image(normal, False).outputs['Color'], n.inputs['Color'])
-        links.new(n.outputs['Normal'], s.inputs['Normal'])
-    if roughness:
-        n = nodes.new('ShaderNodeSeparateColor')
-        links.new(image(roughness, False).outputs['Color'], n.inputs['Color'])
-        links.new(n.outputs['Green'], s.inputs['Roughness'])
-    return m
-
-
-def add(name, points, faces, uvs, mat, smooth=False):
-    """uvs: one (u, v) for every corner of every face, in order."""
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(points, [], faces)
-    layer = mesh.uv_layers.new(name="uv")
-    for loop, uv in zip(layer.data, uvs):
-        loop.uv = uv
-    mesh.materials.append(mat)
-    if smooth:
-        mesh.shade_smooth()
-    o = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(o)
-    return o
-
-
-def quads(name, list_of_quads, mat, uv):
-    points = [p for q in list_of_quads for p in q]
-    faces = [tuple(range(i, i + 4)) for i in range(0, len(points), 4)]
-    return add(name, points, faces, [uv(p) for p in points], mat)
-
-
-def boxes(name, list_of_boxes, mat, bevel=.006, tile=1.0, turn=None):
-    """Boxes given by two corners each, as one object; the wood's grain follows the longest side."""
-    points, faces, uvs = [], [], []
-    for (x0, y0, z0), (x1, y1, z1) in list_of_boxes:
-        n = len(points)
-        points += [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
-        sides = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)]
-        size = (x1 - x0, y1 - y0, z1 - z0)
-        grain = size.index(max(size))
-        for side in sides:
-            corners = [points[n + i] for i in side]
-            flat = next(a for a in range(3) if len({c[a] for c in corners}) == 1)
-            along = grain if grain != flat else (flat + 1) % 3
-            across = 3 - flat - along
-            uvs += [(c[across] / tile + n * .137, c[along] / tile + n * .071) for c in corners]
-            faces.append(tuple(n + i for i in side))
-    o = add(name, points, faces, uvs, mat)
-    if bevel:
-        m = o.modifiers.new("bevel", 'BEVEL')
-        m.width, m.segments = bevel, 2
-        m.harden_normals = True
-    return o
 
 
 def tex(name):
@@ -107,14 +41,14 @@ def floor_tex(kind):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 wood = material("dark_wood", picture=tex("wood"), rough=.38)
 planks = material("floor", picture=floor_tex("Diffuse"), normal=floor_tex("nor_gl"), roughness=floor_tex("Rough"))
-paper = material("wallpaper", picture=tex("wallpaper"), rough=.86)
+paper = material("wallpaper", picture=tex(SPEC["wallpaper"]), rough=.86)
 plaster = material("ceiling", (.42, .40, .34), .95)
-velvet = material("curtain", (.125, .02, .021), .95, both_sides=True)
+velvet = material("curtain", SPEC["curtain"], .95, both_sides=True)
 brass = material("brass", (.62, .42, .17), .35, 1)
 black = material("dark_beyond", (.004, .004, .005), 1)
 garden = material("outside", (0, 0, 0), 1, picture=tex("outside"), glow=1)
 
-W, F, B, H, P = HALF_WIDTH, FRONT, BACK, HEIGHT, PANEL_TOP
+W, F, B, H, P = SPEC["half_width"], FRONT, BACK, SPEC["height"], SPEC["panel_top"]
 quads("floor", [[(-W, F, 0), (W, F, 0), (W, B + THICK, 0), (-W, B + THICK, 0)]], planks, lambda p: (p[0] / 2, p[1] / 2))
 quads("ceiling", [[(-W - .1, B + THICK, H), (W + .1, B + THICK, H), (W + .1, F - .1, H), (-W - .1, F - .1, H)]], plaster, lambda p: (p[0], p[1]))
 
@@ -123,11 +57,14 @@ def wall_back(x0, x1, z0, z1):
     return [(x0, B, z0), (x1, B, z0), (x1, B, z1), (x0, B, z1)]
 
 
-l, r, low, top = WINDOW
-dl, dr, _, dtop = DOOR
-r_ = WALLPAPER_REPEAT
-quads("wall_back", [wall_back(-W, l, 0, H + .1), wall_back(l, r, 0, low), wall_back(l, r, top, H + .1), wall_back(r, dl, 0, H + .1),
-                    wall_back(dl, dr, dtop, H + .1), wall_back(dr, W, 0, H + .1)], paper, lambda p: (p[0] / r_, p[2] / r_))
+l, r, low, top = SPEC["window"]
+dl, dr, dtop = SPEC["door"]
+r_ = SPEC["wallpaper_repeat"]  # metres
+walls, x = [], -W
+for x0, x1, z0, z1 in sorted([(l, r, low, top), (dl, dr, 0, dtop)]):
+    walls += [wall_back(x, x0, 0, H + .1), wall_back(x0, x1, z1, H + .1)] + ([wall_back(x0, x1, 0, z0)] if z0 else [])
+    x = x1
+quads("wall_back", walls + [wall_back(x, W, 0, H + .1)], paper, lambda p: (p[0] / r_, p[2] / r_))
 quads("wall_sides", [[(-W, F, 0), (-W, B, 0), (-W, B, H), (-W, F, H)], [(W, B, 0), (W, F, 0), (W, F, H), (W, B, H)],
                      [(W, F, 0), (-W, F, 0), (-W, F, H), (W, F, H)]], paper,
       lambda p: ((p[1] if abs(p[1] - F) > .01 or abs(abs(p[0]) - W) < .01 else p[0]) / r_, p[2] / r_))
@@ -184,14 +121,21 @@ quads("passage", [[(dl - .6, D + 2, 0), (dr + .6, D + 2, 0), (dr + .6, D + 2, 3)
                   [(dr + .6, D + 2, 0), (dr + .6, D, 0), (dr + .6, D, 3), (dr + .6, D + 2, 3)],
                   [(dl - .6, D, 0), (dr + .6, D, 0), (dr + .6, D + 2, 0), (dl - .6, D + 2, 0)]], black, lambda p: (p[0], p[2]))
 
-# the door: hinged on the right, its origin on the hinge, so the game can open it
+# the door: its origin on the hinge, so that the game can open it
+side = SPEC["hinge"]
 w, h = dr - dl - .01, dtop - .015
-leaf = [((-w, 0, .01), (0, .045, h))]
-for x0, x1, z0, z1 in [(-w, -w + .12, .01, h), (-.12, 0, .01, h), (-w, 0, .01, .24), (-w, 0, h - .14, h), (-w, 0, .92, 1.08), (-w / 2 - .05, -w / 2 + .05, .01, h)]:
-    leaf.append(((x0, -.016, z0), (x1, .061, z1)))
+
+
+def across(a, b):  # from the hinge to the knob
+    return min(-side * a, -side * b), max(-side * a, -side * b)
+
+
+leaf = [((across(0, w)[0], 0, .01), (across(0, w)[1], .045, h))]
+for a, b, z0, z1 in [(w - .12, w, .01, h), (0, .12, .01, h), (0, w, .01, .24), (0, w, h - .14, h), (0, w, .92, 1.08), (w / 2 - .05, w / 2 + .05, .01, h)]:
+    leaf.append(((across(a, b)[0], -.016, z0), (across(a, b)[1], .061, z1)))
 door = boxes("door", leaf, wood, tile=1.6)
-door.location = (dr - .005, B + .05, 0)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=.034, location=(-w + .06, -.065, 1.0))
+door.location = (dr - .005 if side > 0 else dl + .005, B + .05, 0)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=.034, location=(-side * (w - .06), -.065, 1.0))
 knob = bpy.context.object
 knob.name = "door_knob"
 knob.data.shade_smooth()
@@ -230,16 +174,17 @@ rod.name = "curtain_rod"
 rod.data.shade_smooth()
 rod.data.materials.append(brass)
 
-carpet = material("carpet", picture=tex("carpet"), rough=.97)
-cx, cy, cw, cd = .1, -.15, 3.9, 2.6
+carpet = material("carpet", picture=tex(SPEC["carpet"]), rough=.97)
+cx, cy, cw, cd = SPEC["carpet_at"]
 o = quads("carpet", [[(-cw / 2, -cd / 2, .012), (cw / 2, -cd / 2, .012), (cw / 2, cd / 2, .012), (-cw / 2, cd / 2, .012)]], carpet, lambda p: (p[0] / cw + .5, p[1] / cd + .5))
 o.location = (cx, cy, 0)
 
 # the bulb on its wire: the origin is on the ceiling, so that it can swing
 hook = bpy.data.objects.new("bulb", None)
-hook.location = (BULB[0], BULB[1], H)
+bx, by, bz = SPEC["bulb"]
+hook.location = (bx, by, H)
 bpy.context.scene.collection.objects.link(hook)
-drop = H - BULB[2]
+drop = H - bz
 
 
 def turned(name, outline, mat, steps=24):

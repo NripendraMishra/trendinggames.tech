@@ -1,11 +1,9 @@
-// Where everything stands in the sitting room. x: to the right, z: towards the player (the back wall is at -2.6, the side
-// walls at -3 and 3), y: height, all in metres. turn: degrees, 0 looks at the player, 90 to the right.
-// Each line is a thing of its own, so that it can be moved, turned or swapped while the power is off.
+// Night 1: the sitting room. What the fields mean stands in index.js.
 const ON_CONSOLE = 0.95;
 const ON_COFFEE_TABLE = 0.47;
 const ON_CABINET = 2.0;
 
-export const SITTING_ROOM = [
+const THINGS = [
   { prop: 'tall_table', x: -2.3, z: -0.05 },
   { prop: 'oil_lamp', x: -2.3, y: 0.76, z: -0.05 },
   { prop: 'console', x: 0.4, z: -2.2 },
@@ -28,3 +26,31 @@ export const SITTING_ROOM = [
   { prop: 'oval_photo', x: 1.23, y: 2.62, z: -2.59, size: 0.9 },
   { prop: 'bull', x: -2.5, y: ON_CABINET, z: -1.25, turn: 60 },
 ];
+
+const CHANGES = [
+  { id: 'door', level: 1, things: ['door'], open: 62 },
+  { id: 'armchair', level: 1, things: ['armchair'], to: { x: -1.1, z: 0.95, turn: 150 } },
+  { id: 'rocking_chair', level: 1, things: ['rocking_chair'], to: { turn: 205 } },
+  { id: 'mirror', level: 1, things: ['mirror'], to: { isUpsideDown: true } },
+  { id: 'grandfather_clock', level: 2, things: ['grandfather_clock'], to: { size: 0.72 } },
+  { id: 'vase_and_clock', level: 2, things: ['vase', 'mantel_clock'], swap: true },
+  { id: 'horse', level: 2, things: ['horse'], to: { size: 3.1 } },
+  { id: 'books', level: 2, things: ['books'], to: { isGone: true } },
+  { id: 'bust', level: 3, things: ['bust'], to: { turn: 166 } },
+  { id: 'painting_wide', level: 3, things: ['painting_wide'], to: { isUpsideDown: true } },
+  { id: 'painting_tall', level: 3, things: ['painting_tall'], to: { isGone: true } },
+  { id: 'oval_photo', level: 3, things: ['oval_photo'], to: { y: 1.95 } },
+];
+
+export const SITTING_ROOM = {
+  id: 'sitting-room',
+  things: THINGS,
+  changes: CHANGES,
+  leaves: { door: -1 },
+  moonFrom: [-3.6, 5.6, -7.6],
+  herPlaces: [
+    { x: -1.53, y: 0.1, z: -3.02, turn: 18 },
+    { x: 2.02, z: -2.72, turn: -22 },
+    { x: 0.02, z: 2.35 },
+  ],
+};

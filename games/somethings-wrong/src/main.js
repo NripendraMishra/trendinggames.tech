@@ -13,9 +13,8 @@ import { createMistress, DOOR_WITH_HER } from './mistress.js';
 import { createNight, MISTAKES } from './night.js';
 import { createPower } from './power.js';
 import { createQuality } from './quality.js';
+import { ROOMS } from './rooms/index.js';
 import { createScreen } from './screen.js';
-import { SITTING_ROOM_CHANGES } from './sitting-room-changes.js';
-import { SITTING_ROOM } from './sitting-room.js';
 import { createStage } from './stage.js';
 
 const SWING = { tilt: 0.022, seconds: 3.1 }; // of the bulb: radians
@@ -29,16 +28,15 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 document.body.prepend(renderer.domElement);
 
+const place = ROOMS[(new URLSearchParams(location.search).get('night') ?? 1) - 1] ?? ROOMS[0]; // until the nights follow each other
 const loader = new GLTFLoader();
-const [room, props, figure] = (await Promise.all(['room', 'props', 'mistress'].map((name) => loader.loadAsync(`./models/${name}.glb`)))).map((file) => file.scene);
+const [room, props, figure] = (await Promise.all([place.id, `${place.id}-props`, 'mistress'].map((name) => loader.loadAsync(`./models/${name}.glb`)))).map((file) => file.scene);
 
 const scene = new Scene();
 scene.background = new Color(0x020203);
-const furniture = furnish(SITTING_ROOM, props);
-scene.add(room, furniture, figure);
-const door = room.getObjectByName('door');
-door.traverse((part) => {
-  if (part.isMesh) part.material = part.material.clone(); // or the panels would shine with it
+scene.add(room, furnish(place.things, props), figure);
+for (const leaf of Object.keys(place.leaves)) scene.getObjectByName(leaf).traverse((part) => {
+  if (part.isMesh) part.material = part.material.clone(); // or the wood round it would shine with it
 });
 scene.updateMatrixWorld(true);
 room.traverse((part) => {
@@ -50,8 +48,8 @@ scene.traverse((thing) => {
 });
 room.getObjectByName('garden').castShadow = false; // the moon stands behind this picture of the garden
 
-const mistress = createMistress(figure);
-const lights = createLights(scene, room);
+const mistress = createMistress(figure, place.herPlaces);
+const lights = createLights(scene, room, place.moonFrom);
 lights.measure(renderer, scene);
 const eyes = createEyes();
 const bulb = room.getObjectByName('bulb');
@@ -106,7 +104,7 @@ function warmUp() {
   lights.redrawMoon();
 }
 
-const stage = createStage({ list: SITTING_ROOM, furniture, door });
+const stage = createStage(place, scene);
 const glow = createGlow();
 const screen = createScreen({ onStart: startNight, onFine: () => night?.sayFine() });
 let power = createPower();
@@ -117,12 +115,12 @@ function startNight() {
   mistress.standAt(0);
   lights.redrawMoon();
   power = createPower();
-  night = createNight({ power, changes: SITTING_ROOM_CHANGES, onDark: changeRoom });
+  night = createNight({ power, changes: place.changes, onDark: changeRoom });
 }
 
 function changeRoom(change, mistakes) {
   stage.apply(change);
-  if (mistakes === MISTAKES - 1) stage.openDoor(DOOR_WITH_HER);
+  if (mistakes === MISTAKES - 1) stage.open('door', DOOR_WITH_HER);
   mistress.standAt(mistakes);
   lights.redrawMoon();
 }
@@ -163,4 +161,4 @@ renderer.setAnimationLoop((now) => {
   composer.render();
 });
 
-if (import.meta.env.DEV) window.game = { stage, mistress, lights, eyes, changeRoom, changes: SITTING_ROOM_CHANGES, get night() { return night; }, get power() { return power; } };
+if (import.meta.env.DEV) window.game = { stage, mistress, lights, eyes, changeRoom, changes: place.changes, get night() { return night; }, get power() { return power; } };

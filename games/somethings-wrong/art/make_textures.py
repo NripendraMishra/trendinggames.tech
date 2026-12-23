@@ -1,4 +1,4 @@
-# The faded wallpaper, the panels' wood, the carpet and the view outside the window, drawn from shapes and noise.
+# The faded wallpapers, the panels' wood, the carpets, the view outside the window and a cut-paper portrait, drawn from shapes and noise.
 # Usage: python make_textures.py <output folder>      (room.py packs them into room.glb)
 import os, sys
 import numpy as np
@@ -137,7 +137,88 @@ def wood(size=1024):
     save("wood", mix(k, (.13, .072, .043), (.36, .215, .135)))
 
 
+def aged(a, size, damp_colour=(.24, .19, .11)):
+    """Stains, streaks from above and damp patches on a wallpaper."""
+    stains, streaks, grain = noise(size, 1.7, 1, 40), noise(size, 1.1, 2, 200, (.12, 1)), noise(size, .3, 60)
+    a = a * (.80 + .28 * stains + .12 * (streaks - .5) + .07 * (grain - .5))[..., None]
+    damp = np.clip((stains - .72) * 3, 0, 1)[..., None] * .34
+    return a * (1 - damp) + np.array(damp_colour) * damp
+
+
+def wallpaper_stripes(size=1024, stripes=4):
+    """Bedroom: broad faded blue stripes with sprigs on the light ones."""
+    im = Image.new("RGB", (size, size))
+    d = ImageDraw.Draw(im)
+    wide = size // stripes
+    for i in range(stripes):
+        x = i * wide
+        d.rectangle([x, 0, x + wide // 2, size], fill=(74, 88, 104))
+        d.rectangle([x + wide // 2, 0, x + wide, size], fill=(118, 124, 122))
+        for line in (6, wide // 2 - 10):
+            d.rectangle([x + line, 0, x + line + 3, size], fill=(140, 126, 88))
+        for j in range(4):
+            cx, cy = x + wide * .75, (j + .5 * (i % 2) + .25) * size / 4
+            for shift in (-size, 0, size):
+                y = cy + shift
+                d.line([cx, y - 26, cx + 3, y + 44], fill=(72, 88, 66), width=4)
+                for side, lift in ((-1, 14), (1, 24)):
+                    petal(d, cx + 1, y + lift, -np.pi / 2 + side * .95, 30, 12, (76, 94, 70))
+                for k in range(6):
+                    petal(d, cx, y - 26, k * np.pi / 3, 19, 13, (140, 74, 72))
+                d.ellipse([cx - 5, y - 31, cx + 5, y - 21], fill=(176, 146, 88))
+    save("wallpaper_stripes", aged(np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))) / 255, size))
+
+
+def carpet_blue(w=1536, h=1024):
+    navy, blue, cream, rust = (20, 28, 48), (44, 66, 92), (170, 156, 124), (120, 62, 40)
+    im = Image.new("RGB", (w, h), blue)
+    d = ImageDraw.Draw(im)
+    for inset, fill in [(0, cream), (12, navy), (96, cream), (104, rust), (118, cream), (124, blue)]:
+        d.rectangle([inset, inset, w - 1 - inset, h - 1 - inset], fill=fill)
+    for i in range(24):
+        for y in (54, h - 54):
+            x = 54 + i * (w - 108) / 23
+            d.polygon([(x - 24, y), (x, y - 24), (x + 24, y), (x, y + 24)], fill=(cream, rust)[i % 2])
+    for i in range(1, 15):
+        for x in (54, w - 54):
+            y = 54 + i * (h - 108) / 15
+            d.polygon([(x - 24, y), (x, y - 24), (x + 24, y), (x, y + 24)], fill=(cream, rust)[i % 2])
+    for cx in (w * .27, w * .5, w * .73):
+        for r, fill in [(230, navy), (212, cream), (200, rust), (150, navy), (138, blue), (70, cream), (58, navy)]:
+            r = r * (1 if cx == w * .5 else .72)
+            d.polygon([(cx - r * .8, h / 2), (cx, h / 2 - r * 1.35), (cx + r * .8, h / 2), (cx, h / 2 + r * 1.35)], fill=fill)
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))) / 255
+    wear = np.asarray(Image.fromarray((noise(1024, 1.6, 1, 30) * 255).astype(np.uint8)).resize((w, h))) / 255
+    weave = .86 + .14 * (np.indices((h, w)).sum(0) % 4 < 2)
+    a = a * (.72 + .28 * wear[..., None]) + a.mean(2, keepdims=True) * (.24 * (1 - wear[..., None]))
+    save("carpet_blue", a * weave[..., None])
+
+
+def silhouette(w=640, h=800):
+    """A woman's head cut from black paper, looking to the left."""
+    outline = [(46, 80), (43, 73), (37, 71), (35.5, 67.5), (37, 65), (35, 63.2), (36.5, 60), (31, 57.5), (35, 50), (36, 45), (37, 37), (43, 28), (54, 23), (64, 26),
+               (69, 25), (78, 27), (82, 34), (79, 41), (71, 43), (66, 50), (62, 60), (62, 72), (68, 80), (78, 86), (84, 95), (70, 101), (52, 103), (34, 100), (29, 95), (37, 88)]
+    p = np.array(outline, float)
+    curve = []
+    for i in range(len(p)):  # a soft line through the points
+        a, b, c, d_ = (p[(i + k) % len(p)] for k in (-1, 0, 1, 2))
+        for t in np.linspace(0, 1, 12, endpoint=False):
+            curve.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d_) * t ** 2 + (3 * b - a - 3 * c + d_) * t ** 3)))
+    big = Image.new("L", (w * 2, h * 2))
+    scale = w * 2 / 100 * .86
+    ImageDraw.Draw(big).polygon([((x - 56) * scale + w, (y - 62) * scale + h) for x, y in curve], fill=255)
+    head = np.asarray(big.resize((w, h), Image.LANCZOS)) / 255
+    stains = np.asarray(Image.fromarray((noise(1024, 1.7, 1, 40) * 255).astype(np.uint8)).resize((w, h))) / 255
+    y, x = np.mgrid[0:h, 0:w]
+    oval = np.clip((1 - np.hypot((x - w / 2) / (w * .44), (y - h / 2) / (h * .45))) * 60, 0, 1)
+    paper = mix(oval, (.10, .075, .05), (.66, .58, .43)) * (.72 + .36 * stains)[..., None]
+    save("silhouette", paper * (1 - (head * oval)[..., None] * .97))
+
+
 wallpaper()
 wood()
 carpet()
 outside()
+wallpaper_stripes()
+carpet_blue()
+silhouette()

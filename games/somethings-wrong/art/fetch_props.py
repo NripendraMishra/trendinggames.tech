@@ -3,7 +3,8 @@
 import json,os,sys,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 out=sys.argv[1]
-MODELS="Sofa_01 ArmChair_01 Rockingchair_01 vintage_grandfather_clock_01 ornate_mirror_01 fancy_picture_frame_01 fancy_picture_frame_02 hanging_picture_frame_03 gothic_coffee_table brass_candleholders antique_ceramic_vase_01 book_encyclopedia_set_01 mantel_clock_01 ClassicConsole_01 GothicCabinet_01 vintage_oil_lamp horse_statue_01 marble_bust_01 side_table_tall_01 bull_head standing_picture_frame_01".split()
+from catalogue import FLOORS,ROOMS
+MODELS=sorted({spec[0] for room in ROOMS.values() for spec in room.values()})
 def get(u):
     if not u.startswith(('https://api.polyhaven.com/','https://dl.polyhaven.org/')): raise ValueError(u)
     return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'asset-fetch/1.0'}),timeout=20).read()
@@ -21,7 +22,7 @@ def tex(i):
         r.append((f[n]['1k']['jpg']['url'],f'tex/{i}_{n}.jpg'))
     return r
 with ThreadPoolExecutor(12) as p:
-    for r in list(p.map(model,MODELS))+list(p.map(tex,['old_wooden_floor_02','herringbone_parquet'])): jobs+=r
+    for r in list(p.map(model,MODELS))+list(p.map(tex,FLOORS)): jobs+=r
     def save(j):
         q=os.path.join(out,j[1])
         if os.path.exists(q): return 0

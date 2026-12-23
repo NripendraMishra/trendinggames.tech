@@ -2,14 +2,14 @@
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, CubeCamera, HalfFloatType, HemisphereLight, PMREMGenerator, PointLight, Points, PointsMaterial, SpotLight, Vector3, WebGLCubeRenderTarget } from 'three';
 
 const BULB = { colour: 0xffb066, candela: 26 };
-const MOON = { colour: 0x8fb4ff, candela: 420, from: [-3.6, 5.6, -7.6], to: [0.1, 0, 0.4] };
+const MOON = { colour: 0x8fb4ff, candela: 420, to: [0.1, 0, 0.4] };
 const BOUNCE = { burning: 1.5, dark: 3 }; // the walls' share: more in the dark, where the eyes get used to it
 const NIGHT = { sky: 0x31456e, ground: 0x0a0d16, strength: 0.95 }; // so that the dark still has shapes in it
 const HALO = { size: 0.95, strength: 0.42 };
 const HEAD = new Vector3(0, 1.4, 0.9); // where the walls' light is measured
 
-/** room: the scene of room.glb. Returns { measure(renderer, scene), show(brightness), redrawMoon() }; measure once, with everything in its place. */
-export function createLights(scene, room) {
+/** room: the scene of a room's walls. Returns { measure(renderer, scene), show(brightness), redrawMoon() }; measure once, with everything in its place. */
+export function createLights(scene, room, moonFrom) {
   const glass = room.getObjectByName('bulb_glass');
   glass.castShadow = false;
 
@@ -34,7 +34,7 @@ export function createLights(scene, room) {
   hook.add(halo);
 
   const moon = new SpotLight(MOON.colour, MOON.candela, 0, 0.3, 0.4, 2);
-  moon.position.set(...MOON.from);
+  moon.position.set(...moonFrom);
   moon.target.position.set(...MOON.to);
   moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);

@@ -5,10 +5,10 @@ import { put } from './furnish.js';
 const REACH = 0.05; // metres round a changed thing that still count as a hit: some are small
 const isShown = (thing) => thing.visible;
 
-/** list: the room's list, furniture: what furnish made of it, door: the door leaf. */
-export function createStage({ list, furniture, door }) {
-  const things = new Map([['door', door], ...furniture.children.map((thing) => [thing.name, thing])]);
-  const home = new Map(list.map(({ prop, ...place }) => [prop, place]));
+/** room: one of the rooms, scene: where its things are by now. */
+export function createStage(room, scene) {
+  const things = new Map([...Object.keys(room.leaves), ...room.things.map(({ prop }) => prop)].map((name) => [name, scene.getObjectByName(name)]));
+  const home = new Map(room.things.map(({ prop, ...place }) => [prop, place]));
   const boxes = new Map([...things].map(([name, thing]) => [name, boxOf(thing)]));
   const raycaster = new Raycaster();
   let spots = []; // of the last change: { name, box, inverse }, where a thing stood and where it stands now
@@ -28,7 +28,7 @@ export function createStage({ list, furniture, door }) {
     for (const name of names) {
       const thing = things.get(name);
       thing.updateMatrixWorld(true);
-      spots.push({ name, box: boxes.get(name).clone().expandByScalar(REACH / thing.scale.x), inverse: thing.matrixWorld.clone().invert() });
+      spots.push({ name, box: boxes.get(name).clone().expandByScalar(REACH / thing.scale.y), inverse: thing.matrixWorld.clone().invert() });
     }
   }
 
@@ -37,8 +37,7 @@ export function createStage({ list, furniture, door }) {
     if (!change) return;
     markSpots(change.things);
     const [first, second] = change.things.map((name) => things.get(name));
-    if (change.open) openDoor(change.open);
-    if (change.gone) first.visible = false;
+    if (change.open) open(first.name, change.open);
     if (change.to) put(first, { ...home.get(first.name), ...change.to });
     if (change.swap) {
       const place = first.position.clone();
@@ -48,17 +47,14 @@ export function createStage({ list, furniture, door }) {
     markSpots(change.things);
   }
 
-  function openDoor(degrees) {
-    door.rotation.y = -MathUtils.degToRad(degrees); // into the passage
+  function open(leaf, degrees) {
+    things.get(leaf).rotation.y = room.leaves[leaf] * MathUtils.degToRad(degrees);
   }
 
   function reset() {
     spots = [];
-    openDoor(0);
-    for (const [name, place] of home) {
-      things.get(name).visible = true;
-      put(things.get(name), place);
-    }
+    for (const leaf of Object.keys(room.leaves)) open(leaf, 0);
+    for (const [name, place] of home) put(things.get(name), place);
   }
 
   /** screen: { x, y } from -1 to 1. Returns the name of the thing there, or null for a bare wall or the floor. */
@@ -76,5 +72,5 @@ export function createStage({ list, furniture, door }) {
     return at ? at.applyMatrix4(inverse.clone().invert()).distanceTo(raycaster.ray.origin) : Infinity; // measured in the room, not in the thing's own size
   }
 
-  return { things, apply, openDoor, reset, lookAt };
+  return { things, apply, open, reset, lookAt };
 }
