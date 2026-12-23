@@ -4,6 +4,7 @@
 // site-dist/
 //   index.html, favicon.svg, robots.txt, sitemap.xml, llms.txt, llms-full.txt, img/   ← from site/ (+ generated files)
 //   basti-se-bhaago-2/                                       ← games/basti-se-bhaago-2 build (horror only; Hindi, with en/ and es/)
+//   cricket-duel/                                            ← games/cricket-duel build (no horror version)
 //   paintball-brawl/                                         ← games/paintball-brawl build (no horror version)
 //   boxyard-brawl/                                           ← games/boxyard-brawl build (no horror version)
 //   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
@@ -34,7 +35,7 @@ const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
 const ADSENSE_ID = 'ca-pub-3327734760434766';
-const GAMES = ['basti-se-bhaago-2', 'paintball-brawl', 'boxyard-brawl', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['basti-se-bhaago-2', 'paintball-brawl', 'boxyard-brawl', 'cricket-duel', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
@@ -155,6 +156,13 @@ const INFO = {
     playMode: ['SinglePlayer', 'MultiPlayer'],
     category: { name: 'Car Games', url: '/car-games/' },
     keywords: 'car crash games, multiplayer car games, 3d car games, online car games, demolition derby games, car fighting games, free car game no download',
+  },
+  'cricket-duel': {
+    name: 'Cricket Duel',
+    genre: ['Sports', 'Cricket', 'Multiplayer'],
+    playMode: ['SinglePlayer', 'MultiPlayer'],
+    category: { name: 'Cricket Games', url: '/cricket-games/' },
+    keywords: 'cricket game online, 3d cricket game, free cricket game online, cricket game online for pc, 2 player cricket game, cricket game to play with friends, no download',
   },
   'basti-se-bhaago': {
     name: 'Basti Se Bhaago',

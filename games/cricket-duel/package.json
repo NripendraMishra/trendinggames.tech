@@ -1,0 +1,21 @@
+{
+  "name": "cricket-duel",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "server": "node server/main.js",
+    "check-load": "node scripts/check-load.js",
+    "check": "node scripts/check-ball.js && node scripts/check-batting.js && node scripts/check-bowling.js && node scripts/check-match.js && node scripts/check-rival.js && node scripts/check-room.js && node scripts/check-heard.js"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  }
+}

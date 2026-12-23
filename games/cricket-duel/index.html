@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c1a2b" />
+    <title>Cricket Duel – 3D Cricket Game Online, Free &amp; 2 Player</title>
+    <meta name="description" content="Free 3D cricket game online: bat and bowl against a friend or the computer. Pick your shot, time it, set the field. On phone and PC, no download." />
+    <link rel="canonical" href="https://trendinggames.tech/cricket-duel/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TrendingGames.tech" />
+    <meta property="og:title" content="Cricket Duel – 3D Cricket Game Online, Free &amp; 2 Player" />
+    <meta property="og:description" content="Free 3D cricket game online: bat and bowl against a friend or the computer. Pick your shot, time it, set the field. On phone and PC, no download." />
+    <meta property="og:url" content="https://trendinggames.tech/cricket-duel/" />
+    <meta property="og:image" content="https://trendinggames.tech/img/cricket-duel.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <canvas id="confetti" hidden></canvas>
+    <div id="loading">Loading…</div>
+    <div id="hud" hidden>
+      <div id="score" hidden>
+        <div><span data-score="side"></span><strong data-score="runs"></strong><span data-score="overs"></span><b data-score="free" hidden>Free hit</b></div>
+        <div><span data-score="bowler"></span><span data-score="row" aria-label="This over"></span></div>
+        <div data-score="need" hidden></div>
+      </div>
+      <div data-score="map"></div>
+      <div id="message" role="status" hidden></div>
+      <div id="status" role="status" hidden></div>
+      <div id="controls">
+        <div class="picks">
+          <div class="row" role="group" aria-label="Shot" id="shots"></div>
+        </div>
+        <div class="arrows" role="group" aria-label="Play the ball">
+          <button type="button" data-foot="front"><kbd>↑</kbd>Front foot</button>
+          <button type="button" data-side="leg"><kbd>←</kbd>On side</button>
+          <button type="button" data-foot="back"><kbd>↓</kbd>Back foot</button>
+          <button type="button" data-side="off"><kbd>→</kbd>Off side</button>
+        </div>
+      </div>
+      <div id="bowling" hidden>
+        <div data-part="styles" hidden><strong>New over</strong><span>Who bowls?</span><div data-part="style-row" role="group" aria-label="Bowler"></div><span>Which field?</span><div data-part="field-row" role="group" aria-label="Field"></div><button type="button" data-part="start"><kbd>Space</kbd>Start the over</button></div>
+        <div data-part="board" hidden>
+          <div class="picks">
+            <div data-part="notice" role="status"></div>
+            <div class="aiming">
+              <div data-part="grid" role="group" aria-label="Where to land it"></div>
+              <div class="kinds"><div data-part="moves" role="group" aria-label="Movement"></div><div data-part="speeds" role="group" aria-label="Speed"></div></div>
+            </div>
+          </div>
+          <div class="bowl"><output data-part="verdict"></output><div data-part="meter" aria-hidden="true"><i data-part="mark"></i></div><button type="button" data-part="bowl"><kbd>Space</kbd><span>Bowl</span></button></div>
+        </div>
+      </div>
+      <div id="panel" role="dialog" aria-labelledby="panel-head" hidden></div>
+      <div id="bar">
+        <button type="button" data-menu><kbd>Esc</kbd>Menu</button>
+        <button type="button" data-sound></button>
+      </div>
+    </div>
+    <div id="turn-phone"><i></i>Turn your phone sideways</div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

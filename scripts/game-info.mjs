@@ -110,6 +110,17 @@ const BASTI_HOW_TO = [
   'Lost? Press Enter to try again from the level you were in, or N to start from the beginning.',
 ];
 
+const CRICKET_DUEL_HOW_TO = [
+  'Both sides bat once and bowl once. You have as many wickets as overs, and the side with more runs wins.',
+  'Batting, before the ball: look at the little map of the field, choose the off side or the on side, and pick a shot.',
+  'Batting, while the ball comes: a yellow ring closes on a white one where the ball will land. Press any arrow at the moment they meet. The better your timing, the harder you hit it.',
+  'Match the shot to the ball: drive, loft and sweep for balls that land near you, cut and pull for short ones. Up is the front foot and down the back foot; with left and right the game picks the foot for you.',
+  'Bowling, before each over: pick your bowler (fast, medium pace, off-spin or leg-spin) and one of five fields.',
+  'Bowling, before each ball: choose the line and the length on the grid, then the movement and the speed. An over may have two short balls and two yorkers at most.',
+  'Stop the meter in the green and the ball lands right where you aimed. Yellow makes it stray a little, and red is a no-ball: one run, and a free hit for the batter.',
+  'You can be bowled, caught or out leg before wicket (LBW). Runs and fielding go by themselves, so it is only you against the other player.',
+];
+
 export const GAME_INFO = {
   'paintball-brawl': {
     howTo: PAINTBALL_BRAWL_HOW_TO,
@@ -152,6 +163,50 @@ export const GAME_INFO = {
         ['How long is a match?', 'Eight minutes at most. It ends as soon as everybody wears one colour; against bots that often takes only one to two minutes.'],
         ['Who wins the match?', 'The colour everybody wears, or the biggest team after 8 minutes. You see YOU WIN! when the colour you started with wins and you are still wearing it.'],
         ['What happens if my connection breaks during a match?', 'The game connects again by itself. Your place is kept for a minute, and a bot plays for you in the meantime.'],
+      ],
+    },
+  },
+  'cricket-duel': {
+    howTo: CRICKET_DUEL_HOW_TO,
+    controls: [
+      ['Left / right arrow', 'before the ball: bat to the on side or the off side'],
+      ['1 to 5', 'before the ball: pick the shot'],
+      ['Any arrow key', 'while the ball comes: play the shot (this press is your timing)'],
+      ['Mouse', 'click any button instead: shots, where to bowl, movement, speed, field'],
+      ['Space', 'bowling: start the meter, press again to stop it and bowl'],
+      ['Touch', 'shots under the left thumb, four big arrows under the right; to bowl, tap where the ball should land, then Bowl'],
+      ['Esc', 'menu: pause against the computer; an online match goes on'],
+    ],
+    normal: {
+      h1: 'Cricket Duel – 3D Cricket Game Online for 1 or 2 Players',
+      facts: [
+        ['Genre', '3D Cricket, Sports Game, 2 Player Game'],
+        ['Match', 'Both sides bat and bowl: 2, 3 or 5 overs each, with as many wickets as overs'],
+        ['2 players', 'Online, each on their own phone or computer: a friend by link or 4-letter code, or a quick match with anyone (2 overs)'],
+        ['1 player', 'Against the computer: Easy, Medium or Hard'],
+        ['Batting', 'Defence, drive, cut, pull, sweep and loft, off the front or the back foot'],
+        ['Bowling', 'Fast, medium pace, off-spin and leg-spin: line, length, swing or turn, and speed'],
+        ['Fields', '5 ready-made fields; the fielders run, catch and throw by themselves'],
+        ['Platforms', 'Web browser on PC, laptop, Chromebook, phone or tablet (phones held sideways)'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+      ],
+      intro: [
+        'Cricket Duel is a free 3D cricket game you play online in your browser, against a friend or against the computer. One of you bats, the other one bowls, and then you swap: whoever makes more runs wins. It runs on a computer and on a phone, with no download and no sign-up.',
+        'It is a real contest between bat and ball. The bowler decides where the ball lands, whether it swings or turns, how fast it comes and where the fielders stand. The batter reads the field, picks a shot and has to time it. You play in a full 3D stadium by day or under floodlights, with a crowd that roars for every six, an umpire, LBW decisions with a replay, free hits and a scorecard for both sides at the end.',
+      ],
+      faq: [
+        ['Is Cricket Duel free?', 'Yes. It is a free online cricket game. There is nothing to download and no account to create.'],
+        ['Can I play cricket online with a friend?', 'Yes. Press Play a friend and then Open a room, and send your friend the link or the 4-letter code. Each of you plays on your own phone or computer: one bats, the other bowls, and then you swap.'],
+        ['Is it real PvP, player against player?', 'Yes. Online, two people play every ball at the same time, each on their own phone or computer: one chooses and times the ball, the other chooses and times the shot. Then you swap. You only meet the computer if you choose it.'],
+        ['Can I play alone?', 'Yes. Press Play the computer, choose 2, 3 or 5 overs and Easy, Medium or Hard. The computer bats and bowls by the same rules as you.'],
+        ['Does it work on my phone?', 'Yes. Hold the phone sideways. The shots are under your left thumb and four big arrows under the right one. Players on phones and on computers can play each other.'],
+        ['How do I hit a six?', 'Pick the loft for a full ball, or the pull for a short one, and press an arrow just when the yellow ring closes on the white one. With perfect timing the ball can fly over the rope; too early or too late, and it may be caught.'],
+        ['Which shot goes with which ball?', 'Drive, loft and sweep are for balls that land near you, and the sweep only for spin. Cut and pull are for short balls. The defence keeps out almost anything that is straight, but brings few runs.'],
+        ['How does bowling work?', 'Pick a bowler and a field before each over. Before each ball, choose where it should land, how it moves and how fast it is. Then a meter runs: stop it in the green and the ball lands where you aimed, in the red and it is a no-ball and the next ball is a free hit.'],
+        ['Do I have to run or move the fielders?', 'No. The batters take the runs that are safe, and the fielders run, catch and throw by themselves. You decide on the shot, the timing, the ball and the field.'],
+        ['How long is a match?', 'As long as you like: 2, 3 or 5 overs for each side, 6 balls an over. A quick match is always 2 overs.'],
+        ['What if nobody is there for a quick match?', 'After 20 seconds the game offers you a match against the computer. You can also keep waiting.'],
+        ['What happens if my connection breaks?', 'The match waits 30 seconds for you and goes on where it stopped. If you do not come back, the other player wins.'],
       ],
     },
   },
