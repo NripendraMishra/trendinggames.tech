@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050505" />
+    <title>Something's Wrong</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+      #edges { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.62) 100%); }
+      #cut { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 11px 22px; font: 15px/1.2 Georgia, serif; color: #e9dcc0; background: rgb(12 10 8 / 0.72); border: 1px solid rgb(233 220 192 / 0.35); border-radius: 4px; cursor: pointer; }
+      #cut:hover { background: rgb(40 32 22 / 0.85); }
+      #cut:disabled { opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="edges"></div>
+    <button id="cut" type="button">Bijli kaato (Space)</button>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
