@@ -8,6 +8,7 @@
 // leaves: doors that turn on a hinge, and which way they open: 1 or -1.
 // moonFrom: where the moon stands, outside the window. herPlaces: hers after one, two and three mistakes.
 import { BEDROOM } from './bedroom.js';
+import { KITCHEN } from './kitchen.js';
 import { SITTING_ROOM } from './sitting-room.js';
 
-export const ROOMS = [SITTING_ROOM, BEDROOM];
+export const ROOMS = [SITTING_ROOM, BEDROOM, KITCHEN];

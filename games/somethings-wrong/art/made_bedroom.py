@@ -1,9 +1,7 @@
-# The things no library had, made by us: props.py adds them to the downloaded ones of a room.
+# The things of the bedroom that no library had, made by us: props.py adds them to the downloaded ones.
 # Like those they stand on their origin (on a wall: the middle of their back) and look towards -y here, +z in the game.
 import bpy, math, os
-from building import add, boxes, material, quads
-
-BRASS = ("brass", (.62, .42, .17), .35, 1)
+from building import BRASS, add, boxes, material, quads
 
 
 def knob(at, parent, radius=.022):
@@ -103,4 +101,4 @@ def silhouette(drawn):
     inner.parent = paper.parent = frame
 
 
-MADE = {"bedroom": [wardrobe, someone, silhouette]}
+MADE = [wardrobe, someone, silhouette]

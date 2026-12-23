@@ -1,5 +1,5 @@
-# The faded wallpapers, the panels' wood, the carpets, the view outside the window and a cut-paper portrait, drawn from shapes and noise.
-# Usage: python make_textures.py <output folder>      (room.py packs them into room.glb)
+# The faded wallpapers, the panels' wood, the carpets, the view outside the window, the soot and so on, drawn from shapes and noise.
+# Usage: python make_textures.py <output folder>      (room.py and props.py pack them)
 import os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -215,6 +215,55 @@ def silhouette(w=640, h=800):
     save("silhouette", paper * (1 - (head * oval)[..., None] * .97))
 
 
+
+def limewash(size=2048, height=3.3):
+    """Kitchen: old limewash over a band of green oil paint, the plaster showing through; one picture is the whole wall."""
+    y = np.linspace(height, 0, size)[:, None]  # metres above the floor
+    stains, streaks, grain, flakes = noise(size, 1.7, 1, 40), noise(size, 1.1, 2, 200, (.12, 1)), noise(size, .3, 60), noise(size, 1.25, 3, 260)
+    lime = mix(stains, (.40, .36, .27), (.56, .52, .41))
+    green = mix(stains, (.115, .20, .165), (.17, .275, .225))
+    band = np.clip((1.22 + .004 * (streaks - .5) - y) / .004, 0, 1)
+    line = np.clip(1 - np.abs(y - 1.235) / .014, 0, 1) ** .3 * np.ones((1, size))
+    a = mix(line, mix(band, lime, green), (.075, .055, .04))
+    bare = np.clip((flakes + .16 * np.exp(-y / .35) + .10 * np.exp(-((y - 1.2) / .3) ** 2) - .87) * 26, 0, 1)  # flaked off near the floor and the line
+    a = mix(bare, a, (.36, .285, .20))
+    a *= (.78 + .20 * stains + .16 * (streaks - .5) + .09 * (grain - .5))[..., None]
+    smoke = np.clip((y - 2.1) / 1.2, 0, 1) ** 1.5 * (.35 + .4 * streaks) + .35 * np.exp(-y / .10)
+    save("limewash", a * (1 - np.clip(smoke, 0, .8))[..., None])
+
+
+def soot(size=512):
+    """The plaster of the hearth: black at the lower edge, where the smoke comes out."""
+    up = np.linspace(1, 0, size)[:, None]
+    stains, streaks = noise(size, 1.6, 1, 60), noise(size, 1.1, 2, 200, (.12, 1))
+    a = mix(stains, (.40, .33, .23), (.55, .47, .34))
+    black = np.clip(np.exp(-up / .22) * (.55 + .9 * streaks), 0, 1)
+    save("soot", mix(black * .92, a * (.86 + .2 * streaks)[..., None], (.02, .017, .015)))
+
+
+def hearth(w=1024, h=512):
+    """The front of the chulha, 1.7 by 0.8 metres: hand-smoothed clay, burnt round and above its two fire holes."""
+    y, x = np.mgrid[h - 1:-1:-1, 0:w] * (.8 / h)
+    x = x * (1.7 / w) / (.8 / h)
+    part = lambda n: np.asarray(Image.fromarray((n * 255).astype(np.uint8)).crop((0, 0, w, h))) / 255
+    stains, strokes, grain = part(noise(1024, 1.6, 1, 60)), part(noise(1024, 1.1, 3, 200, (1, .25))), part(noise(1024, .4, 60))
+    a = mix(stains, (.33, .235, .15), (.47, .36, .245)) * (.80 + .22 * strokes + .14 * (grain - .5))[..., None]
+    black = np.zeros((h, w))
+    for middle in (.43, 1.27):
+        out = np.maximum(np.hypot((x - middle) * 1.05, np.maximum(y - .30, 0)) - .19, 0)
+        rising = np.exp(-(((x - middle) / .20) ** 2)) * np.clip((y - .30) / .1, 0, 1)
+        black = np.maximum(black, np.exp(-out / (.045 + .16 * rising)) * (.45 + .75 * strokes))
+    black = np.maximum(black, .5 * np.exp(-y / .06))
+    save("hearth", mix(np.clip(black, 0, .95), a, (.02, .017, .015)))
+
+
+def embers(size=256):
+    """What a fire throws on the walls of its hole: bright at the bottom."""
+    up = np.linspace(1, 0, size)[:, None]
+    k = np.clip(np.exp(-up / .30) * (.75 + .5 * noise(size, 1.4, 1, 40)), 0, 1)
+    save("embers", np.stack([k, k ** 2 * .42, k ** 4 * .10], -1))
+
+
 wallpaper()
 wood()
 carpet()
@@ -222,3 +271,7 @@ outside()
 wallpaper_stripes()
 carpet_blue()
 silhouette()
+limewash()
+soot()
+embers()
+hearth()

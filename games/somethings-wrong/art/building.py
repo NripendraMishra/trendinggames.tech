@@ -1,5 +1,7 @@
-# The simple shapes and materials that room.py and made.py build with. Blender: x right, y into the room, z up, metres.
+# The simple shapes and materials that room.py and made_*.py build with. Blender: x right, y into the room, z up, metres.
 import bpy
+
+BRASS = ("brass", (.62, .42, .17), .35, 1)
 
 
 def material(name, colour=(1, 1, 1), rough=.8, metal=0, picture=None, normal=None, roughness=None, glow=0, both_sides=False):

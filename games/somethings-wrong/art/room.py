@@ -9,19 +9,26 @@ from building import add, boxes, material, quads
 
 ROOMS = {
     "sitting-room": dict(
-        half_width=3.0, height=3.5, panel_top=1.0,
+        half_width=3.0, height=3.5, panel_top=1.0, floor="old_wooden_floor_02",
         window=(-1.95, -.75, .72, 2.72),  # left, right, bottom, top
         door=(1.55, 2.55, 2.35), hinge=1,  # left, right, top; hinged on the right (1) or the left (-1)
         bulb=(.1, -.5, 2.5),
         wallpaper="wallpaper", wallpaper_repeat=1.25, curtain=(.125, .02, .021),
         carpet="carpet", carpet_at=(.1, -.15, 3.9, 2.6)),  # middle, width, depth
     "bedroom": dict(
-        half_width=3.0, height=3.3, panel_top=.82,
+        half_width=3.0, height=3.3, panel_top=.82, floor="old_wooden_floor_02",
         window=(.42, 1.58, .85, 2.6),
         door=(-2.62, -1.7, 2.25), hinge=-1,
         bulb=(-.25, -.35, 2.42),
         wallpaper="wallpaper_stripes", wallpaper_repeat=1.1, curtain=(.13, .075, .018),
         carpet="carpet_blue", carpet_at=(-.35, -.35, 2.9, 1.95)),
+    "kitchen": dict(  # no panels but a painted wall, beams under the ceiling; no curtains, no carpet
+        half_width=3.0, height=3.2, panel_top=0, floor="floor_tiles_06",
+        window=(.9, 1.75, .98, 2.45),
+        door=(-.75, .15, 2.2), hinge=1,
+        bulb=(.1, -.1, 2.36),
+        wallpaper="limewash", wallpaper_repeat=3.3,  # one picture from the floor to the ceiling
+        beams=(2.0, .6, -.8, -2.2)),
 }
 ROOM, DRAWN, SOURCE = sys.argv[sys.argv.index("--") + 1:][:3]
 OUT = os.path.join(HERE, "..", "public", "models", ROOM + ".glb")
@@ -35,7 +42,7 @@ def tex(name):
 
 
 def floor_tex(kind):
-    return os.path.join(SOURCE, "tex", f"old_wooden_floor_02_{kind}.jpg")
+    return os.path.join(SOURCE, "tex", f"{SPEC['floor']}_{kind}.jpg")
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -43,7 +50,6 @@ wood = material("dark_wood", picture=tex("wood"), rough=.38)
 planks = material("floor", picture=floor_tex("Diffuse"), normal=floor_tex("nor_gl"), roughness=floor_tex("Rough"))
 paper = material("wallpaper", picture=tex(SPEC["wallpaper"]), rough=.86)
 plaster = material("ceiling", (.42, .40, .34), .95)
-velvet = material("curtain", SPEC["curtain"], .95, both_sides=True)
 brass = material("brass", (.62, .42, .17), .35, 1)
 black = material("dark_beyond", (.004, .004, .005), 1)
 garden = material("outside", (0, 0, 0), 1, picture=tex("outside"), glow=1)
@@ -75,17 +81,17 @@ def reveal(x0, x1, z0, z1):  # the sides of a hole in the back wall
     return [((x0 - .02, B, z0), (x0, Y, z1)), ((x1, B, z0), (x1 + .02, Y, z1)), ((x0, B, z1), (x1, Y, z1 + .02))]
 
 
-# wood below the wallpaper, round the window and the door, along the floor and the ceiling
+# wood below the wallpaper, along the floor and the ceiling
 out = .025
 parts = []
-for x0, x1 in [(-W, dl - .12), (dr + .12, W)]:
+for x0, x1 in [(-W, dl - .12), (dr + .12, W)] if P else []:
     parts += [((x0, B - out, 0), (x1, B, P)), ((x0, B - out - .035, P), (x1, B, P + .055)), ((x0, B - out - .02, 0), (x1, B, .17))]
     n = max(1, round((x1 - x0) / .55))
     for i in range(n + 1):
         x = x0 + (x1 - x0) * i / n
         parts.append(((max(x0, x - .045), B - out - .018, .17), (min(x1, x + .045), B, P)))
     parts += [((x0, B - out - .018, P - .1), (x1, B, P)), ((x0, B - out - .018, .17), (x1, B, .27))]
-for s in (-1, 1):
+for s in (-1, 1) if P else []:
     a, b, c, d = sorted((s * W, s * (W - out))), sorted((s * W, s * (W - out - .035))), sorted((s * W, s * (W - out - .02))), sorted((s * W, s * (W - out - .018)))
     parts += [((a[0], F, 0), (a[1], B, P)), ((b[0], F, P), (b[1], B, P + .055)), ((c[0], F, 0), (c[1], B, .17)),
               ((d[0], F, P - .1), (d[1], B, P)), ((d[0], F, .17), (d[1], B, .27))]
@@ -93,9 +99,14 @@ for s in (-1, 1):
         y = F + (B - F) * i / 13
         parts.append(((d[0], max(F, y - .045), .17), (d[1], min(B, y + .045), P)))
     parts += [((sorted((s * W, s * (W - .1)))[0], F, H - .13), (sorted((s * W, s * (W - .1)))[1], B, H))]
-parts.append(((-W, B - .1, H - .13), (W, B, H)))
+if P:
+    parts.append(((-W, B - .1, H - .13), (W, B, H)))
+else:
+    parts += [((-W, y - .09, H - .17), (W, y + .09, H)) for y in SPEC["beams"]]
+    parts += [((-W, B - .02, 0), (dl - .12, B, .12)), ((dr + .12, B - .02, 0), (W, B, .12)), ((-W, F, 0), (-W + .02, B, .12)), ((W - .02, F, 0), (W, B, .12))]
 boxes("panels", parts, wood, bevel=.005, tile=1.6)
 
+# round the window and the door
 t = .13
 frame = reveal(l, r, low, top) + reveal(dl, dr, 0, dtop)
 frame += [((l - t, B - .05, low - .02), (l, B, top + t)), ((r, B - .05, low - .02), (r + t, B, top + t)), ((l, B - .05, top), (r, B, top + t)),
@@ -143,7 +154,7 @@ knob.data.materials.append(brass)
 knob.parent = door
 
 
-def curtain(name, x0, x1, folds, tie):
+def curtain(name, x0, x1, folds, tie, velvet):
     """Falls from the rod; tied back towards its outer side when tie is -1 or 1."""
     columns, rows = folds * 8, 28
     z_top, z_low = top + .27, .06
@@ -166,18 +177,21 @@ def curtain(name, x0, x1, folds, tie):
     return add(name, points, faces, uvs, velvet, smooth=True)
 
 
-curtain("curtain_left", l - .34, l + .36, 7, -1)
-curtain("curtain_right", r - .36, r + .34, 7, 1)
-bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.018, depth=r - l + .95, location=((l + r) / 2, B - .16, top + .29), rotation=(0, math.pi / 2, 0))
-rod = bpy.context.object
-rod.name = "curtain_rod"
-rod.data.shade_smooth()
-rod.data.materials.append(brass)
+if "curtain" in SPEC:
+    velvet = material("curtain", SPEC["curtain"], .95, both_sides=True)
+    curtain("curtain_left", l - .34, l + .36, 7, -1, velvet)
+    curtain("curtain_right", r - .36, r + .34, 7, 1, velvet)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.018, depth=r - l + .95, location=((l + r) / 2, B - .16, top + .29), rotation=(0, math.pi / 2, 0))
+    rod = bpy.context.object
+    rod.name = "curtain_rod"
+    rod.data.shade_smooth()
+    rod.data.materials.append(brass)
 
-carpet = material("carpet", picture=tex(SPEC["carpet"]), rough=.97)
-cx, cy, cw, cd = SPEC["carpet_at"]
-o = quads("carpet", [[(-cw / 2, -cd / 2, .012), (cw / 2, -cd / 2, .012), (cw / 2, cd / 2, .012), (-cw / 2, cd / 2, .012)]], carpet, lambda p: (p[0] / cw + .5, p[1] / cd + .5))
-o.location = (cx, cy, 0)
+if "carpet" in SPEC:
+    carpet = material("carpet", picture=tex(SPEC["carpet"]), rough=.97)
+    cx, cy, cw, cd = SPEC["carpet_at"]
+    o = quads("carpet", [[(-cw / 2, -cd / 2, .012), (cw / 2, -cd / 2, .012), (cw / 2, cd / 2, .012), (-cw / 2, cd / 2, .012)]], carpet, lambda p: (p[0] / cw + .5, p[1] / cd + .5))
+    o.location = (cx, cy, 0)
 
 # the bulb on its wire: the origin is on the ceiling, so that it can swing
 hook = bpy.data.objects.new("bulb", None)
