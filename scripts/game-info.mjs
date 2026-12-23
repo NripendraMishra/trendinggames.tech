@@ -1014,7 +1014,7 @@ export const GAME_INFO = {
       ['M', 'sound on / off'],
     ],
     normal: {
-      h1: 'Trap Temple – Free Arcade & Troll Platformer Game',
+      h1: 'Trap Temple – Hard Troll Platformer Game, Play Free',
       facts: [
         ['Genre', 'Troll Platformer, Trap Adventure, Rage Game'],
         ['Levels', '15 sneaky rooms with instant-reset retries'],
