@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi-Latn">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -7,16 +7,47 @@
     <title>Something's Wrong</title>
     <style>
       html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
+      body { font: 18px/1.45 Georgia, serif; color: #e9dcc0; }
       canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+      [data-phase='search'] canvas { cursor: pointer; }
+      button { padding: 13px 26px; font: inherit; line-height: 1.2; color: inherit; background: rgb(12 10 8 / 0.78); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; transition: opacity 0.2s; }
+      button:hover, button:focus-visible { background: rgb(58 44 26 / 0.92); outline: none; }
       #edges { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.62) 100%); }
-      #cut { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 11px 22px; font: 15px/1.2 Georgia, serif; color: #e9dcc0; background: rgb(12 10 8 / 0.72); border: 1px solid rgb(233 220 192 / 0.35); border-radius: 4px; cursor: pointer; }
-      #cut:hover { background: rgb(40 32 22 / 0.85); }
-      #cut:disabled { opacity: 0; }
+      #clock, #mistakes { position: fixed; top: 20px; text-shadow: 0 1px 6px #000; }
+      #clock { left: 26px; font-size: 30px; }
+      #mistakes { right: 26px; display: flex; gap: 10px; padding-top: 9px; }
+      #mistakes i { width: 14px; height: 14px; border: 1px solid rgb(233 220 192 / 0.65); border-radius: 50%; background: rgb(0 0 0 / 0.5); }
+      #mistakes .made { background: #c3170f; border-color: #ff5a48; box-shadow: 0 0 10px #c3170f; }
+      #below { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; justify-items: center; gap: 12px; pointer-events: none; }
+      #line { padding: 4px 16px; font-size: 21px; text-align: center; background: rgb(5 5 5 / 0.72); border-radius: 4px; }
+      #line:empty { visibility: hidden; }
+      #line.bad { color: #ff9d8c; }
+      #time { width: 260px; height: 4px; background: rgb(0 0 0 / 0.6); }
+      #bar { height: 100%; background: #e2b04a; transform-origin: left; transform: scaleX(0); }
+      #fine { pointer-events: auto; }
+      #fine:disabled, body:not([data-phase='search']) #time { opacity: 0; pointer-events: none; }
+      #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.8); }
+      #card[hidden] { display: none; }
+      #card h1 { margin: 0; font-size: 52px; font-weight: normal; line-height: 1.1; }
+      #card p { margin: 0 0 8px; max-width: 34em; }
+      #card em { color: #ff7a66; }
+      body:not([data-phase]) :is(#clock, #mistakes, #below) { display: none; }
     </style>
   </head>
   <body>
     <div id="edges"></div>
-    <button id="cut" type="button">Bijli kaato (Space)</button>
+    <div id="clock"></div>
+    <div id="mistakes"></div>
+    <div id="below">
+      <div id="line" role="status"></div>
+      <div id="time"><div id="bar"></div></div>
+      <button id="fine" type="button" disabled></button>
+    </div>
+    <div id="card" hidden>
+      <h1 id="card-title"></h1>
+      <div id="card-text"></div>
+      <button id="start" type="button"></button>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

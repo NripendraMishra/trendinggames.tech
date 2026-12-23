@@ -1,0 +1,106 @@
+// One night: look, the power goes, something has changed (or not), find it. Three mistakes and she is in the room.
+// The rules only: no picture, no clicks.
+export const CUTS = 9;
+export const MISTAKES = 3;
+export const SEARCH = 15; // seconds
+const LOOK = 10; // seconds before the first cut
+const RIGHT = 1.8; // seconds to enjoy a right answer
+const WRONG = 3.4; // seconds to see what it was
+const CAUGHT = 2.8; // seconds with her in the room
+const MINUTES_A_CUT = 36; // from 12 to 6
+
+function shuffled(list, random) {
+  const rest = [...list];
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return rest;
+}
+
+/** What every cut brings: a change, or null when nothing changes. Never null at the first cut nor twice running. */
+export function planNight(changes, random) {
+  const empty = new Set();
+  const howMany = random() < 0.5 ? 2 : 3;
+  for (const at of shuffled(Array.from({ length: CUTS - 1 }, (_, i) => i + 1), random)) {
+    if (empty.size < howMany && !empty.has(at - 1) && !empty.has(at + 1)) empty.add(at);
+  }
+  const mixed = shuffled(changes, random);
+  const used = mixed.slice(0, CUTS - empty.size).sort((a, b) => a.level - b.level); // it gets harder towards the morning
+  const cuts = Array.from({ length: CUTS }, (_, at) => (empty.has(at) ? null : used.shift()));
+  return { cuts, spare: mixed[CUTS - empty.size] };
+}
+
+/**
+ * changes: [{ id, level, things: [names] }]. onDark(change or null, mistakes) is called as each dark begins: the moment to
+ * change the room and to move her. Returns the night, with phase: look, cut, search, answer, caught, lost or won.
+ */
+export function createNight({ power, changes, onDark, random = Math.random }) {
+  const plan = planNight(changes, random);
+  let left = LOOK; // seconds of this phase
+  let isRoomChanged = false; // in this dark
+  const night = { phase: 'look', cut: 0, mistakes: 0, found: 0, change: null, verdict: null, step, point, sayFine };
+  Object.defineProperties(night, {
+    searchLeft: { get: () => (night.phase === 'search' ? left / SEARCH : 0) }, // 1 to 0
+    minutes: { get: () => (night.phase === 'won' ? CUTS + 1 : night.cut) * MINUTES_A_CUT }, // since midnight
+  });
+
+  function enter(phase, seconds = Infinity) {
+    night.phase = phase;
+    left = seconds;
+  }
+
+  function cutPower() {
+    enter('cut');
+    isRoomChanged = false;
+    power.cut();
+  }
+
+  function changeRoom() {
+    isRoomChanged = true;
+    night.change = null;
+    if (night.mistakes < MISTAKES) {
+      night.cut += 1;
+      const planned = plan.cuts[night.cut - 1];
+      const isSheThere = planned?.id === 'door' && night.mistakes === MISTAKES - 1; // she holds that door open already
+      night.change = isSheThere ? plan.spare : planned;
+    }
+    onDark(night.change, night.mistakes);
+  }
+
+  function answer(verdict) {
+    night.verdict = verdict;
+    if (verdict === 'right') night.found += 1;
+    else night.mistakes += 1;
+    enter('answer', verdict === 'right' ? RIGHT : WRONG);
+  }
+
+  /** name: of the thing pointed at. */
+  function point(name) {
+    if (night.phase === 'search') answer(night.change?.things.includes(name) ? 'right' : 'wrong');
+  }
+
+  function sayFine() {
+    if (night.phase === 'search') answer(night.change ? 'missed' : 'right');
+  }
+
+  function step(dt) {
+    power.step(dt);
+    left -= dt;
+    if (night.phase === 'cut') {
+      if (!power.isBurning && !power.isDark) return;
+      if (!isRoomChanged) changeRoom();
+      if (!power.isBurning) return;
+      if (night.mistakes < MISTAKES) enter('search', SEARCH);
+      else enter('caught', CAUGHT);
+    } else if (left > 0) return;
+    else if (night.phase === 'look') cutPower();
+    else if (night.phase === 'search') answer('late');
+    else if (night.phase === 'answer') {
+      if (night.cut === CUTS && night.mistakes < MISTAKES) enter('won');
+      else cutPower();
+    } else if (night.phase === 'caught') enter('lost');
+  }
+
+  return night;
+}
