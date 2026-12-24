@@ -34,17 +34,17 @@ const SIDE = 0.8; // how far to the left or right a thing at the edge of the pic
 const MUSIC = { comes: 6, goes: 0.8 }; // seconds, of the menu's
 const ROUND = [0.5, 1].flatMap((far) => Array.from({ length: 8 }, (_, i) => [far * Math.cos((i * Math.PI) / 4), far * Math.sin((i * Math.PI) / 4)])); // the points a finger covers, from the middle outwards
 const LONGEST_STEP = 0.1; // seconds: a tab that slept goes on where it was
+const COVERED = 40; // pixels of the picture that the website's text may cover before the game stops
 
 const guess = languageFor(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone);
 const language = createLanguage(() => localStorage, Object.keys(LANGUAGES), guess);
 speakIn(language.name);
 putUpTurnSign();
-const renderer = new WebGLRenderer({ powerPreference: 'high-performance' });
+const renderer = new WebGLRenderer({ canvas: document.getElementById('game'), powerPreference: 'high-performance' });
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
-document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
 scene.background = new Color(0x020203);
@@ -165,6 +165,7 @@ async function play(place) {
   night = createNight({ power, changes: room.changes, search, hiding, onDark: changeRoom });
   hearing = createHearing({ night, power, room, search });
   cards.close();
+  scrollTo(0, 0);
   if (isUpright()) pause();
 }
 
@@ -211,7 +212,11 @@ function resume() {
   isPaused = false;
   letSoundsRest();
   cards.close();
+  scrollTo(0, 0);
 }
+
+/** On the website a text stands under the game (scripts/info-section.mjs) and slides over it as one scrolls down. */
+const isReading = () => scrollY > COVERED;
 
 function setLoudness() {
   for (const sounds of [nightSounds, cardSounds]) sounds.loudness = volume.loudness;
@@ -273,7 +278,7 @@ addEventListener('keydown', (event) => {
     if (isPaused) resume();
     else pause();
   }
-  if (event.code !== 'Space' || event.target.closest('#card')) return; // a button of the card presses itself
+  if (event.code !== 'Space' || isReading() || event.target.closest('#card, .tg-info')) return; // a button of the card presses itself
   event.preventDefault(); // or a button of the night, clicked before, would press itself too
   if (cards.isOpen) cards.pressMain();
   else night?.sayFine();
@@ -283,6 +288,7 @@ document.addEventListener('click', ({ target }) => {
   if (target.closest('button')) cardSounds.play('button');
 }, true);
 document.addEventListener('visibilitychange', letSoundsRest);
+addEventListener('scroll', () => isReading() && pause(), { passive: true });
 carePhone(pause);
 setLoudness();
 loading.end();

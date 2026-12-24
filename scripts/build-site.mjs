@@ -5,6 +5,7 @@
 //   index.html, favicon.svg, robots.txt, sitemap.xml, llms.txt, llms-full.txt, img/   ← from site/ (+ generated files)
 //   basti-se-bhaago-2/                                       ← games/basti-se-bhaago-2 build (horror only; Hindi, with en/ and es/)
 //   cricket-duel/                                            ← games/cricket-duel build (no horror version)
+//   she-moves-in-the-dark/                                   ← games/she-moves-in-the-dark build (horror only, one page)
 //   paintball-brawl/                                         ← games/paintball-brawl build (no horror version)
 //   boxyard-brawl/                                           ← games/boxyard-brawl build (no horror version)
 //   soul-serpent-io/                                         ← games/soul-serpent-io build (horror, with assets/)
@@ -35,11 +36,11 @@ const OUT = path.join(ROOT, 'site-dist');
 const SITE = 'https://trendinggames.tech';
 const GA_ID = 'G-KPQRKT2K0Z'; // same GA4 property as the old site
 const ADSENSE_ID = 'ca-pub-3327734760434766';
-const GAMES = ['basti-se-bhaago-2', 'paintball-brawl', 'boxyard-brawl', 'cricket-duel', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
+const GAMES = ['basti-se-bhaago-2', 'paintball-brawl', 'boxyard-brawl', 'cricket-duel', 'she-moves-in-the-dark', 'basti-se-bhaago', 'soul-serpent-io', 'midnight-wicket', 'kart-clash', 'pumpkin-patch-merge', 'spice-belt', 'tractor-haul', 'rickshaw-jam', 'sand-pour', 'trap-temple']; // Sand Pour and Trap Temple always last (user rule)
 // horror versions: a second page inside the game's own build
 const HORROR = ['basti-se-bhaago', 'kart-clash', 'pumpkin-patch-merge', 'sand-pour', 'tractor-haul'];
 // horror-only games: one page, at the game's own URL, with no classic version (its text is under "horror" in game-info)
-const HORROR_ONLY = ['basti-se-bhaago-2', 'midnight-wicket'];
+const HORROR_ONLY = ['basti-se-bhaago-2', 'she-moves-in-the-dark', 'midnight-wicket'];
 // horror games whose classic version has its own name and URL: built from the same game (its dist/classic/ page);
 // the horror text is under "horror" in game-info, the classic page has its own entry under its own name
 const TWINS = { 'soul-serpent-io': 'snake-mela-io' };
@@ -183,6 +184,13 @@ const INFO = {
     playMode: ['SinglePlayer', 'MultiPlayer'],
     category: { name: 'Snake Games', url: '/snake-games/' },
     keywords: 'snake io game, free snake game online, multiplayer snake game, 2 player keyboard game, games like slither io',
+  },
+  'she-moves-in-the-dark': {
+    name: 'She Moves in the Dark',
+    genre: ['Horror', 'Puzzle', 'Spot the Difference'],
+    category: { name: 'Horror Games', url: '/horror-games/' },
+    language: ['en', 'hi-Latn', 'es'], // one page: the game picks the player's own
+    keywords: 'horror spot the difference game, anomaly game online, find the anomaly game, scary memory game, 3d horror game browser, free no download',
   },
   'midnight-wicket': {
     name: 'Midnight Wicket',

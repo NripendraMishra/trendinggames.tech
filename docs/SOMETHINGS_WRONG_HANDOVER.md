@@ -13,13 +13,13 @@ The step-by-step history is in the project memory, file `somethings-wrong`.
 | 8A: phone screen + touch | passed on the owner's phone, committed (254f46d) |
 | 8B: lighter + faster | passed on the owner's phone, committed (4442e7d) |
 | 8C: name + language | passed, committed ("step 8C" in the git log) |
-| **8D: site page** | **next** |
-| 9: live, then itch.io, then reels | only when the owner says so |
+| 8D: site page | passed, committed ("step 8D" in the git log) |
+| **9: live, then itch.io, then reels** | **next, only when the owner says so** |
 | 7: normal version "Spot It" | planned only AFTER the horror game is live, in a new session |
 
-Nothing of this game is pushed: `main` is 19 commits ahead of `origin/main`. Nothing of it is on the site yet.
+Nothing of this game is pushed: `main` is 20 commits ahead of `origin/main`. Nothing of it is on the live site yet.
 
-**First thing to do:** go on with 8D (section 6).
+**First thing to do:** ask the owner whether step 9 (going live) may start.
 
 ## 2. The game in short
 
@@ -84,16 +84,19 @@ Both leave files alone that are packed already. The unpacked models are in git a
 Checked: `npm run check` (`check-words.mjs` is new: same shape, words for all 56 changes, the language rule), players from the USA, India and Mexico,
 every card and the longest lines on six screen sizes, one night won and one lost. Not on a real phone.
 
-## 6. Then: 8D, the site page
+## 6. What 8D did
 
-A game needs these places (see how `midnight-wicket`, also horror-only, does it):
+- **Page:** title, description and share picture in the game's `index.html`; the text under the game (English) in `scripts/game-info.mjs` and `scripts/build-site.mjs`. The owner approved title, cover and text.
+- **On the site:** a big card in "Puzzle & platform games" on the homepage, an entry on the horror page, `site/llms.txt`,
+  cover `site/img/she-moves-in-the-dark.jpg`, silent clip `site/video/she-moves-in-the-dark.mp4` (made from the game).
+- The tile "More games coming soon" is gone from the homepage and Pumpkin Patch Merge is a small card, so that the rows stay full.
+- Card class `titled`: the name is already in the picture, so the label only shows while the clip plays.
+- **Game:** the canvas needs `id="game"` for the text to slide over it. The night pauses when the player scrolls to the text; Space does nothing there.
 
-- `games/she-moves-in-the-dark/index.html`: title, description, canonical, og tags.
-- `scripts/build-site.mjs`: `GAMES`, `HORROR_ONLY`, `INFO`. `scripts/game-info.mjs`: how to play, controls, FAQ.
-- `site/img/<name>.jpg` cover; `site/index.html`, `site/horror-games/index.html`, `site/llms.txt`, `site/previews.js` (moving clip).
-- To check in the finished build: `scripts/info-section.mjs` makes the page scroll, so that the text slides over the game. This game was only tested without it (taps, full screen, cards that scroll on small phones).
+Checked in the finished site on the computer, at computer and phone size: menu, scrolling, pause, playing on, homepage and horror page.
+Not checked: iPhone. Not touched: the About, Spanish, Portuguese and Indonesian pages, which do not name this game.
 
-Show title, description and cover before building them in. Commit before the site build: the sitemap takes its dates from git.
+Build the whole site again after the commit and before going live: the sitemap takes its dates from git.
 Going live (step 9): the exact steps are in the project memory, file `trendinggames-commit-push-deploy`.
 
 ## 7. How to run and test
@@ -135,7 +138,7 @@ Pictures shown to the owner: `~/Downloads/somethings-wrong-face`. Raw sounds: `~
 The full list is in the global `CLAUDE.md` and in the project memory.
 
 - Simple Hinglish in chat. Show "Samjha / Unclear / Plan", one question at a time, one step at a time, wait for "pass".
-- **Before any paid call: the exact estimate and what is left, then wait for a yes. Every retake needs its own yes.** 8C and 8D are planned at 0 credits.
+- **Before any paid call: the exact estimate and what is left, then wait for a yes. Every retake needs its own yes.** Step 8 cost 0 credits.
 - Commit a step once it has passed. Never push or go live unless told so in that message.
 - Always show the list of steps: done ones struck through, the current one marked.
 - Claude in Chrome stays off; ask first.

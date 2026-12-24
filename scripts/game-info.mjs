@@ -619,6 +619,58 @@ export const GAME_INFO = {
   },
 
   // horror only: one page, so its text is under "horror" and there is no "normal" or "versions"
+  'she-moves-in-the-dark': {
+    howTo: [
+      'Look around the room and remember it. You have 10 seconds before the first power cut.',
+      'The light goes out for a few seconds. When it is back, tap the thing that changed.',
+      'Sometimes nothing has changed. Then tap "Nothing changed".',
+      'A wrong tap, a wrong "Nothing changed" or running out of time is a mistake. Tapping a bare wall is not.',
+      'With every mistake she comes closer: first to the window, then to the door. The third mistake lets her into the room, and the night is lost.',
+      'Get through 9 power cuts to survive the night and open the next room.',
+      'You have 15 seconds to answer on the first night and only 11 on the last, and the changes get harder to see.',
+    ],
+    controls: [
+      ['Touch', 'tap the thing that changed (hold the phone sideways)'],
+      ['Mouse', 'click the thing that changed'],
+      ['Space', '"Nothing changed"'],
+      ['Esc', 'pause'],
+    ],
+    horror: {
+      h1: 'She Moves in the Dark – Horror Spot the Difference Game',
+      facts: [
+        ['Genre', 'Horror, Spot the Difference, Anomaly Game'],
+        ['Length', '5 nights in 5 rooms, about 2 to 3 minutes a night'],
+        ['Changes to find', '60, 12 in each room'],
+        ['Controls', 'Tap or click'],
+        ['Languages', 'English, Hinglish, Spanish'],
+        ['Platforms', 'Web browser (Phone, Tablet, PC)'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+        ['Scares', 'Dark rooms, a veiled woman, a jump scare when you lose'],
+      ],
+      intro: [
+        'She Moves in the Dark is a free horror spot the difference game for your browser. You sit in a room of an old bungalow at midnight. The power goes out for a few seconds, and when the light comes back, something may have changed. Find it before your time is up.',
+        'There are no two pictures to compare: you have only your memory. If you like anomaly games, you know the feeling. A chair has turned, a photo has slipped, or nothing has changed at all and you only think so. Every mistake brings her closer.',
+      ],
+      effects: [
+        'An old bungalow at night: a sitting room, a bedroom, a kitchen, a study and an attic, each lit by one swinging bulb.',
+        'The dead mistress of the house, in a black veil. She only moves while it is dark.',
+        'Noises in the dark. Some give the change away, and some lie to you.',
+        'The rooms turn colder and your heartbeat gets faster with every mistake.',
+        'A loud jump scare with her face when you lose. There is no blood.',
+      ],
+      faq: [
+        ['Is She Moves in the Dark free?', 'Yes. There is nothing to download and no account to create.'],
+        ['Can I play it on my phone?', 'Yes. It plays in the browser on phones, tablets and computers. Hold the phone sideways.'],
+        ['What is an anomaly game?', 'A game where you watch a place you know and spot what is wrong with it. Here the change always happens while the lights are out.'],
+        ['Are there jump scares?', 'Yes, one, each time you lose a night. It is sudden and loud. The game is not for young children.'],
+        ['How do I get better at it?', 'Go round the room in the same order each time, and remember where things stand and which way they face. Listen in the dark, but trust your eyes more than your ears.'],
+        ['How long is the game?', 'Five nights of 2 to 3 minutes each, so about 10 to 15 minutes if you never lose. The changes are picked anew every night.'],
+        ['Is my progress saved?', 'Yes, in your browser on this device. You can go on with the next night later or replay one you have survived.'],
+        ['Can I turn the sound off?', 'Yes, in the menu and on the pause screen. But the noises are part of the game, so headphones are best.'],
+      ],
+    },
+  },
+
   'midnight-wicket': {
     howTo: [
       'You bat in a 10-over run chase against five ghost bowlers. The ghosts set a target between 112 and 132 runs, and you have 5 wickets.',
