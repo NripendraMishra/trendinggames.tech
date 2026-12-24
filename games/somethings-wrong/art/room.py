@@ -112,7 +112,10 @@ walls, x = [], -W
 for x0, x1, z0, z1 in sorted([(l, r, low, top), (dl, dr, 0, dtop)]):
     walls += [wall_back(x, x0, 0, H + .1), wall_back(x0, x1, z1, H + .1)] + ([wall_back(x0, x1, 0, z0)] if z0 else [])
     x = x1
-quads("wall_back", walls + [wall_back(x, W, 0, H + .1)], paper, lambda p: (p[0] / r_, p[2] / r_))
+walls.append(wall_back(x, W, 0, H + .1))
+quads("wall_back", walls, paper, lambda p: (p[0] / r_, p[2] / r_))
+# its other face: without it the wall is as thin as paper, and the moon draws a white line along the top of the panels
+quads("wall_outside", [[(x, y + THICK, z) for x, y, z in q] for q in walls], black, lambda p: (p[0], p[2]))
 quads("wall_sides", [[(-W, F, 0), (-W, B, 0), (-W, B, H), (-W, F, H)], [(W, B, 0), (W, F, 0), (W, F, H), (W, B, H)],
                      [(W, F, 0), (-W, F, 0), (-W, F, H), (W, F, H)]], paper,
       lambda p: ((p[1] if abs(p[1] - F) > .01 or abs(abs(p[0]) - W) < .01 else p[0]) / r_, p[2] / r_))
