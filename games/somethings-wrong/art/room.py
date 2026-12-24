@@ -2,10 +2,12 @@
 # Usage: blender -b --factory-startup --python room.py -- <room> <folder of make_textures.py> <folder of fetch_props.py>
 # (writes ../public/models/<room>.glb). Blender: x right, y into the room, z up, metres; in the game x right, -z into the room, y up.
 import bpy, math, os, sys
+from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from building import add, boxes, material, quads
+from catalogue import SURFACES
 
 ROOMS = {
     "sitting-room": dict(
@@ -36,6 +38,13 @@ ROOMS = {
         bulb=(.1, -.3, 2.46),
         wallpaper="wallpaper_trellis", wallpaper_repeat=1.45, curtain=(.075, .07, .028),
         carpet="carpet_green", carpet_at=(-.1, -.1, 3.3, 2.2)),
+    "attic": dict(  # bare bricks under a sloping roof; height is that of the ridge
+        half_width=3.0, height=3.7, panel_top=0, floor="old_planks_02",
+        window=(-1.08, -.18, .82, 2.1),
+        door=(.78, 1.54, 1.98), hinge=1,
+        bulb=(0, -.35, 2.42),
+        wallpaper="worn_brick_wall", wallpaper_repeat=1.7,
+        roof=dict(low=1.32, boards="weathered_planks", rafters=(2.5, 1.55, .6, -.35, -1.3, -2.25, -3.2), tie=2.86)),  # low: its height at the side walls; tie: the beams across
 }
 ROOM, DRAWN, SOURCE = sys.argv[sys.argv.index("--") + 1:][:3]
 OUT = os.path.join(HERE, "..", "public", "models", ROOM + ".glb")
@@ -48,22 +57,48 @@ def tex(name):
     return os.path.join(DRAWN, name + ".png")
 
 
-def floor_tex(kind):
-    return os.path.join(SOURCE, "tex", f"{SPEC['floor']}_{kind}.jpg")
+def surface(name, picture, rough):
+    """A material out of one of our drawn pictures, or one of the downloaded surfaces."""
+    if picture not in SURFACES:
+        return material(name, picture=tex(picture), rough=rough)
+    colour, normal, roughness = (os.path.join(SOURCE, "tex", f"{picture}_{kind}.jpg") for kind in ("Diffuse", "nor_gl", "Rough"))
+    return material(name, picture=colour, normal=normal, roughness=roughness)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 wood = material("dark_wood", picture=tex("wood"), rough=.38)
-planks = material("floor", picture=floor_tex("Diffuse"), normal=floor_tex("nor_gl"), roughness=floor_tex("Rough"))
-paper = material("wallpaper", picture=tex(SPEC["wallpaper"]), rough=.86)
+planks = surface("floor", SPEC["floor"], .8)
+paper = surface("wallpaper", SPEC["wallpaper"], .86)
 plaster = material("ceiling", (.42, .40, .34), .95)
 brass = material("brass", (.62, .42, .17), .35, 1)
 black = material("dark_beyond", (.004, .004, .005), 1)
 garden = material("outside", (0, 0, 0), 1, picture=tex("outside"), glow=1)
 
 W, F, B, H, P = SPEC["half_width"], FRONT, BACK, SPEC["height"], SPEC["panel_top"]
+ROOF = SPEC.get("roof")
 quads("floor", [[(-W, F, 0), (W, F, 0), (W, B + THICK, 0), (-W, B + THICK, 0)]], planks, lambda p: (p[0] / 2, p[1] / 2))
-quads("ceiling", [[(-W - .1, B + THICK, H), (W + .1, B + THICK, H), (W + .1, F - .1, H), (-W - .1, F - .1, H)]], plaster, lambda p: (p[0], p[1]))
+
+
+def sloping_roof(low, boards, rafters, tie):
+    """Two slopes from the side walls to the ridge, the rafters under them and beams across at the height tie."""
+    slope = math.atan2(H - low, W)
+    long, reach = W / math.cos(slope), (H - tie) / math.tan(slope)
+    out = .12  # past the side walls
+    planks = surface("ceiling", boards, .8)
+    for side in (-1, 1):
+        end = (side * (W + out), low - out * math.tan(slope))
+        corners = [(0, B + THICK, H), (end[0], B + THICK, end[1]), (end[0], F - .1, end[1]), (0, F - .1, H)]
+        quads("ceiling", [corners if side > 0 else corners[::-1]], planks, lambda p: (p[1] / 2, abs(p[0]) / math.cos(slope) / 2))
+        beams = boxes("rafters", [((-.05, side * y - .05, -.15), (long + .05, side * y + .05, 0)) for y in rafters], wood, tile=1.6)
+        # first down along the right slope, then half a turn for the left one, which also turns y round
+        beams.data.transform(Matrix.Translation((0, 0, H)) @ (Matrix.Rotation(math.pi, 4, 'Z') if side < 0 else Matrix()) @ Matrix.Rotation(slope, 4, 'Y'))
+    boxes("beams", [((-.045, F, H - .24), (.045, B, H - .03))] + [((-reach - .05, y + .05, tie - .15), (reach + .05, y + .12, tie)) for y in rafters[1::2]], wood, tile=1.6)
+
+
+if ROOF:
+    sloping_roof(**ROOF)
+else:
+    quads("ceiling", [[(-W - .1, B + THICK, H), (W + .1, B + THICK, H), (W + .1, F - .1, H), (-W - .1, F - .1, H)]], plaster, lambda p: (p[0], p[1]))
 
 
 def wall_back(x0, x1, z0, z1):
@@ -109,7 +144,7 @@ for s in (-1, 1) if P else []:
 if P:
     parts.append(((-W, B - .1, H - .13), (W, B, H)))
 else:
-    parts += [((-W, y - .09, H - .17), (W, y + .09, H)) for y in SPEC["beams"]]
+    parts += [((-W, y - .09, H - .17), (W, y + .09, H)) for y in SPEC.get("beams", ())]
     parts += [((-W, B - .02, 0), (dl - .12, B, .12)), ((dr + .12, B - .02, 0), (W, B, .12)), ((-W, F, 0), (-W + .02, B, .12)), ((W - .02, F, 0), (W, B, .12))]
 boxes("panels", parts, wood, bevel=.005, tile=1.6)
 

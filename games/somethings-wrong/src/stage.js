@@ -43,6 +43,7 @@ export function createStage(room, scene) {
       const place = first.position.clone();
       first.position.copy(second.position);
       second.position.copy(place);
+      [first.visible, second.visible] = [second.visible, first.visible];
     }
     markSpots(change.things);
   }

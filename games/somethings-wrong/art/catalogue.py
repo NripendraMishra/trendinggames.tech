@@ -1,4 +1,4 @@
-# What stands in every room: the models from polyhaven.com (CC0) and how light they are made.
+# What stands in every room: the models from polyhaven.com (CC0) and how light they are made; and the surfaces from there.
 # name: (model, most triangles, picture size, how it is placed, only the parts with this in their name)
 STANDS, HANGS = "stands", "hangs on a wall"
 HANGS_BY_HANDLE = "hangs on a wall by its handle"  # a pan: the model lies flat
@@ -91,5 +91,18 @@ ROOMS = {
         "candlestick": ("wooden_candlestick", 2000, 256, STANDS, ""),
         "notebook": ("binder_notebook", 3000, 512, STANDS, "binder_notebook"),
     },
+    "attic": {
+        "wheelchair": ("wheelchair_01", 14000, 1024, STANDS, ""),
+        "crutches": ("vintage_crutches_01", 4000, 512, STANDS, ""),
+        "trunk": ("treasure_chest", 10000, 1024, STANDS, ""),
+        "bed": ("old_bed_frame", 12000, 512, STANDS, ""),
+        "spinning_wheel": ("spinning_wheel_01", 10000, 1024, STANDS, ""),
+        "crate": ("wooden_crate_01", 3000, 512, STANDS, ""),
+        "long_crate": ("wooden_crate_02", 3000, 512, STANDS, ""),
+        "suitcase": ("vintage_suitcase", 3000, 512, STANDS, "_01"),
+        "lantern": ("wooden_lantern_01", 4000, 512, STANDS, ""),
+        "jug": ("brass_vase_04", 2000, 256, STANDS, ""),
+        "rat": ("street_rat", 4000, 512, STANDS, ""),
+    },
 }
-FLOORS = ["old_wooden_floor_02", "floor_tiles_06", "herringbone_parquet"]
+SURFACES = ["old_wooden_floor_02", "floor_tiles_06", "herringbone_parquet", "old_planks_02", "worn_brick_wall", "weathered_planks"]

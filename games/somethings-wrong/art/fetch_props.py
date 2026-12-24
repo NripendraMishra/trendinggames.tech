@@ -1,9 +1,9 @@
-# Downloads the furniture and the floor (CC0, polyhaven.com) into a folder outside the project. Files that are there already are left alone.
+# Downloads the furniture, the floors and the bare walls (CC0, polyhaven.com) into a folder outside the project. Files that are there already are left alone.
 # Usage: python fetch_props.py <folder>
 import json,os,sys,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 out=sys.argv[1]
-from catalogue import FLOORS,ROOMS
+from catalogue import SURFACES,ROOMS
 MODELS=sorted({spec[0] for room in ROOMS.values() for spec in room.values()})
 def get(u):
     if not u.startswith(('https://api.polyhaven.com/','https://dl.polyhaven.org/')): raise ValueError(u)
@@ -22,7 +22,7 @@ def tex(i):
         r.append((f[n]['1k']['jpg']['url'],f'tex/{i}_{n}.jpg'))
     return r
 with ThreadPoolExecutor(12) as p:
-    for r in list(p.map(model,MODELS))+list(p.map(tex,FLOORS)): jobs+=r
+    for r in list(p.map(model,MODELS))+list(p.map(tex,SURFACES)): jobs+=r
     def save(j):
         q=os.path.join(out,j[1])
         if os.path.exists(q): return 0

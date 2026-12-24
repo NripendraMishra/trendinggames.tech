@@ -414,6 +414,40 @@ def family_photo(name, has_guest, w=900, h=640, cut=(300, 130, 1560, 1230)):
     save(name, np.where(border[..., None], np.array([.60, .52, .38]) * (.75 + .3 * stains)[..., None], mix(grey, (.05, .035, .02), (.74, .62, .44))))
 
 
+def old_mirror(name, has_guest, w=512, h=1024):
+    """A tall mirror gone blind: the room in it is only a haze. The guest stands in it, and nowhere else."""
+    y, x = np.mgrid[0:h, 0:w]
+    x, y = x / w * 2 - 1, y / h
+    haze = mix(np.clip(1.15 * y + .1 * x, 0, 1), (.20, .20, .19), (.085, .066, .046))
+    haze += np.exp(-(((x - .28) / .55) ** 2 + ((y - .13) / .13) ** 2))[..., None] * np.array([.34, .22, .10])
+    if has_guest:
+        big = Image.new("L", (w, h))
+        d = ImageDraw.Draw(big)
+        cx, top = w * .47, h * .22
+        d.ellipse([cx - 78, top, cx + 78, top + 230], fill=255)
+        d.polygon([(cx - 76, top + 100), (cx + 76, top + 100), (cx + 165, top + 340), (cx + 200, h), (cx - 200, h), (cx - 165, top + 340)], fill=255)
+        veil = np.asarray(big.filter(ImageFilter.GaussianBlur(9))) / 255
+        haze = mix(np.clip(veil * .97, 0, 1), np.zeros(3), np.zeros(3)) + haze * (1 - veil * .95)[..., None]
+        face = Image.new("L", (w, h))
+        d = ImageDraw.Draw(face)
+        d.ellipse([cx - 46, top + 52, cx + 46, top + 186], fill=200)
+        for side in (-1, 1):
+            d.ellipse([cx + side * 20 - 14, top + 96, cx + side * 20 + 14, top + 122], fill=0)
+        d.ellipse([cx - 13, top + 148, cx + 13, top + 168], fill=20)
+        haze += (np.asarray(face.filter(ImageFilter.GaussianBlur(4))) / 255)[..., None] * np.array([.42, .38, .30])
+    r = np.hypot(x, (y - .5) * 2)
+    blind = np.clip((MIRROR_SPOTS[:h, :w] - 1.02 + .42 * r ** 3) * 9, 0, 1)
+    save(name, mix(blind, haze * (.85 + .3 * MIRROR_SPOTS[:h, :w])[..., None], (.055, .038, .024)))
+
+
+def dust_sheet(size=1024):
+    """An old bed sheet over things nobody uses."""
+    stains, grain = noise(size, 1.7, 1, 30), noise(size, .4, 60)
+    a = mix(stains, (.50, .46, .37), (.66, .63, .55)) * (.92 + .12 * grain)[..., None]
+    edge = np.exp(-((stains - .33) / .02) ** 2)[..., None] * .22
+    save("dust_sheet", a * (1 - edge) + np.array([.30, .22, .12]) * edge)
+
+
 wallpaper()
 wood()
 carpet()
@@ -432,3 +466,7 @@ globe()
 PHOTO_STAINS = noise(1024, 1.6, 1, 80)  # the same on both photos
 family_photo("family_photo_paper", False)
 family_photo("family_photo_with_her", True)
+MIRROR_SPOTS = noise(1024, 1.15, 2, 200)  # the same on both glasses
+old_mirror("old_mirror", False)
+old_mirror("old_mirror_with_her", True)
+dust_sheet()

@@ -86,8 +86,8 @@ def boxes(name, list_of_boxes, mat, bevel=.006, tile=1.0, turn=None):
     return o
 
 
-def tube(name, path, radii, mat, sides=10):
-    """A round bar along points; its ends are closed."""
+def tube(name, path, radii, mat, sides=10, is_open=False):
+    """A round bar along points; its ends are closed, unless it is_open."""
     path = [Vector(p) for p in path]
     points, faces = [], []
     for i, (p, r) in enumerate(zip(path, radii)):
@@ -99,7 +99,8 @@ def tube(name, path, radii, mat, sides=10):
         for k in range(sides):
             n = (k + 1) % sides
             faces.append((i * sides + k, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + k))
-    faces += [tuple(range(sides))[::-1], tuple(range(len(points) - sides, len(points)))]
+    if not is_open:
+        faces += [tuple(range(sides))[::-1], tuple(range(len(points) - sides, len(points)))]
     corners = sum(len(f) for f in faces)
     return add(name, points, faces, [(k % 7 / 7, k % 5 / 5) for k in range(corners)], mat, smooth=True)
 
