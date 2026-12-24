@@ -1,4 +1,5 @@
-// "Woh": every mistake brings her one place nearer. She only ever moves in the dark. After the last one she is upon us, unveiled.
+// "Woh": every mistake brings her one place nearer. She only ever comes nearer in the dark; in the light she
+// sways a little, and her head tilts. After the last one she is upon us, unveiled.
 import { MathUtils, PointLight, Vector3 } from 'three';
 
 export const DOOR_WITH_HER = 100; // degrees
@@ -9,25 +10,33 @@ const MOUTH = { from: 0.3, seconds: 0.22 }; // it tears open while she comes
 const HEAD = { turn: 0.12, tilt: 0.1, tremble: 0.022, speed: 27 }; // radians
 const LAMP = { colour: 0xcfe0ff, candela: 0.42, reach: 1.6, at: new Vector3(0.12, -0.33, 0.42) }; // cold, from below: where from her face
 
+const NECK = new Vector3(0, 1.56, 0); // the head tilts round it, and the veil with it
+const SWAY = { turn: 0.05, lean: 0.012, seconds: 9 }; // radians: so little that one is not sure
+const TILT = { from: 0.02, to: 0.15, seconds: 13 }; // of her head
+const GLIMPSE = { candela: 0.22, reach: 0.44, at: new Vector3(0.17, -0.08, 0.24), veil: 0.93 }; // the lamp and the veil while she waits: a hint of a face, and no light on anything but her
+
 /**
  * figure: the scene of mistress.glb, places: hers in this room, after one, two and three mistakes.
- * Returns { figure, lamp, standAt(mistakes), scream(eyes, seconds) }. The lamp belongs into the scene, even while it is out:
+ * Returns { figure, lamp, standAt(mistakes), stir(seconds, brightness), scream(eyes, seconds) }. The lamp belongs into the scene, even while it is out:
  * with one light more or less every material is made anew, and the picture stops.
  */
 export function createMistress(figure, places) {
   const veil = figure.getObjectByName('veil');
   const hair = figure.getObjectByName('hair');
+  const head = [veil, hair, figure.getObjectByName('head')];
   const mouths = []; // the parts that the shape key "scream" moves
   figure.traverse((part) => {
     if (part.isMesh) part.castShadow = part.receiveShadow = part.name !== 'veil';
     if (part.morphTargetInfluences) mouths.push(part.morphTargetInfluences);
   });
   const lamp = new PointLight(LAMP.colour, 0, LAMP.reach, 2);
+  let place = null; // where she stands
   standAt(0);
 
   function standAt(mistakes) {
     unveil(false);
-    const place = places[mistakes - 1];
+    tiltHead(0);
+    place = places[mistakes - 1];
     figure.visible = Boolean(place);
     if (!place) return;
     figure.position.set(place.x, place.y ?? 0, place.z);
@@ -37,8 +46,29 @@ export function createMistress(figure, places) {
   function unveil(isBare) {
     veil.visible = !isBare;
     hair.visible = isBare; // nobody sees it under the veil, and it is a third of the work of drawing her
+    lamp.distance = LAMP.reach;
     lamp.intensity = isBare ? LAMP.candela : 0;
+    veil.material.opacity = 1;
     openMouth(0);
+  }
+
+  function tiltHead(angle) {
+    for (const part of head) {
+      part.rotation.set(0, 0, angle);
+      part.position.copy(NECK).sub(NECK.clone().applyEuler(part.rotation));
+    }
+  }
+
+  /** She waits, at the window or in the door. In the room she stands stock-still. brightness: of the bulb, which shows her. */
+  function stir(seconds, brightness) {
+    if (!place || place === places.at(-1)) return;
+    const sway = Math.sin((seconds * 2 * Math.PI) / SWAY.seconds);
+    figure.rotation.set(0, MathUtils.degToRad(place.turn ?? 0) + SWAY.turn * sway, SWAY.lean * sway);
+    tiltHead(MathUtils.lerp(TILT.from, TILT.to, 0.5 - 0.5 * Math.cos((seconds * 2 * Math.PI) / TILT.seconds)));
+    lamp.position.copy(FACE).add(GLIMPSE.at).applyEuler(figure.rotation).add(figure.position);
+    lamp.distance = GLIMPSE.reach;
+    lamp.intensity = GLIMPSE.candela * brightness;
+    veil.material.opacity = GLIMPSE.veil;
   }
 
   function openMouth(share) {
@@ -59,5 +89,5 @@ export function createMistress(figure, places) {
     return face;
   }
 
-  return { figure, lamp, standAt, scream };
+  return { figure, lamp, standAt, stir, scream };
 }

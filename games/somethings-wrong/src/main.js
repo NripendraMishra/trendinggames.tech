@@ -2,11 +2,12 @@
 import { ACESFilmicToneMapping, Color, HalfFloatType, PCFShadowMap, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { createCards } from './cards.js';
+import { createChill } from './chill.js';
 import { createEyes } from './eyes.js';
 import { createGlow } from './glow.js';
+import { createGrade } from './grade.js';
 import { createHearing, soundsOf } from './heard.js';
 import { createHouse } from './house.js';
 import { DOOR_WITH_HER } from './mistress.js';
@@ -48,7 +49,8 @@ const corners = new GTAOPass(scene, eyes.camera, 1, 1);
 corners.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.4, thickness: 0.6, scale: 1.15, samples: 8 });
 composer.addPass(new RenderPass(scene, eyes.camera));
 composer.addPass(corners);
-composer.addPass(new OutputPass());
+const grade = createGrade();
+composer.addPass(grade.pass);
 const quality = createQuality(resize);
 
 function resize() {
@@ -115,6 +117,7 @@ const cardSounds = createSounds(); // apart from the night's, which stand still 
 const volumeBar = createVolumeBar(volume, { onChange: setLoudness, onSettled: () => cardSounds.play('right') });
 const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar });
 let power = createPower();
+let chill = createChill();
 let night = null;
 let hearing = null; // what is heard of this night
 let isPaused = false;
@@ -157,6 +160,7 @@ function leaveNight() {
   house.room.stage.reset();
   moveHer(0);
   power = createPower();
+  chill = createChill();
   screen.hide();
 }
 
@@ -264,15 +268,20 @@ renderer.setAnimationLoop((now) => {
     night.step(dt);
     follow(night, phase);
     phase = night.phase;
+    chill.step(dt, night.mistakes);
     screen.show(night, at);
   }
   hear(dt);
   glow.step(dt);
-  house.room.lights.show(power.brightness);
+  const isScreaming = night?.phase === 'scream';
+  const { mistress, lights } = house.room;
+  lights.show(power.brightness, chill.share);
+  grade.show(isScreaming ? 0 : chill.share); // her face has colours of its own
+  if (!isScreaming) mistress.stir(seconds, power.brightness);
   const swing = (seconds * 2 * Math.PI) / SWING.seconds;
   house.room.bulb.rotation.set(SWING.tilt * Math.sin(swing), 0, SWING.tilt * 0.7 * Math.sin(swing * 0.83 + 1));
-  eyes.step(seconds, night?.phase === 'scream' ? { at: house.room.mistress.scream(eyes.camera.position, night.screaming), seconds: night.screaming } : null);
+  eyes.step(seconds, isScreaming ? { at: mistress.scream(eyes.camera.position, night.screaming), seconds: night.screaming } : null);
   if (night?.phase !== 'black') composer.render(); // nobody sees it, and the pictures would pile up in the graphics chip
 });
 
-if (import.meta.env.DEV) window.game = { nightSounds, cardSounds, house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; } };
+if (import.meta.env.DEV) window.game = { nightSounds, cardSounds, house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; }, get chill() { return chill; } };

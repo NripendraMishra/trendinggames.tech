@@ -62,7 +62,7 @@ export const STUDY = {
   leaves: { door: -1 },
   moonFrom: [-0.5, 5.6, -7.6],
   herPlaces: [
-    { x: -0.12, y: 0.1, z: -3.02 },
+    { x: -0.04, y: 0.18, z: -3.02 },
     { x: 2.41, z: -2.72, turn: -24 },
     { x: 0.02, z: 2.35 },
   ],

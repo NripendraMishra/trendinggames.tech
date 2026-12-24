@@ -63,7 +63,7 @@ export const KITCHEN = {
   leaves: { door: -1 },
   moonFrom: [3.3, 5.6, -7.6],
   herPlaces: [
-    { x: 1.3, y: 0.1, z: -3.02, turn: -14 },
+    { x: 1.26, y: 0.1, z: -3.02, turn: -14 },
     { x: -0.32, z: -2.72, turn: 4 },
     { x: 0.02, z: 2.35 },
   ],

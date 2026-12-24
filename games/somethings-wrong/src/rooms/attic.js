@@ -51,7 +51,7 @@ export const ATTIC = {
   leaves: { door: -1 },
   moonFrom: [-1.85, 5.6, -7.6],
   herPlaces: [
-    { x: -0.62, y: 0, z: -3.02 },
+    { x: -0.47, y: -0.08, z: -3.02 },
     { x: 1.16, z: -2.72, turn: -12 },
     { x: 0.02, z: 2.35 },
   ],

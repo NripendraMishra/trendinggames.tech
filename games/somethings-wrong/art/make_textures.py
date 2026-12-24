@@ -434,7 +434,7 @@ def old_mirror(name, has_guest, w=512, h=1024):
         for side in (-1, 1):
             d.ellipse([cx + side * 20 - 14, top + 96, cx + side * 20 + 14, top + 122], fill=0)
         d.ellipse([cx - 13, top + 148, cx + 13, top + 168], fill=20)
-        haze += (np.asarray(face.filter(ImageFilter.GaussianBlur(4))) / 255)[..., None] * np.array([.42, .38, .30])
+        haze += (np.asarray(face.filter(ImageFilter.GaussianBlur(4))) / 255)[..., None] * np.array([.66, .62, .52])
     r = np.hypot(x, (y - .5) * 2)
     blind = np.clip((MIRROR_SPOTS[:h, :w] - 1.02 + .42 * r ** 3) * 9, 0, 1)
     save(name, mix(blind, haze * (.85 + .3 * MIRROR_SPOTS[:h, :w])[..., None], (.055, .038, .024)))

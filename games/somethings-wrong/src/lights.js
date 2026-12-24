@@ -6,11 +6,12 @@ const MOON = { colour: 0x8fb4ff, candela: 420, to: [0.1, 0, 0.4] };
 const BOUNCE = { burning: 1.5, dark: 3 }; // the walls' share: more in the dark, where the eyes get used to it
 const NIGHT = { sky: 0x31456e, ground: 0x0a0d16, strength: 0.95 }; // so that the dark still has shapes in it
 const HALO = { size: 0.95, strength: 0.42 };
+const CHILL = { bulb: 0.16, bounce: 0.24 }; // what the coldest house takes from the bulb and from the walls
 const HEAD = new Vector3(0, 1.4, 0.9); // where the walls' light is measured
 
 /**
- * room: the scene of a room's walls. Returns { measure(renderer, scene), show(brightness), redrawMoon(), dispose() };
- * measure once, with everything in its place. */
+ * room: the scene of a room's walls. Returns { measure(renderer, scene), show(brightness, chill), redrawMoon(), dispose() };
+ * measure once, with everything in its place. chill: 0 as ever, 1 the coldest. */
 export function createLights(scene, room, moonFrom) {
   const glass = room.getObjectByName('bulb_glass');
   glass.castShadow = false;
@@ -57,14 +58,14 @@ export function createLights(scene, room, moonFrom) {
     moon.shadow.needsUpdate = true;
   }
 
-  function show(brightness) {
+  function show(brightness, chill = 0) {
     halo.material.opacity = HALO.strength * brightness;
-    bulb.intensity = BULB.candela * brightness;
+    bulb.intensity = BULB.candela * brightness * (1 - CHILL.bulb * chill);
     glass.material.emissive.copy(colour);
     glass.material.emissiveIntensity = 0.02 + 22 * brightness ** 2;
     const isBurning = brightness > 0.02;
     scene.environment = (isBurning ? bounce.burning : bounce.dark)?.texture ?? null;
-    scene.environmentIntensity = isBurning ? BOUNCE.burning * brightness : BOUNCE.dark;
+    scene.environmentIntensity = isBurning ? BOUNCE.burning * brightness * (1 - CHILL.bounce * chill) : BOUNCE.dark;
   }
 
   /** Two rounds: the second one sees the walls already lit by the first. */
