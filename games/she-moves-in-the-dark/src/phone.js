@@ -26,8 +26,12 @@ async function stayAwake() {
 
 /** The sign that covers an upright phone. A tap on it asks again: with the phone's own rotation switched off there is no other way back. */
 export function putUpTurnSign() {
-  document.getElementById('turn-words').textContent = WORDS.turn;
+  writeTurnSign();
   document.getElementById('turn-phone').addEventListener('click', goFullScreen);
+}
+
+export function writeTurnSign() {
+  document.getElementById('turn-words').textContent = WORDS.turn;
 }
 
 /** onAway: called when the player can no longer see the room, as the phone is upright or shows something else. */

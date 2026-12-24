@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="hi-Latn">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#050505" />
-    <title>Something's Wrong</title>
+    <title>She Moves in the Dark</title>
     <style>
       html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
       body { font: 18px/1.45 Georgia, serif; color: #e9dcc0; }
@@ -41,10 +41,16 @@
       #nights small { display: block; margin-top: 3px; font-size: 13px; opacity: 0.75; }
       #nights :disabled { opacity: 0.4; cursor: default; background: none; }
       #card[hidden], #card :empty:not(input) { display: none; }
-      #volume { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+      #volume { display: flex; align-items: center; gap: 14px; }
       #volume input { width: 190px; accent-color: #e2b04a; cursor: pointer; }
       #volume input:focus-visible { outline: 2px solid rgb(233 220 192 / 0.7); outline-offset: 5px; }
       #volume button { min-width: 142px; padding: 7px 12px; font-size: 15px; }
+      #extras { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 34px; margin-top: 6px; }
+      #languages { display: flex; gap: 4px; }
+      #languages button { padding: 7px 12px; font-size: 15px; background: none; border-color: transparent; opacity: 0.65; }
+      #languages :is(button:hover, button:focus-visible, [aria-pressed='true']) { opacity: 1; }
+      #languages [aria-pressed='true'] { border-color: rgb(233 220 192 / 0.4); }
+      #languages button:focus-visible { background: rgb(58 44 26 / 0.92); }
       #card h1 { margin: 0; font-size: 52px; font-weight: normal; line-height: 1.1; }
       #card p { margin: 0 0 8px; max-width: 34em; }
       .figures { display: flex; justify-content: center; gap: 48px; margin: 4px 0 18px; }
@@ -81,7 +87,7 @@
       <div id="nights"></div>
       <div id="extras"></div>
     </div>
-    <div id="loading"><h1>Something’s Wrong</h1><div><i></i></div></div>
+    <div id="loading"><h1>She Moves in the Dark</h1><div><i></i></div></div>
     <div id="turn-phone"><i></i><span id="turn-words"></span></div>
     <script type="module" src="/src/main.js"></script>
   </body>

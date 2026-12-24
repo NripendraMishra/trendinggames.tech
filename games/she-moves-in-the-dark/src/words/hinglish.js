@@ -1,14 +1,8 @@
-// Every word the player reads. <kbd>: only for those who have keys.
-
-/** minutes: since midnight. */
-export function clockAt(minutes) {
-  const hour = Math.floor(minutes / 60) || 12;
-  return `${hour}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
-export const WORDS = {
+// Every word the player reads, in Hinglish: Hindi in Latin letters.
+export const HINGLISH = {
+  name: 'Hinglish',
+  code: 'hi-Latn',
   turn: 'Phone ko aada ghumao',
-  title: 'Something’s Wrong',
   menu: 'Menu',
   back: 'Wapas',
   rules: {
@@ -41,7 +35,7 @@ export const WORDS = {
   missed: 'Galat, kuch badla tha.',
   late: 'Waqt khatam.',
   nothing: 'Kuch nahi badla tha.',
-  result: { found: 'sahi pakde', mistakes: 'galti', lost: 'baar haare', missed: 'Is raat yahan chook hui:', nothing: 'Kuch nahi badla tha, sab theek tha.' },
+  result: { found: 'sahi pakde', mistakes: () => 'galti', lost: () => 'baar haare', missed: 'Is raat yahan chook hui:', nothing: 'Kuch nahi badla tha, sab theek tha.' },
   won: { title: (number) => `Raat ${number} kat gayi`, next: (room) => `Agli raat: ${room}. Waqt thoda kam milega.` },
   wonAll: { title: 'Subah ho gayi', text: 'Aap paanchon raatein kaat gaye.' },
   lost: { title: 'Lost', text: (clock) => `${clock} baje woh kamre mein aa gayi.` },

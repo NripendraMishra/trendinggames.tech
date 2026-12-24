@@ -1,5 +1,5 @@
 // How far the player has come, kept from one visit to the next. Plain logic: the storage is given to it.
-const PLACE = 'somethings-wrong:progress';
+const PLACE = 'she-moves-in-the-dark:progress';
 
 /**
  * storage(): gives something like localStorage. A browser may refuse it, and even throw at the asking (cookies blocked):

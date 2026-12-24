@@ -13,7 +13,7 @@ function element(kind, className, ...inside) {
 const figures = (className, pairs) => element('div', className, ...pairs.map(([number, words]) => element('div', '', element('b', '', String(number)), words)));
 
 /** night: one that is over. */
-export const resultOfNight = (night) => [figures('figures', [[`${night.found} / ${CUTS}`, WORDS.result.found], [night.mistakes, WORDS.result.mistakes]]), ...missedIn(night)];
+export const resultOfNight = (night) => [figures('figures', [[`${night.found} / ${CUTS}`, WORDS.result.found], [night.mistakes, WORDS.result.mistakes(night.mistakes)]]), ...missedIn(night)];
 
 /** What had changed at each mistake; nothing at all after a night without one. */
 export function missedIn({ missed }) {
@@ -26,7 +26,7 @@ export function missedIn({ missed }) {
 export function resultOfAll({ best, lost }) {
   const found = best.reduce((sum, one) => sum + one, 0);
   return [
-    figures('figures', [[`${found} / ${best.length * CUTS}`, WORDS.result.found], [lost, WORDS.result.lost]]),
+    figures('figures', [[`${found} / ${best.length * CUTS}`, WORDS.result.found], [lost, WORDS.result.lost(lost)]]),
     figures('figures small', best.map((one, at) => [`${one} / ${CUTS}`, WORDS.night(at + 1)])),
   ];
 }

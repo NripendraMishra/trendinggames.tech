@@ -1,5 +1,5 @@
 // How loud the player wants it, kept from one visit to the next. Plain logic: the storage is given to it.
-const PLACE = 'somethings-wrong:volume';
+const PLACE = 'she-moves-in-the-dark:volume';
 const USUAL = { percent: 85, isMuted: false };
 
 /** storage(): gives something like localStorage; a browser may refuse it, and even throw at the asking. */

@@ -1,4 +1,6 @@
-# Something's Wrong: handover (2026-12-24)
+# She Moves in the Dark: handover (2026-12-24)
+
+Until step 8C the game was called "Something's Wrong", folder `games/somethings-wrong`. This file and the test tools keep the old name.
 
 Read this first in the new session. It holds what is decided, what is built, where step 8 stands, and what is still open.
 The step-by-step history is in the project memory, file `somethings-wrong`.
@@ -9,37 +11,36 @@ The step-by-step history is in the project memory, file `somethings-wrong`.
 |---|---|
 | 1 to 6: rooms, play, five nights, save + menu, sounds, horror look + jump scare | passed, committed |
 | 8A: phone screen + touch | passed on the owner's phone, committed (254f46d) |
-| **8B: lighter + faster** | **built and checked, NOT committed, waits for the owner's phone test** |
-| 8C: name + language | not started |
-| 8D: site page | not started |
+| 8B: lighter + faster | passed on the owner's phone, committed (4442e7d) |
+| 8C: name + language | passed, committed ("step 8C" in the git log) |
+| **8D: site page** | **next** |
 | 9: live, then itch.io, then reels | only when the owner says so |
 | 7: normal version "Spot It" | planned only AFTER the horror game is live, in a new session |
 
-Nothing of this game is pushed: `main` is 17 commits ahead of `origin/main`. Nothing of it is on the site yet.
+Nothing of this game is pushed: `main` is 19 commits ahead of `origin/main`. Nothing of it is on the site yet.
 
-**First thing to do:** ask the owner whether 8B passed on the phone (opens quickly, does not stutter, picture is clear) and which phone it is.
-If yes, commit 8B (list in section 4) together with this file, do not push, and go on with 8C.
+**First thing to do:** go on with 8D (section 6).
 
 ## 2. The game in short
 
-A horror game for the browser (Three.js + Vite, folder `games/somethings-wrong`, dev port 5320). One night is one room of an old bungalow.
+A horror game for the browser (Three.js + Vite, folder `games/she-moves-in-the-dark`, dev port 5320). One night is one room of an old bungalow.
 
-- Look at the room (10 s before the first cut). The power goes out for 3.5 s. When the light is back, tap what changed, or "Sab theek hai" if nothing did (about 1 cut in 4).
+- Look at the room (10 s before the first cut). The power goes out for 3.5 s. When the light is back, tap what changed, or "Nothing changed" if nothing did (about 1 cut in 4).
 - 9 power cuts a night. 15 s to find it on night 1, down to 11 s on night 5.
 - Every mistake brings *her*, the dead mistress of the house, one step nearer: window, door, room. The third one is the jump scare and "Lost".
 - Rooms: sitting room, bedroom, kitchen, study, attic. 12 possible changes in each, 60 in all.
 - The noise in the dark is a hint, but not always an honest one.
-- Free, no downloads for the player, progress kept in the browser (`localStorage`, `somethings-wrong:progress`).
+- Free, no downloads for the player, progress kept in the browser (`localStorage`, `she-moves-in-the-dark:progress`).
 
 ## 3. Decisions that stand
 
 - 3D rooms, no CCTV: the power-cut idea is what sets it apart from Anomaly Watch and Seeing Things. Good play on phones is our edge.
 - The horror game goes live first; "Spot It" comes later.
-- Texts are Hinglish for now. The final language is part of 8C.
+- Name: "She Moves in the Dark", the same in every language. Languages: English, Hinglish, Spanish, picked by themselves (section 5).
 - "Indian" or "Hindi" must not be the site's identity.
 - The house, her face, all sounds, the scream and the cold look are passed. Do not change them without asking.
 
-## 4. What 8B did (not committed yet)
+## 4. What 8B did
 
 | | Before | Now |
 |---|---|---|
@@ -61,7 +62,7 @@ All measured on the owner's computer with a simulated phone, not on a real one.
 Checked: all five rooms against the old look (only the weave of cloth differs a little when zoomed in), the scream, all 60 changes tapped on a phone screen,
 all five nights won plus two lost, computer keys and clicks, a broken line, `npm run check`.
 
-**After any new export from Blender** run, in this order, from `games/somethings-wrong`:
+**After any new export from Blender** run, in this order, from `games/she-moves-in-the-dark`:
 
 ```
 python art/shrink_pictures.py
@@ -70,20 +71,24 @@ node art/shrink_models.mjs ~/Downloads/somethings-wrong-tools/meshoptimizer
 
 Both leave files alone that are packed already. The unpacked models are in git at 254f46d.
 
-## 5. Next: 8C, name and language
+## 5. What 8C did
 
-Ask one question at a time, with a recommendation.
+- **Name:** in the game, the folder, `package.json` and the names under which the browser keeps things (`she-moves-in-the-dark:*`), so nights played before 8C start anew.
+  A web search found no game with exactly this name. It was not a trademark check.
+- **Words:** one file for each language in `src/words/` (`english.js`, `hinglish.js`, `spanish.js`), all of the same shape. `src/words.js` holds the name and the language in use.
+  The owner approved the list. No Spanish speaker has read it.
+- **Which language** (`src/language.js`, the same rule as the site's homepage): Spanish browser: Spanish. Hindi in the browser or time zone of India: Hinglish. Everybody else: English.
+  Three buttons in the menu (`src/language-bar.js`) change it at once; only a choice made there is kept.
+- `src/phone.css`: on narrow phones long answers no longer touch the clock and the mistake marks (that was there since 8A).
 
-1. **Name.** Keep "Something's Wrong" or change it. An early quick search found no game with exactly this name, but near ones: "What is Wrong" (itch.io), "There's something wrong with..." (Steam).
-   Search again before asking. The name stands in `src/words.js` (`title`) and twice in `index.html` (`<title>` and `#loading h1`).
-2. **Language.** My advice was English, because the site's pages and most visitors are English; the owner has not decided. All words of the game are in `src/words.js`
-   (also `lang` in `index.html`). There are no spoken words, so a change costs 0 credits.
+Checked: `npm run check` (`check-words.mjs` is new: same shape, words for all 56 changes, the language rule), players from the USA, India and Mexico,
+every card and the longest lines on six screen sizes, one night won and one lost. Not on a real phone.
 
 ## 6. Then: 8D, the site page
 
 A game needs these places (see how `midnight-wicket`, also horror-only, does it):
 
-- `games/somethings-wrong/index.html`: title, description, canonical, og tags.
+- `games/she-moves-in-the-dark/index.html`: title, description, canonical, og tags.
 - `scripts/build-site.mjs`: `GAMES`, `HORROR_ONLY`, `INFO`. `scripts/game-info.mjs`: how to play, controls, FAQ.
 - `site/img/<name>.jpg` cover; `site/index.html`, `site/horror-games/index.html`, `site/llms.txt`, `site/previews.js` (moving clip).
 - To check in the finished build: `scripts/info-section.mjs` makes the page scroll, so that the text slides over the game. This game was only tested without it (taps, full screen, cards that scroll on small phones).
@@ -94,7 +99,7 @@ Going live (step 9): the exact steps are in the project memory, file `trendingga
 ## 7. How to run and test
 
 ```
-cd games/somethings-wrong
+cd games/she-moves-in-the-dark
 npx vite --port 5320 --strictPort                      # the dev server; ?night=1..5 starts at that night (dev only)
 npm run check                                          # the rules and the bots
 npx vite build --outDir <temporary folder>
@@ -103,7 +108,8 @@ npx vite preview --outDir <that folder> --host <Wi-Fi address> --port 5200 --str
 
 The servers of the old session end with it. Vite allows one preview per project at a time. Look the Wi-Fi address up again, it changes (last: 192.168.1.6).
 
-Test scripts are in `~/Downloads/somethings-wrong-tools/tools` (outside the repository). They start a headless Edge and need the dev server on 5320. Run at most two at a time:
+Test scripts are in `~/Downloads/somethings-wrong-tools/tools` (outside the repository). They start a headless Edge and need the dev server on 5320. Run at most two at a time.
+`sizes.py`, line 28, still writes to the old folder name; change it before using it.
 
 | Script | What it does |
 |---|---|

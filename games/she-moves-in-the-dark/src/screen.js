@@ -13,10 +13,15 @@ function lineFor(night) {
 export function createScreen({ onFine, onPause }) {
   const [clock, mistakes, line, bar, fine, pause] = ['clock', 'mistakes', 'line', 'bar', 'fine', 'pause'].map((id) => document.getElementById(id));
   mistakes.append(...Array.from({ length: MISTAKES }, () => document.createElement('i')));
-  fine.textContent = WORDS.fine;
   fine.addEventListener('click', onFine);
-  pause.innerHTML = WORDS.pause;
   pause.addEventListener('click', onPause);
+  write();
+
+  /** What stands on the buttons: once, and again in another language. */
+  function write() {
+    fine.textContent = WORDS.fine;
+    pause.innerHTML = WORDS.pause;
+  }
 
   /** at: the place of the night in NIGHTS. */
   function show(night, at) {
@@ -34,5 +39,5 @@ export function createScreen({ onFine, onPause }) {
     delete document.body.dataset.phase;
   }
 
-  return { show, hide };
+  return { show, hide, write };
 }

@@ -114,7 +114,7 @@ volume.turnTo(0);
 volume.toggle();
 assert.equal(volume.percent, 85, 'from nothing it comes back');
 for (const rubbish of ['{', 'null', '7', '{"percent":900,"isMuted":false}', '{"percent":"a"}']) {
-  shelf.set('somethings-wrong:volume', rubbish);
+  shelf.set('she-moves-in-the-dark:volume', rubbish);
   assert.equal(createVolume(storage).percent, 85, rubbish);
 }
 const refusing = createVolume(() => { throw new Error('blocked'); });

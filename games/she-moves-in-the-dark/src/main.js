@@ -10,11 +10,13 @@ import { createGlow } from './glow.js';
 import { createGrade } from './grade.js';
 import { createHearing, soundsOf } from './heard.js';
 import { createHouse } from './house.js';
+import { createLanguage, languageFor } from './language.js';
+import { createLanguageBar } from './language-bar.js';
 import { createLoading } from './loading.js';
 import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, CUTS, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
-import { carePhone, isUpright, putUpTurnSign } from './phone.js';
+import { carePhone, isUpright, putUpTurnSign, writeTurnSign } from './phone.js';
 import { createPower } from './power.js';
 import { createProgress } from './progress.js';
 import { createQuality } from './quality.js';
@@ -23,6 +25,7 @@ import { createSounds } from './sounds.js';
 import { listenForTaps } from './taps.js';
 import { createVolume } from './volume.js';
 import { createVolumeBar } from './volume-bar.js';
+import { LANGUAGES, speak, WORDS } from './words.js';
 
 const SWING = { tilt: 0.022, seconds: 3.1 }; // of the bulb: radians
 const FRAMES_TO_TIME = 4;
@@ -32,6 +35,9 @@ const MUSIC = { comes: 6, goes: 0.8 }; // seconds, of the menu's
 const ROUND = [0.5, 1].flatMap((far) => Array.from({ length: 8 }, (_, i) => [far * Math.cos((i * Math.PI) / 4), far * Math.sin((i * Math.PI) / 4)])); // the points a finger covers, from the middle outwards
 const LONGEST_STEP = 0.1; // seconds: a tab that slept goes on where it was
 
+const guess = languageFor(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone);
+const language = createLanguage(() => localStorage, Object.keys(LANGUAGES), guess);
+speakIn(language.name);
 putUpTurnSign();
 const renderer = new WebGLRenderer({ powerPreference: 'high-performance' });
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -58,6 +64,11 @@ composer.addPass(corners);
 const grade = createGrade();
 composer.addPass(grade.pass);
 const quality = createQuality(resize);
+
+function speakIn(name) {
+  speak(name);
+  document.documentElement.lang = WORDS.code;
+}
 
 function resize() {
   const { most, samples, corners: hasCorners } = quality.quality;
@@ -123,7 +134,7 @@ const volume = createVolume(() => localStorage);
 const nightSounds = createSounds();
 const cardSounds = createSounds(); // apart from the night's, which stand still while the game is paused
 const volumeBar = createVolumeBar(volume, { onChange: setLoudness, onSettled: () => cardSounds.play('right') });
-const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar });
+const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar: volumeBar.bar, languageBar: createLanguageBar(language, changeLanguage) });
 let power = createPower();
 let chill = createChill();
 let night = null;
@@ -176,6 +187,16 @@ function leaveNight() {
 function goToMenu() {
   leaveNight();
   at = progress.next;
+  cards.openMenu(at, progress.won);
+}
+
+/** Only from the menu: all other cards are gone by the time the player is there. */
+function changeLanguage(name) {
+  language.choose(name);
+  speakIn(name);
+  writeTurnSign();
+  screen.write();
+  volumeBar.write();
   cards.openMenu(at, progress.won);
 }
 
