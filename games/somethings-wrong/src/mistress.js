@@ -8,6 +8,7 @@ export function createMistress(figure, places) {
   figure.traverse((part) => {
     if (part.isMesh) part.castShadow = part.receiveShadow = part.name !== 'veil';
   });
+  figure.getObjectByName('hair').visible = false; // nobody sees it under the veil, and it is a third of the work of drawing her
   standAt(0);
 
   function standAt(mistakes) {

@@ -1,8 +1,11 @@
-# "Woh": the bungalow's old mistress, a plain standing figure for now: a long black gown, long pale hands, a black lace veil.
+# "Woh": the bungalow's old mistress: a long black gown, long pale hands, an old dead face (mistress_head.py), a black lace veil over it.
 # Usage: blender -b --factory-startup --python mistress.py     (writes ../public/models/mistress.glb)
 # She stands on her origin and looks towards -y here, +z in the game. The veil is an object of its own, so that it can come off.
-import bpy, math, os
+import bpy, math, os, sys
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mistress_head import make_head
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "models", "mistress.glb")
 STEPS = 72  # round her
@@ -55,16 +58,15 @@ def ring(z, half_x, half_y, middle_y=0, folds=0, depth=0, lift=None):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 cloth, _ = material("gown", (.012, .011, .014), .72)
-skin, _ = material("skin", (.50, .47, .43), .6)
-hair, _ = material("hair", (.02, .018, .017), .5)
-socket, _ = material("socket", (.012, .008, .008), .9)
+skin, _ = material("skin", (.40, .39, .36), .6)
 
 # z, half width, half depth, middle (to the back), how deep the folds are
 GOWN = [(0, .40, .42, .08, .055), (.12, .37, .385, .07, .06), (.5, .29, .29, .05, .055), (.9, .205, .20, .035, .04), (1.05, .165, .15, .02, .025),
-        (1.15, .118, .095, 0, .004), (1.3, .148, .108, -.01, 0), (1.42, .165, .105, -.005, 0), (1.5, .15, .085, 0, 0), (1.545, .085, .062, .005, 0),
-        (1.575, .052, .05, .005, 0), (1.655, .047, .047, 0, 0)]
-heights = list(np.linspace(1.655, 0, 70))
-gown = [shell("gown", [ring(z, x, y, m, 17, d) for z in heights for x, y, m, d in [along(GOWN, z)]], cloth)]
+        (1.15, .118, .095, 0, .004), (1.3, .148, .108, -.01, 0), (1.42, .165, .105, -.005, 0), (1.5, .155, .09, 0, 0), (1.55, .114, .075, .004, 0),
+        (1.595, .064, .058, .010, 0), (1.645, .056, .054, .014, .01), (1.660, .059, .057, .014, .05), (1.678, .067, .065, .012, .09)]  # a frill at the top
+under_chin = lambda z: lambda a: -.35 * max(0, z - 1.62) * max(0, -math.sin(a))
+heights = [*np.linspace(1.678, 1.636, 9), *np.linspace(1.62, 0, 68)]
+gown = [shell("gown", [ring(z, x, y, m, 17, d, under_chin(z)) for z in heights for x, y, m, d in [along(GOWN, z)]], cloth)]
 
 
 def limb(name, path, mat):
@@ -97,22 +99,6 @@ for s in (-1, 1):
     body.append(limb("thumb", [(s * .243, -.07, .865, .0095), (s * .232, -.096, .825, .008), (s * .23, -.103, .785, .005)], skin))
 
 
-def ball(name, at, size, mat):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=1, location=at)
-    o = bpy.context.object
-    o.name, o.scale = name, size
-    bpy.ops.object.transform_apply()
-    o.data.shade_smooth()
-    o.data.materials.append(mat)
-    return o
-
-
-body += [limb("neck", [(0, .005, 1.62, .042), (0, 0, 1.72, .044)], skin), ball("skull", (0, 0, 1.79), (.074, .092, .112), skin), ball("jaw", (0, -.028, 1.718), (.047, .055, .055), skin),
-         limb("nose", [(0, -.086, 1.80, .007), (0, -.103, 1.765, .010), (0, -.088, 1.752, .008)], skin)]
-body += [ball("eye", (s * .031, -.077, 1.797), (.021, .016, .016), socket) for s in (-1, 1)] + [ball("mouth", (0, -.079, 1.714), (.025, .008, .006), socket)]
-body += [ball("hair", (0, .018, 1.812), (.083, .094, .105), hair), ball("bun", (0, .075, 1.885), (.055, .055, .05), hair)]
-
-
 def join(parts, name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
@@ -124,6 +110,7 @@ def join(parts, name):
 
 
 join(gown + body, "figure")
+make_head(eyes_at=(0, -.077, 1.797))
 
 # lace: a fine net with flowers, thicker towards the hem
 N = 512
@@ -147,10 +134,10 @@ node = lace.node_tree.nodes.new('ShaderNodeTexImage')
 node.image = picture
 lace.node_tree.links.new(node.outputs['Alpha'], shader.inputs['Alpha'])
 lace.node_tree.links.new(node.outputs['Color'], shader.inputs['Base Color'])
-VEIL = [(1.0, .355, .26, .02, .07), (1.2, .335, .225, .015, .06), (1.4, .305, .185, .005, .045), (1.52, .235, .165, 0, .04), (1.62, .135, .14, 0, .05), (1.75, .108, .132, 0, .03),
-        (1.86, .098, .12, .012, .012), (1.92, .072, .085, .035, 0), (1.948, .03, .035, .05, 0), (1.953, .001, .001, .05, 0)]
+VEIL = [(1.0, .355, .26, .02, .07), (1.2, .335, .225, .015, .06), (1.4, .305, .185, .005, .045), (1.52, .235, .165, 0, .04), (1.62, .135, .14, 0, .05), (1.75, .118, .138, 0, .03),
+        (1.86, .107, .127, .012, .012), (1.92, .072, .085, .035, 0), (1.948, .03, .035, .05, 0), (1.953, .001, .001, .05, 0)]
 uneven = lambda z: (lambda a: -max(0, 1.3 - z) * (.35 * math.sin(a) + .18 * math.sin(3 * a + 1)))
 shell("veil", [ring(z, x, y, m, 11, d, uneven(z)) for z in np.linspace(1.953, 1.02, 60) for x, y, m, d in [along(VEIL, z)]], lace, (6, 4))
 
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_apply=True, export_image_format='WEBP', export_image_quality=80)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_image_format='WEBP', export_image_quality=80)
 print("MADE", round(os.path.getsize(OUT) / 1e3), "kB", sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' for p in o.data.polygons), "triangles")
