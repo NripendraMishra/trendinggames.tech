@@ -1,20 +1,35 @@
 // The house: only one of its rooms stands in the scene at a time. Brings a room's files, builds it, and clears the one before away.
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { furnish } from './furnish.js';
 import { createLights } from './lights.js';
 import { createMistress } from './mistress.js';
 import { createStage } from './stage.js';
 
+const FILES_FOR_ONE = 3; // she, the walls of a room, and its things
 const SHARPNESS = 8; // of the pictures on things seen from the side
 
-/** Returns { room, prepare(place), open(place) }. place: one of the rooms in rooms/; room: what stands there now. */
-export async function createHouse(renderer, scene) {
-  const loader = new GLTFLoader();
-  const bring = async (name) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
+/**
+ * first: the place that is opened first. onShare(share) tells how much of all that is needed for it has come, from 0 to 1.
+ * Returns { room, prepare(place), open(place) }. place: one of the rooms in rooms/; room: what stands there now.
+ */
+export async function createHouse(renderer, scene, first, onShare) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // packed by art/shrink_models.mjs
+  const sizes = new Map(); // a file's name: { loaded, total } in bytes
+  const bring = async (name) => (await loader.loadAsync(`./models/${name}.glb`, ({ loaded, total }) => {
+    sizes.set(name, { loaded, total });
+    tellShare();
+  })).scene;
+  let house = null;
   const onTheWay = new Map(); // a room's id: the promise of its files
-  const figure = await bring('mistress');
+  const [figure] = await Promise.all([bring('mistress'), filesOf(first)]);
   sharpen(figure);
-  const house = { room: null, prepare, open };
+  house = { room: null, prepare, open };
+
+  function tellShare() {
+    const sum = (what) => [...sizes.values()].reduce((all, size) => all + size[what], 0);
+    if (!house && sizes.size === FILES_FOR_ONE && sum('total')) onShare(sum('loaded') / sum('total')); // a server may keep the sizes to itself
+  }
 
   function filesOf({ id }) {
     if (!onTheWay.has(id)) {

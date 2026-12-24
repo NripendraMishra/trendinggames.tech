@@ -54,6 +54,11 @@
       .missed :is(strong, span) { display: block; }
       .missed strong { font-weight: normal; color: #ff9d8c; }
       #card em { color: #ff7a66; }
+      #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 26px; padding: 24px; text-align: center; background: #050505; }
+      #loading h1 { margin: 0; font-size: min(84px, 11vw); font-weight: normal; line-height: 1.1; }
+      #loading p { margin: 0; }
+      #loading div { width: 220px; height: 3px; background: rgb(233 220 192 / 0.16); }
+      #loading i { display: block; height: 100%; background: #e2b04a; transform-origin: left; transform: scaleX(0.03); transition: transform 0.3s; }
       [data-phase='black'] canvas { visibility: hidden; }
       :is(body:not([data-phase]), [data-phase='scream'], [data-phase='black']) :is(#clock, #pause, #mistakes, #below) { display: none; }
     </style>
@@ -76,6 +81,7 @@
       <div id="nights"></div>
       <div id="extras"></div>
     </div>
+    <div id="loading"><h1>Something’s Wrong</h1><div><i></i></div></div>
     <div id="turn-phone"><i></i><span id="turn-words"></span></div>
     <script type="module" src="/src/main.js"></script>
   </body>

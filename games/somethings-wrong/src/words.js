@@ -45,6 +45,7 @@ export const WORDS = {
   won: { title: (number) => `Raat ${number} kat gayi`, next: (room) => `Agli raat: ${room}. Waqt thoda kam milega.` },
   wonAll: { title: 'Subah ho gayi', text: 'Aap paanchon raatein kaat gaye.' },
   lost: { title: 'Lost', text: (clock) => `${clock} baje woh kamre mein aa gayi.` },
+  opening: 'Kamra khul raha hai…',
   stuck: { title: 'Kamra nahi khula', text: 'Internet dekh lo, phir koshish karo.', button: 'Phir se koshish karo' },
   changes: {
     door: 'Darwaza khul gaya tha.',

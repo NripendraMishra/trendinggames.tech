@@ -1,5 +1,5 @@
 // The room's light: the bulb on its wire, the moon through the window, and what the walls throw back of both.
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, CubeCamera, HalfFloatType, HemisphereLight, PMREMGenerator, PointLight, Points, PointsMaterial, SpotLight, Vector3, WebGLCubeRenderTarget } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, CubeCamera, HalfFloatType, HemisphereLight, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial, Scene, SpotLight, Vector3, WebGLCubeRenderTarget } from 'three';
 
 const BULB = { colour: 0xffb066, candela: 26 };
 const MOON = { colour: 0x8fb4ff, candela: 420, to: [0.1, 0, 0.4] };
@@ -11,7 +11,7 @@ const HEAD = new Vector3(0, 1.4, 0.9); // where the walls' light is measured
 
 /**
  * room: the scene of a room's walls. Returns { measure(renderer, scene), show(brightness, chill), redrawMoon(), dispose() };
- * measure once, with everything in its place. chill: 0 as ever, 1 the coldest. */
+ * measure once, with everything in its place; show once for every picture. chill: 0 as ever, 1 the coldest. */
 export function createLights(scene, room, moonFrom) {
   const glass = room.getObjectByName('bulb_glass');
   glass.castShadow = false;
@@ -24,6 +24,7 @@ export function createLights(scene, room, moonFrom) {
   bulb.shadow.bias = -0.002;
   bulb.shadow.normalBias = 0.02;
   bulb.shadow.radius = 5;
+  bulb.shadow.autoUpdate = false; // or every drawing of the scene would make it anew, and there are two in a frame
 
   const hook = room.getObjectByName('bulb');
   glass.geometry.computeBoundingBox();
@@ -52,6 +53,7 @@ export function createLights(scene, room, moonFrom) {
   redrawMoon();
 
   const colour = new Color(BULB.colour);
+  let isShadowOld = true;
   const bounce = {}; // burning, dark: what the walls throw back, as render targets
 
   function redrawMoon() {
@@ -64,6 +66,8 @@ export function createLights(scene, room, moonFrom) {
     glass.material.emissive.copy(colour);
     glass.material.emissiveIntensity = 0.02 + 22 * brightness ** 2;
     const isBurning = brightness > 0.02;
+    if (isBurning && isShadowOld) bulb.shadow.needsUpdate = true; // every second time: the bulb swings slowly, and its shadow is a third of the work
+    isShadowOld = !isBurning || !isShadowOld; // things move in the dark
     scene.environment = (isBurning ? bounce.burning : bounce.dark)?.texture ?? null;
     scene.environmentIntensity = isBurning ? BOUNCE.burning * brightness * (1 - CHILL.bounce * chill) : BOUNCE.dark;
   }
@@ -71,6 +75,9 @@ export function createLights(scene, room, moonFrom) {
   /** Two rounds: the second one sees the walls already lit by the first. */
   function measure(renderer, scene) {
     const generator = new PMREMGenerator(renderer);
+    const nothing = generator.fromScene(new Scene()); // walls that throw back no light yet: without any, every material would be made twice
+    bounce.burning = bounce.dark = nothing;
+    makeMaterials(renderer, scene);
     for (const [name, brightness] of [['burning', 1], ['dark', 0]]) {
       for (let round = 0; round < 2; round++) {
         show(brightness);
@@ -81,10 +88,21 @@ export function createLights(scene, room, moonFrom) {
         const before = bounce[name];
         bounce[name] = generator.fromCubemap(target.texture);
         target.dispose();
-        before?.dispose();
+        if (before !== nothing) before.dispose();
       }
     }
+    nothing.dispose();
     generator.dispose();
+  }
+
+  /** All of them at once, which is much quicker than each when it is first seen. */
+  function makeMaterials(renderer, scene) {
+    const target = new WebGLCubeRenderTarget(1, { type: HalfFloatType }); // the kind of picture they are drawn into
+    show(1);
+    renderer.setRenderTarget(target);
+    renderer.compile(scene, new PerspectiveCamera());
+    renderer.setRenderTarget(null);
+    target.dispose();
   }
 
   function dispose() {

@@ -10,6 +10,7 @@ import { createGlow } from './glow.js';
 import { createGrade } from './grade.js';
 import { createHearing, soundsOf } from './heard.js';
 import { createHouse } from './house.js';
+import { createLoading } from './loading.js';
 import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, CUTS, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
@@ -42,10 +43,11 @@ document.body.prepend(renderer.domElement);
 const scene = new Scene();
 scene.background = new Color(0x020203);
 const eyes = createEyes();
-const house = await createHouse(renderer, scene);
 const progress = createProgress(() => localStorage, NIGHTS.length, CUTS);
 const asked = import.meta.env.DEV && new URLSearchParams(location.search).get('night');
 let at = asked ? asked - 1 : progress.next; // the place of the night in NIGHTS
+const loading = createLoading();
+const house = await createHouse(renderer, scene, NIGHTS[at].room, loading.show).catch(loading.fail);
 await house.open(NIGHTS[at].room);
 
 const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
@@ -75,6 +77,7 @@ getReady();
 
 /** Once for every room, before anyone looks. */
 function getReady() {
+  moveHer(MISTAKES); // the most there ever is to draw
   quality.settle(secondsAFrame);
   warmUp();
 }
@@ -84,6 +87,7 @@ function secondsAFrame() {
   const context = renderer.getContext();
   const pixel = new Uint8Array(4);
   const draw = () => {
+    house.room.lights.show(1); // as in the game, the shadows are part of the work
     composer.render();
     context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, pixel); // comes back only when the picture is done
   };
@@ -260,6 +264,7 @@ document.addEventListener('click', ({ target }) => {
 document.addEventListener('visibilitychange', letSoundsRest);
 carePhone(pause);
 setLoudness();
+loading.end();
 cardSounds.load(['menu', 'button', 'right']);
 nightSounds.load(soundsOf(NIGHTS[at].room));
 cards.openMenu(at, progress.won);
@@ -292,4 +297,4 @@ renderer.setAnimationLoop((now) => {
   if (night?.phase !== 'black') composer.render(); // nobody sees it, and the pictures would pile up in the graphics chip
 });
 
-if (import.meta.env.DEV) window.game = { nightSounds, cardSounds, house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; }, get chill() { return chill; } };
+if (import.meta.env.DEV) window.game = { nightSounds, cardSounds, house, eyes, renderer, composer, corners, quality, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; }, get chill() { return chill; } };

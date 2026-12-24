@@ -68,7 +68,7 @@ export function createCards({ onPlay, onResume, onMenu, volumeBar }) {
     return button;
   }
 
-  const openRoom = (at) => open('black', WORDS.night(at + 1), [roomOf(at)]);
+  const openRoom = (at) => open('black', WORDS.night(at + 1), [roomOf(at), WORDS.opening]);
   const openStuck = (at) => open('over', WORDS.stuck.title, [WORDS.stuck.text], [WORDS.stuck.button, () => onPlay(at)], toMenu);
 
   /** The room is hidden: or one could search it for as long as one likes. */

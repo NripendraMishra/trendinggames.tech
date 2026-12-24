@@ -1,5 +1,6 @@
 # Makes the downloaded furniture light enough for the web and puts it into one file, every thing as an object of its own.
 # Usage: blender -b --factory-startup --python props.py -- <room> <folder of fetch_props.py> <folder of make_textures.py>
+# (afterwards: shrink_pictures.py, then shrink_models.mjs)
 # (writes ../public/models/<room>-props.glb; the rooms are in catalogue.py, what we made ourselves in made_<room>.py)
 # A thing on the floor or a table has its origin under its middle; one on a wall has it in the middle of its back.
 # All of them look towards -y here, +z in the game.

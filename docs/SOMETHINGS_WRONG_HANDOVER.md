@@ -1,0 +1,135 @@
+# Something's Wrong: handover (2026-12-24)
+
+Read this first in the new session. It holds what is decided, what is built, where step 8 stands, and what is still open.
+The step-by-step history is in the project memory, file `somethings-wrong`.
+
+## 1. Where we are
+
+| Step | State |
+|---|---|
+| 1 to 6: rooms, play, five nights, save + menu, sounds, horror look + jump scare | passed, committed |
+| 8A: phone screen + touch | passed on the owner's phone, committed (254f46d) |
+| **8B: lighter + faster** | **built and checked, NOT committed, waits for the owner's phone test** |
+| 8C: name + language | not started |
+| 8D: site page | not started |
+| 9: live, then itch.io, then reels | only when the owner says so |
+| 7: normal version "Spot It" | planned only AFTER the horror game is live, in a new session |
+
+Nothing of this game is pushed: `main` is 17 commits ahead of `origin/main`. Nothing of it is on the site yet.
+
+**First thing to do:** ask the owner whether 8B passed on the phone (opens quickly, does not stutter, picture is clear) and which phone it is.
+If yes, commit 8B (list in section 4) together with this file, do not push, and go on with 8C.
+
+## 2. The game in short
+
+A horror game for the browser (Three.js + Vite, folder `games/somethings-wrong`, dev port 5320). One night is one room of an old bungalow.
+
+- Look at the room (10 s before the first cut). The power goes out for 3.5 s. When the light is back, tap what changed, or "Sab theek hai" if nothing did (about 1 cut in 4).
+- 9 power cuts a night. 15 s to find it on night 1, down to 11 s on night 5.
+- Every mistake brings *her*, the dead mistress of the house, one step nearer: window, door, room. The third one is the jump scare and "Lost".
+- Rooms: sitting room, bedroom, kitchen, study, attic. 12 possible changes in each, 60 in all.
+- The noise in the dark is a hint, but not always an honest one.
+- Free, no downloads for the player, progress kept in the browser (`localStorage`, `somethings-wrong:progress`).
+
+## 3. Decisions that stand
+
+- 3D rooms, no CCTV: the power-cut idea is what sets it apart from Anomaly Watch and Seeing Things. Good play on phones is our edge.
+- The horror game goes live first; "Spot It" comes later.
+- Texts are Hinglish for now. The final language is part of 8C.
+- "Indian" or "Hindi" must not be the site's identity.
+- The house, her face, all sounds, the scream and the cold look are passed. Do not change them without asking.
+
+## 4. What 8B did (not committed yet)
+
+| | Before | Now |
+|---|---|---|
+| Download on the first visit | 15.6 MB | 6.4 MB |
+| Menu is there on a 10 Mbit/s line | 19 s | about 8 s |
+| All models | 41 MB | 17 MB |
+| Work for one frame, phone size, on an Intel UHD chip (nights 1 and 5) | 36 and 31 ms | 25 and 22 ms |
+
+All measured on the owner's computer with a simulated phone, not on a real one.
+
+- `art/shrink_pictures.py` + `art/picture_sizes.json`: no picture is larger than a 1920x1080 screen can show.
+- `art/shrink_models.mjs`: joins the parts of a thing, drops triangles nobody can see, packs the numbers (meshopt).
+- `src/house.js`: unpacks the models, brings the first files side by side.
+- `src/lights.js`: the bulb's shadow was made twice a frame, now once every second frame; all materials are made at once.
+- `src/loading.js` (new), `index.html`: name and a filling bar instead of a black screen; "try again" when the line breaks.
+- `src/main.js`: the picture quality is chosen with her in the room, the most there ever is to draw. `src/cards.js`, `src/words.js`: "Kamra khul raha hai…".
+- `art/props.py`: one line of comment.
+
+Checked: all five rooms against the old look (only the weave of cloth differs a little when zoomed in), the scream, all 60 changes tapped on a phone screen,
+all five nights won plus two lost, computer keys and clicks, a broken line, `npm run check`.
+
+**After any new export from Blender** run, in this order, from `games/somethings-wrong`:
+
+```
+python art/shrink_pictures.py
+node art/shrink_models.mjs ~/Downloads/somethings-wrong-tools/meshoptimizer
+```
+
+Both leave files alone that are packed already. The unpacked models are in git at 254f46d.
+
+## 5. Next: 8C, name and language
+
+Ask one question at a time, with a recommendation.
+
+1. **Name.** Keep "Something's Wrong" or change it. An early quick search found no game with exactly this name, but near ones: "What is Wrong" (itch.io), "There's something wrong with..." (Steam).
+   Search again before asking. The name stands in `src/words.js` (`title`) and twice in `index.html` (`<title>` and `#loading h1`).
+2. **Language.** My advice was English, because the site's pages and most visitors are English; the owner has not decided. All words of the game are in `src/words.js`
+   (also `lang` in `index.html`). There are no spoken words, so a change costs 0 credits.
+
+## 6. Then: 8D, the site page
+
+A game needs these places (see how `midnight-wicket`, also horror-only, does it):
+
+- `games/somethings-wrong/index.html`: title, description, canonical, og tags.
+- `scripts/build-site.mjs`: `GAMES`, `HORROR_ONLY`, `INFO`. `scripts/game-info.mjs`: how to play, controls, FAQ.
+- `site/img/<name>.jpg` cover; `site/index.html`, `site/horror-games/index.html`, `site/llms.txt`, `site/previews.js` (moving clip).
+- To check in the finished build: `scripts/info-section.mjs` makes the page scroll, so that the text slides over the game. This game was only tested without it (taps, full screen, cards that scroll on small phones).
+
+Show title, description and cover before building them in. Commit before the site build: the sitemap takes its dates from git.
+Going live (step 9): the exact steps are in the project memory, file `trendinggames-commit-push-deploy`.
+
+## 7. How to run and test
+
+```
+cd games/somethings-wrong
+npx vite --port 5320 --strictPort                      # the dev server; ?night=1..5 starts at that night (dev only)
+npm run check                                          # the rules and the bots
+npx vite build --outDir <temporary folder>
+npx vite preview --outDir <that folder> --host <Wi-Fi address> --port 5200 --strictPort      # for the phone
+```
+
+The servers of the old session end with it. Vite allows one preview per project at a time. Look the Wi-Fi address up again, it changes (last: 192.168.1.6).
+
+Test scripts are in `~/Downloads/somethings-wrong-tools/tools` (outside the repository). They start a headless Edge and need the dev server on 5320. Run at most two at a time:
+
+| Script | What it does |
+|---|---|
+| `phoneB.mjs <night> [w h]` | taps all 12 changes of a room on a phone screen |
+| `flow8.mjs <night> W,L,W` | plays nights by itself, winning or losing; longest frames |
+| `ab.mjs <out folder> <night> [her]`, then `abcmp.py <old> <new>` | still pictures and how much they differ; with `OLD=1` it shows the old models |
+| `load8.mjs <address> <Mbit/s>` | the first visit over a slow line |
+| `parts8.mjs`, `cost8.mjs`, `prof8.mjs <night>` | what a frame costs, and where loading time goes |
+| `deskE.mjs`, `tablet.mjs`, `scareP.mjs` | computer keys and clicks, tablets, the scream |
+
+Pictures shown to the owner: `~/Downloads/somethings-wrong-face`. Raw sounds: `~/Downloads/somethings-wrong-sounds` (must stay out of the repository).
+
+## 8. Good to know
+
+- Adding a light, or changing the picture quality, while playing stops the picture for a moment: every material is made anew.
+- Do not draw while the canvas is hidden; the pictures pile up in the graphics chip.
+- Listeners for clicks on card buttons must use capture: the button leaves the card when it is pressed.
+- Doors that open are `leaves` in `src/rooms/*.js`; `shrink_models.mjs` reads them there and keeps them apart.
+- Not known from a real phone yet: speed after 8B, iPhone (no full screen there), and "the screen stays on" (needs https, so only on the live site).
+
+## 9. The owner's rules that matter most here
+
+The full list is in the global `CLAUDE.md` and in the project memory.
+
+- Simple Hinglish in chat. Show "Samjha / Unclear / Plan", one question at a time, one step at a time, wait for "pass".
+- **Before any paid call: the exact estimate and what is left, then wait for a yes. Every retake needs its own yes.** 8C and 8D are planned at 0 credits.
+- Commit a step once it has passed. Never push or go live unless told so in that message.
+- Always show the list of steps: done ones struck through, the current one marked.
+- Claude in Chrome stays off; ask first.
