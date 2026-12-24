@@ -39,7 +39,7 @@ export const WORDS = {
   missed: 'Galat, kuch badla tha.',
   late: 'Waqt khatam.',
   nothing: 'Kuch nahi badla tha.',
-  found: (found, all) => `${all} mein se ${found} baar sahi pakda.`,
+  result: { found: 'sahi pakde', mistakes: 'galti', lost: 'baar haare', missed: 'Is raat yahan chook hui:', nothing: 'Kuch nahi badla tha, sab theek tha.' },
   won: { title: (number) => `Raat ${number} kat gayi`, next: (room) => `Agli raat: ${room}. Waqt thoda kam milega.` },
   wonAll: { title: 'Subah ho gayi', text: 'Aap paanchon raatein kaat gaye.' },
   lost: { title: 'Lost', text: (clock) => `${clock} baje woh kamre mein aa gayi.` },

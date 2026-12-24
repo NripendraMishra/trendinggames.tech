@@ -1,6 +1,6 @@
 // The cards that lie over the picture while no night is being played: the menu, the rules, the pause, and the end of a night.
-import { CUTS } from './night.js';
 import { isLast, nightAfter, NIGHTS } from './nights.js';
+import { missedIn, resultOfAll, resultOfNight } from './result.js';
 import { clockAt, WORDS } from './words.js';
 
 const byId = (id) => document.getElementById(id);
@@ -14,19 +14,26 @@ function createButton(text, act) {
   return button;
 }
 
+function createLine(html) {
+  const line = document.createElement('p');
+  line.innerHTML = html;
+  return line;
+}
+
 /** at, everywhere: the place of the night in NIGHTS. What the buttons do: onPlay(at), onResume(), onMenu(). */
 export function createCards({ onPlay, onResume, onMenu }) {
   const [card, title, text, choices, nights] = ['card', 'card-title', 'card-text', 'choices', 'nights'].map(byId);
   const toMenu = [WORDS.menu, onMenu];
 
   /**
-   * look: 'over' lets the room show through, 'black' hides it, 'menu' is for the first card. buttons: [words, act], the
+   * look: 'over' lets the room show through, 'black' hides it, 'menu' is for the first card. lines: words, or
+   * things made already. buttons: [words, act], the
    * main one first.
    */
   function open(look, heading, lines, ...buttons) {
     card.className = look;
     title.textContent = heading;
-    text.innerHTML = lines.map((line) => `<p>${line}</p>`).join('');
+    text.replaceChildren(...lines.map((line) => (typeof line === 'string' ? createLine(line) : line)));
     choices.replaceChildren(...buttons.map(([words, act]) => createButton(words, act)));
     nights.replaceChildren();
     card.hidden = false;
@@ -64,14 +71,14 @@ export function createCards({ onPlay, onResume, onMenu }) {
   /** The room is hidden: or one could search it for as long as one likes. */
   const openPause = (night, at) => open('black', WORDS.paused.title, [`${WORDS.night(at + 1)} · ${clockAt(night.minutes)}`, WORDS.paused.text], [WORDS.paused.button, onResume], toMenu);
 
-  /** night: one that is over. */
-  function openEnd(night, at) {
-    const found = WORDS.found(night.found, CUTS);
+  /** night: one that is over. progress: with this night in it. */
+  function openEnd(night, at, progress) {
     const next = nightAfter(at, night.phase);
+    const result = resultOfNight(night);
     const play = (words) => [words, () => onPlay(next)];
-    if (night.phase === 'lost') open('over', WORDS.lost.title, [WORDS.lost.text(clockAt(night.minutes))], play(WORDS.again(next + 1)), toMenu);
-    else if (isLast(at)) open('over', WORDS.wonAll.title, [WORDS.wonAll.text, found], play(WORDS.anew), toMenu);
-    else open('over', WORDS.won.title(at + 1), [found, WORDS.won.next(roomOf(next))], play(WORDS.start(next + 1)), toMenu);
+    if (night.phase === 'lost') open('over', WORDS.lost.title, [WORDS.lost.text(clockAt(night.minutes)), ...result], play(WORDS.again(next + 1)), toMenu);
+    else if (isLast(at)) open('over', WORDS.wonAll.title, [WORDS.wonAll.text, ...resultOfAll(progress), ...missedIn(night)], play(WORDS.anew), toMenu);
+    else open('over', WORDS.won.title(at + 1), [...result, WORDS.won.next(roomOf(next))], play(WORDS.start(next + 1)), toMenu);
   }
 
   return {

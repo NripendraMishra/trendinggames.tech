@@ -42,6 +42,12 @@
       #card[hidden], #card :empty { display: none; }
       #card h1 { margin: 0; font-size: 52px; font-weight: normal; line-height: 1.1; }
       #card p { margin: 0 0 8px; max-width: 34em; }
+      .figures { display: flex; justify-content: center; gap: 48px; margin: 4px 0 18px; }
+      .figures b { display: block; font-size: 40px; font-weight: normal; line-height: 1.15; }
+      .figures.small { gap: 30px; font-size: 15px; opacity: 0.8; }
+      .figures.small b { font-size: 21px; }
+      .missed :is(strong, span) { display: block; }
+      .missed strong { font-weight: normal; color: #ff9d8c; }
       #card em { color: #ff7a66; }
       body:not([data-phase]) :is(#clock, #pause, #mistakes, #below) { display: none; }
     </style>

@@ -9,7 +9,7 @@ import { createEyes } from './eyes.js';
 import { createGlow } from './glow.js';
 import { createHouse } from './house.js';
 import { DOOR_WITH_HER } from './mistress.js';
-import { createNight, MISTAKES } from './night.js';
+import { createNight, CUTS, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
 import { createPower } from './power.js';
 import { createProgress } from './progress.js';
@@ -32,7 +32,7 @@ const scene = new Scene();
 scene.background = new Color(0x020203);
 const eyes = createEyes();
 const house = await createHouse(renderer, scene);
-const progress = createProgress(() => localStorage, NIGHTS.length);
+const progress = createProgress(() => localStorage, NIGHTS.length, CUTS);
 const asked = import.meta.env.DEV && new URLSearchParams(location.search).get('night');
 let at = asked ? asked - 1 : progress.next; // the place of the night in NIGHTS
 await house.open(NIGHTS[at].room);
@@ -167,8 +167,9 @@ function follow(night, before) {
   if (before === 'answer') glow.stop();
   if (night.phase === 'answer' && night.change) glow.start(night.change.things.map((name) => house.room.stage.things.get(name)), night.verdict === 'right' ? 'right' : 'missed');
   if (night.phase !== 'won' && night.phase !== 'lost') return;
-  if (night.phase === 'won') progress.win(at);
-  cards.openEnd(night, at);
+  if (night.phase === 'won') progress.win(at, night.found);
+  else progress.lose(at);
+  cards.openEnd(night, at, progress);
   house.prepare(NIGHTS[nightAfter(at, night.phase)].room);
 }
 

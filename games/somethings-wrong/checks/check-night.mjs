@@ -85,6 +85,7 @@ function play({ room: { things, leaves, changes }, search, hiding }, bot, seed) 
     if (seconds - plan.since >= plan.wait) plan.act();
   }
   assert.equal(night.phase === 'lost', night.mistakes === MISTAKES);
+  assert.equal(night.found + night.missed.length, night.cut, 'every cut is either found or missed');
   assert.equal(darks, night.cut + (night.phase === 'lost' ? 1 : 0));
   if (night.phase === 'won') assert.equal(night.minutes, 360, 'the morning is at 6');
   return night.phase === 'won';

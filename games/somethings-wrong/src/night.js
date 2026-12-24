@@ -38,14 +38,16 @@ export function planNight(changes, hiding, random) {
 
 /**
  * changes: [{ id, level, things: [names] }]. search: seconds to find one, hiding: see drawn. onDark(change or null, mistakes) is called as each dark begins: the moment to
- * change the room and to move her. Returns the night, with phase: look, cut, search, answer, caught, lost or won.
+ * change the room and to move her. Returns the night, with phase: look, cut, search, answer, caught, lost or won;
+ * missed: what had changed at each mistake, or null.
  */
 export function createNight({ power, changes, search, hiding, onDark, random = Math.random }) {
   const plan = planNight(changes, hiding, random);
   let left = LOOK; // seconds of this phase
   let isRoomChanged = false; // in this dark
-  const night = { phase: 'look', cut: 0, mistakes: 0, found: 0, change: null, verdict: null, step, point, sayFine };
+  const night = { phase: 'look', cut: 0, found: 0, missed: [], change: null, verdict: null, step, point, sayFine };
   Object.defineProperties(night, {
+    mistakes: { get: () => night.missed.length },
     searchLeft: { get: () => (night.phase === 'search' ? left / search : 0) }, // 1 to 0
     minutes: { get: () => (night.phase === 'won' ? CUTS + 1 : night.cut) * MINUTES_A_CUT }, // since midnight
   });
@@ -76,7 +78,7 @@ export function createNight({ power, changes, search, hiding, onDark, random = M
   function answer(verdict) {
     night.verdict = verdict;
     if (verdict === 'right') night.found += 1;
-    else night.mistakes += 1;
+    else night.missed.push(night.change);
     enter('answer', verdict === 'right' ? RIGHT : WRONG);
   }
 
