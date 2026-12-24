@@ -1,11 +1,14 @@
 // The player's eyes: they stand still at the front of the room, but breathe and drift a little, so that near things
-// slide past far ones. Eye level and a normal lens; a low, wide screen sees more to the sides, a tall one less.
+// slide past far ones. Eye level and a normal lens. What can change must be seen on every screen: a tablet sees more above and
+// below than a 16:9 screen, never less to the sides.
 import { Box3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
 
 const STAND = new Vector3(0, 1.55, 3.95);
 const LOOK_AT = new Vector3(0, 1.3, -1.2);
-const HEIGHT_OF_VIEW = 44; // degrees, up to a 16:9 screen
-const WIDEST = 74; // degrees, sideways: a wider screen cuts above and below instead
+const HEIGHT_OF_VIEW = 44; // degrees, on a 16:9 screen
+const NARROWEST = 71.3; // degrees, sideways: as wide as on a 16:9 screen; a squarer one sees more above and below instead
+const WIDEST = 78; // degrees, sideways: a wider screen cuts above and below instead
+const TALLEST = 62; // degrees: an upright window would see the room as through a fisheye
 const DRIFT = { sideways: 0.07, forward: 0.05, seconds: 17 };
 const JOLT = { size: 0.045, gone: 0.35, sideways: 31, up: 23 }; // of the head when she is upon us: radians, seconds until it is nearly over, and how fast
 const BREATH = { up: 0.007, tilt: 0.0022, seconds: 4.2 };
@@ -17,8 +20,8 @@ export function createEyes() {
 
   function resize(aspect) {
     camera.aspect = aspect;
-    const tallest = 2 * Math.atan(Math.tan(MathUtils.degToRad(WIDEST / 2)) / aspect);
-    camera.fov = Math.min(HEIGHT_OF_VIEW, MathUtils.radToDeg(tallest));
+    const heightFor = (sideways) => MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(sideways / 2)) / aspect));
+    camera.fov = Math.min(MathUtils.clamp(HEIGHT_OF_VIEW, heightFor(NARROWEST), heightFor(WIDEST)), TALLEST);
     camera.updateProjectionMatrix();
   }
 

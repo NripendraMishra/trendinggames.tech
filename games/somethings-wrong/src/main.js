@@ -13,11 +13,13 @@ import { createHouse } from './house.js';
 import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, CUTS, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
+import { carePhone, isUpright, putUpTurnSign } from './phone.js';
 import { createPower } from './power.js';
 import { createProgress } from './progress.js';
 import { createQuality } from './quality.js';
 import { createScreen } from './screen.js';
 import { createSounds } from './sounds.js';
+import { listenForTaps } from './taps.js';
 import { createVolume } from './volume.js';
 import { createVolumeBar } from './volume-bar.js';
 
@@ -26,8 +28,10 @@ const FRAMES_TO_TIME = 4;
 const TIME_TO_READ = 1800; // milliseconds: which night it is, and in which room
 const SIDE = 0.8; // how far to the left or right a thing at the edge of the picture is heard: 1 is only in one ear
 const MUSIC = { comes: 6, goes: 0.8 }; // seconds, of the menu's
+const ROUND = [0.5, 1].flatMap((far) => Array.from({ length: 8 }, (_, i) => [far * Math.cos((i * Math.PI) / 4), far * Math.sin((i * Math.PI) / 4)])); // the points a finger covers, from the middle outwards
 const LONGEST_STEP = 0.1; // seconds: a tab that slept goes on where it was
 
+putUpTurnSign();
 const renderer = new WebGLRenderer({ powerPreference: 'high-performance' });
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
@@ -146,6 +150,7 @@ async function play(place) {
   night = createNight({ power, changes: room.changes, search, hiding, onDark: changeRoom });
   hearing = createHearing({ night, power, room, search });
   cards.close();
+  if (isUpright()) pause();
 }
 
 /** The room is as it was before anything happened, and its light is on. */
@@ -230,9 +235,11 @@ function follow(night, before) {
   house.prepare(NIGHTS[nightAfter(at, night.phase)].room);
 }
 
-renderer.domElement.addEventListener('pointerdown', (event) => {
+listenForTaps(renderer.domElement, ({ x, y, reach }) => {
   if (night?.phase !== 'search') return;
-  const name = house.room.stage.lookAt({ x: (event.clientX / innerWidth) * 2 - 1, y: 1 - (event.clientY / innerHeight) * 2 }, eyes.camera);
+  const round = reach ? ROUND.map(([right, down]) => [x + right * reach, y + down * reach]) : [];
+  const points = [[x, y], ...round].map(([right, down]) => ({ x: (right / innerWidth) * 2 - 1, y: 1 - (down / innerHeight) * 2 }));
+  const name = house.room.stage.lookAt(points, eyes.camera);
   if (name) night.point(name); // a bare wall is no answer
 });
 addEventListener('keydown', (event) => {
@@ -251,6 +258,7 @@ document.addEventListener('click', ({ target }) => {
   if (target.closest('button')) cardSounds.play('button');
 }, true);
 document.addEventListener('visibilitychange', letSoundsRest);
+carePhone(pause);
 setLoudness();
 cardSounds.load(['menu', 'button', 'right']);
 nightSounds.load(soundsOf(NIGHTS[at].room));

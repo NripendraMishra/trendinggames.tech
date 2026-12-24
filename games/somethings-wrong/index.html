@@ -10,6 +10,7 @@
       body { font: 18px/1.45 Georgia, serif; color: #e9dcc0; }
       canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
       [data-phase='search'] canvas { cursor: pointer; }
+      kbd { font: inherit; }
       button { padding: 13px 26px; font: inherit; line-height: 1.2; color: inherit; background: rgb(12 10 8 / 0.78); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; transition: opacity 0.2s; }
       button:hover, button:focus-visible { background: rgb(58 44 26 / 0.92); outline: none; }
       #edges { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.62) 100%); }
@@ -28,7 +29,7 @@
       #bar { height: 100%; background: #e2b04a; transform-origin: left; transform: scaleX(0); }
       #fine { pointer-events: auto; }
       #fine:disabled, body:not([data-phase='search']) #time { opacity: 0; pointer-events: none; }
-      #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.8); }
+      #card { position: fixed; inset: 0; overflow-y: auto; display: grid; place-content: safe center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.8); }
       #card.black { background: #030304; }
       #card.menu { background: radial-gradient(ellipse at center, rgb(3 3 4 / 0.82) 10%, rgb(3 3 4 / 0.45) 90%); }
       #card.menu h1 { font-size: 84px; text-shadow: 0 4px 30px #000; }
@@ -56,6 +57,7 @@
       [data-phase='black'] canvas { visibility: hidden; }
       :is(body:not([data-phase]), [data-phase='scream'], [data-phase='black']) :is(#clock, #pause, #mistakes, #below) { display: none; }
     </style>
+    <link rel="stylesheet" href="/src/phone.css" />
   </head>
   <body>
     <div id="edges"></div>
@@ -74,6 +76,7 @@
       <div id="nights"></div>
       <div id="extras"></div>
     </div>
+    <div id="turn-phone"><i></i><span id="turn-words"></span></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

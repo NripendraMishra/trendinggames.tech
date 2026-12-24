@@ -15,7 +15,7 @@ export function createScreen({ onFine, onPause }) {
   mistakes.append(...Array.from({ length: MISTAKES }, () => document.createElement('i')));
   fine.textContent = WORDS.fine;
   fine.addEventListener('click', onFine);
-  pause.textContent = WORDS.pause;
+  pause.innerHTML = WORDS.pause;
   pause.addEventListener('click', onPause);
 
   /** at: the place of the night in NIGHTS. */

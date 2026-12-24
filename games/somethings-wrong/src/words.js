@@ -1,4 +1,4 @@
-// Every word the player reads.
+// Every word the player reads. <kbd>: only for those who have keys.
 
 /** minutes: since midnight. */
 export function clockAt(minutes) {
@@ -7,6 +7,7 @@ export function clockAt(minutes) {
 }
 
 export const WORDS = {
+  turn: 'Phone ko aada ghumao',
   title: 'Something’s Wrong',
   menu: 'Menu',
   back: 'Wapas',
@@ -15,14 +16,14 @@ export const WORDS = {
     button: 'Kaise khelna hai',
     lines: [
       'Kamra dhyan se dekho aur yaad karo.',
-      'Bijli jaayegi. Wapas aane par jo badla ho, us par click karo.',
-      'Kuch na badla ho to “Sab theek hai” dabao, ya Space.',
+      'Bijli jaayegi. Wapas aane par jo badla ho, use dabao.',
+      'Kuch na badla ho to “Sab theek hai” dabao<kbd>, ya Space</kbd>.',
       'Har galti par <em>woh</em> ek kadam paas aati hai. Teesri galti aakhri hai.',
-      'Beech mein rukna ho to Esc dabao.',
+      'Beech mein rukna ho to “Ruko” dabao<kbd>, ya Esc</kbd>.',
     ],
   },
   sound: { name: 'Awaaz', on: 'Awaaz: chalu', off: 'Awaaz: band' },
-  pause: 'Ruko (Esc)',
+  pause: 'Ruko<kbd> (Esc)</kbd>',
   paused: { title: 'Khel ruka hua hai', text: 'Menu par gaye to yeh raat shuru se khelni hogi.', button: 'Wapas khelo' },
   rooms: { 'sitting-room': 'Baithak', bedroom: 'Sone ka kamra', kitchen: 'Rasoi', study: 'Padhne ka kamra', attic: 'Atari' },
   night: (number) => `Raat ${number}`,

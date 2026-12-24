@@ -58,9 +58,25 @@ export function createStage(room, scene) {
     for (const [name, place] of home) put(things.get(name), place);
   }
 
-  /** screen: { x, y } from -1 to 1. Returns the name of the thing there, or null for a bare wall or the floor. */
-  function lookAt(screen, camera) {
-    raycaster.setFromCamera(screen, camera);
+  /**
+   * points: { x, y } from -1 to 1; first the one pointed at, then those a finger covers round it. Returns the name of the
+   * thing at the first, or null for a bare wall or the floor; but where the finger also meets what changed, that was meant.
+   */
+  function lookAt([middle, ...round], camera) {
+    const isChanged = (name) => spots.some((spot) => spot.name === name);
+    const meant = nameAt(middle, camera);
+    if (isChanged(meant)) return meant;
+    return round.filter((point) => isNearSpot(point, camera)).map((point) => nameAt(point, camera)).find(isChanged) ?? meant;
+  }
+
+  /** Quick to tell, unlike what stands in front. */
+  function isNearSpot(point, camera) {
+    raycaster.setFromCamera(point, camera);
+    return spots.some((spot) => distanceTo(spot) < Infinity);
+  }
+
+  function nameAt(point, camera) {
+    raycaster.setFromCamera(point, camera);
     const [hit] = raycaster.intersectObjects([...things.values()].filter(isShown), true);
     let name = null;
     for (let part = hit?.object; part && !name; part = part.parent) if (things.get(part.name) === part) name = part.name;
