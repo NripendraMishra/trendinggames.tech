@@ -7,10 +7,8 @@
 //   things change places; if one is gone, it takes the place of the other), open (degrees, for a leaf).
 // leaves: doors that turn on a hinge, and which way they open: 1 or -1.
 // moonFrom: where the moon stands, outside the window. herPlaces: hers after one, two and three mistakes.
-import { ATTIC } from './attic.js';
-import { BEDROOM } from './bedroom.js';
-import { KITCHEN } from './kitchen.js';
-import { SITTING_ROOM } from './sitting-room.js';
-import { STUDY } from './study.js';
-
-export const ROOMS = [SITTING_ROOM, BEDROOM, KITCHEN, STUDY, ATTIC];
+export { ATTIC } from './attic.js';
+export { BEDROOM } from './bedroom.js';
+export { KITCHEN } from './kitchen.js';
+export { SITTING_ROOM } from './sitting-room.js';
+export { STUDY } from './study.js';

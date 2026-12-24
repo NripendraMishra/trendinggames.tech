@@ -24,6 +24,7 @@ export function furnish(list, props) {
       if (!part.isMesh) return;
       const isGlass = /glass/i.test(part.material.name);
       if (isGlass) part.material = GLASS;
+      else if (part.material.transmission) part.material.transmission = 0; // the lantern's: it would have the whole room drawn twice a frame
       part.castShadow = part.receiveShadow = !isGlass;
     });
     furniture.add(thing);

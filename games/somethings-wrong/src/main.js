@@ -1,24 +1,22 @@
 // Puts the game together: the picture, the night's rules, and what the player does.
 import { ACESFilmicToneMapping, Color, HalfFloatType, PCFShadowMap, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { createEyes } from './eyes.js';
-import { furnish } from './furnish.js';
 import { createGlow } from './glow.js';
-import { createLights } from './lights.js';
-import { createMistress, DOOR_WITH_HER } from './mistress.js';
+import { createHouse } from './house.js';
+import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, MISTAKES } from './night.js';
+import { nightAfter, NIGHTS } from './nights.js';
 import { createPower } from './power.js';
 import { createQuality } from './quality.js';
-import { ROOMS } from './rooms/index.js';
 import { createScreen } from './screen.js';
-import { createStage } from './stage.js';
 
 const SWING = { tilt: 0.022, seconds: 3.1 }; // of the bulb: radians
 const FRAMES_TO_TIME = 4;
+const TIME_TO_READ = 1800; // milliseconds: which night it is, and in which room
 const LONGEST_STEP = 0.1; // seconds: a tab that slept goes on where it was
 
 const renderer = new WebGLRenderer({ powerPreference: 'high-performance' });
@@ -28,31 +26,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 document.body.prepend(renderer.domElement);
 
-const place = ROOMS[(new URLSearchParams(location.search).get('night') ?? 1) - 1] ?? ROOMS[0]; // until the nights follow each other
-const loader = new GLTFLoader();
-const [room, props, figure] = (await Promise.all([place.id, `${place.id}-props`, 'mistress'].map((name) => loader.loadAsync(`./models/${name}.glb`)))).map((file) => file.scene);
-
 const scene = new Scene();
 scene.background = new Color(0x020203);
-scene.add(room, furnish(place.things, props), figure);
-for (const leaf of Object.keys(place.leaves)) scene.getObjectByName(leaf).traverse((part) => {
-  if (part.isMesh) part.material = part.material.clone(); // or the wood round it would shine with it
-});
-scene.updateMatrixWorld(true);
-room.traverse((part) => {
-  if (part.isMesh) part.castShadow = part.receiveShadow = true;
-});
-scene.traverse((thing) => {
-  if (!thing.isMesh) return;
-  for (const map of [thing.material.map, thing.material.normalMap]) if (map) map.anisotropy = 8;
-});
-room.getObjectByName('garden').castShadow = false; // the moon stands behind this picture of the garden
-
-const mistress = createMistress(figure, place.herPlaces);
-const lights = createLights(scene, room, place.moonFrom);
-lights.measure(renderer, scene);
 const eyes = createEyes();
-const bulb = room.getObjectByName('bulb');
+const house = await createHouse(renderer, scene);
+let at = import.meta.env.DEV ? (new URLSearchParams(location.search).get('night') ?? 1) - 1 : 0; // the place of the night in NIGHTS
+await house.open(NIGHTS[at].room);
 
 const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
 const corners = new GTAOPass(scene, eyes.camera, 1, 1);
@@ -75,8 +54,13 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
-quality.settle(secondsAFrame);
-warmUp();
+getReady();
+
+/** Once for every room, before anyone looks. */
+function getReady() {
+  quality.settle(secondsAFrame);
+  warmUp();
+}
 
 /** Draws a few frames right now and waits for each of them. */
 function secondsAFrame() {
@@ -92,8 +76,9 @@ function secondsAFrame() {
   return (performance.now() - start) / 1000 / FRAMES_TO_TIME;
 }
 
-/** Draws her once before anyone looks: the first picture with something new in it takes most of a second. */
+/** Draws her once: the first picture with something new in it takes most of a second. */
 function warmUp() {
+  const { mistress, lights } = house.room;
   mistress.standAt(MISTAKES);
   lights.redrawMoon();
   for (const brightness of [0, 1]) {
@@ -104,21 +89,44 @@ function warmUp() {
   lights.redrawMoon();
 }
 
-const stage = createStage(place, scene);
 const glow = createGlow();
-const screen = createScreen({ onStart: startNight, onFine: () => night?.sayFine() });
+const screen = createScreen({ onStart: goOn, onFine: () => night?.sayFine() });
 let power = createPower();
 let night = null;
 
+/** From a card into the next night, or into the same one again. */
+async function goOn() {
+  if (night) at = nightAfter(at, night.phase);
+  night = null;
+  const { room } = NIGHTS[at];
+  if (house.room.place !== room) {
+    screen.openRoom(at);
+    house.prepare(room);
+    await new Promise((done) => setTimeout(done, TIME_TO_READ)); // first: building stops the picture, and the card must be on it
+    try {
+      await house.open(room);
+    } catch (error) {
+      console.error(error);
+      screen.openStuck();
+      return;
+    }
+    getReady();
+  }
+  startNight();
+  screen.closeCard();
+}
+
 function startNight() {
-  stage.reset();
-  mistress.standAt(0);
-  lights.redrawMoon();
+  const { room, search, hiding } = NIGHTS[at];
+  house.room.stage.reset();
+  house.room.mistress.standAt(0);
+  house.room.lights.redrawMoon();
   power = createPower();
-  night = createNight({ power, changes: place.changes, onDark: changeRoom });
+  night = createNight({ power, changes: room.changes, search, hiding, onDark: changeRoom });
 }
 
 function changeRoom(change, mistakes) {
+  const { stage, mistress, lights } = house.room;
   stage.apply(change);
   if (mistakes === MISTAKES - 1) stage.open('door', DOOR_WITH_HER);
   mistress.standAt(mistakes);
@@ -128,16 +136,18 @@ function changeRoom(change, mistakes) {
 function follow(night, before) {
   if (night.phase === before) return;
   if (before === 'answer') glow.stop();
-  if (night.phase === 'answer' && night.change) glow.start(night.change.things.map((name) => stage.things.get(name)), night.verdict === 'right' ? 'right' : 'missed');
-  if (night.phase === 'won' || night.phase === 'lost') screen.openCard(night);
+  if (night.phase === 'answer' && night.change) glow.start(night.change.things.map((name) => house.room.stage.things.get(name)), night.verdict === 'right' ? 'right' : 'missed');
+  if (night.phase !== 'won' && night.phase !== 'lost') return;
+  screen.openEnd(night, at);
+  house.prepare(NIGHTS[nightAfter(at, night.phase)].room);
 }
 
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (night?.phase !== 'search') return;
-  const name = stage.lookAt({ x: (event.clientX / innerWidth) * 2 - 1, y: 1 - (event.clientY / innerHeight) * 2 }, eyes.camera);
+  const name = house.room.stage.lookAt({ x: (event.clientX / innerWidth) * 2 - 1, y: 1 - (event.clientY / innerHeight) * 2 }, eyes.camera);
   if (name) night.point(name); // a bare wall is no answer
 });
-screen.openCard(null);
+screen.openRules(at);
 
 let last = performance.now();
 let seconds = 0;
@@ -151,14 +161,14 @@ renderer.setAnimationLoop((now) => {
     night.step(dt);
     follow(night, phase);
     phase = night.phase;
-    screen.show(night);
+    screen.show(night, at);
   }
   glow.step(dt);
-  lights.show(power.brightness);
+  house.room.lights.show(power.brightness);
   const swing = (seconds * 2 * Math.PI) / SWING.seconds;
-  bulb.rotation.set(SWING.tilt * Math.sin(swing), 0, SWING.tilt * 0.7 * Math.sin(swing * 0.83 + 1));
+  house.room.bulb.rotation.set(SWING.tilt * Math.sin(swing), 0, SWING.tilt * 0.7 * Math.sin(swing * 0.83 + 1));
   eyes.step(seconds);
   composer.render();
 });
 
-if (import.meta.env.DEV) window.game = { stage, mistress, lights, eyes, changeRoom, changes: place.changes, get night() { return night; }, get power() { return power; } };
+if (import.meta.env.DEV) window.game = { house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; } };

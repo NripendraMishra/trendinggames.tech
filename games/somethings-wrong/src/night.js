@@ -2,7 +2,6 @@
 // The rules only: no picture, no clicks.
 export const CUTS = 9;
 export const MISTAKES = 3;
-export const SEARCH = 15; // seconds
 const LOOK = 10; // seconds before the first cut
 const RIGHT = 1.8; // seconds to enjoy a right answer
 const WRONG = 3.4; // seconds to see what it was
@@ -18,30 +17,36 @@ function shuffled(list, random) {
   return rest;
 }
 
+/** hiding: how much oftener a change comes than one of the level below; at 1 all come equally often. */
+function drawn(changes, hiding, random) {
+  const turns = new Map(changes.map((change) => [change, -Math.log(random()) / hiding ** change.level]));
+  return [...changes].sort((a, b) => turns.get(a) - turns.get(b));
+}
+
 /** What every cut brings: a change, or null when nothing changes. Never null at the first cut nor twice running. */
-export function planNight(changes, random) {
+export function planNight(changes, hiding, random) {
   const empty = new Set();
   const howMany = random() < 0.5 ? 2 : 3;
   for (const at of shuffled(Array.from({ length: CUTS - 1 }, (_, i) => i + 1), random)) {
     if (empty.size < howMany && !empty.has(at - 1) && !empty.has(at + 1)) empty.add(at);
   }
-  const mixed = shuffled(changes, random);
+  const mixed = drawn(changes, hiding, random);
   const used = mixed.slice(0, CUTS - empty.size).sort((a, b) => a.level - b.level); // it gets harder towards the morning
   const cuts = Array.from({ length: CUTS }, (_, at) => (empty.has(at) ? null : used.shift()));
   return { cuts, spare: mixed[CUTS - empty.size] };
 }
 
 /**
- * changes: [{ id, level, things: [names] }]. onDark(change or null, mistakes) is called as each dark begins: the moment to
+ * changes: [{ id, level, things: [names] }]. search: seconds to find one, hiding: see drawn. onDark(change or null, mistakes) is called as each dark begins: the moment to
  * change the room and to move her. Returns the night, with phase: look, cut, search, answer, caught, lost or won.
  */
-export function createNight({ power, changes, onDark, random = Math.random }) {
-  const plan = planNight(changes, random);
+export function createNight({ power, changes, search, hiding, onDark, random = Math.random }) {
+  const plan = planNight(changes, hiding, random);
   let left = LOOK; // seconds of this phase
   let isRoomChanged = false; // in this dark
   const night = { phase: 'look', cut: 0, mistakes: 0, found: 0, change: null, verdict: null, step, point, sayFine };
   Object.defineProperties(night, {
-    searchLeft: { get: () => (night.phase === 'search' ? left / SEARCH : 0) }, // 1 to 0
+    searchLeft: { get: () => (night.phase === 'search' ? left / search : 0) }, // 1 to 0
     minutes: { get: () => (night.phase === 'won' ? CUTS + 1 : night.cut) * MINUTES_A_CUT }, // since midnight
   });
 
@@ -91,7 +96,7 @@ export function createNight({ power, changes, onDark, random = Math.random }) {
       if (!power.isBurning && !power.isDark) return;
       if (!isRoomChanged) changeRoom();
       if (!power.isBurning) return;
-      if (night.mistakes < MISTAKES) enter('search', SEARCH);
+      if (night.mistakes < MISTAKES) enter('search', search);
       else enter('caught', CAUGHT);
     } else if (left > 0) return;
     else if (night.phase === 'look') cutPower();

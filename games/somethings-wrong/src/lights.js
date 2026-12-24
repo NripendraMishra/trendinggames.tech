@@ -8,7 +8,9 @@ const NIGHT = { sky: 0x31456e, ground: 0x0a0d16, strength: 0.95 }; // so that th
 const HALO = { size: 0.95, strength: 0.42 };
 const HEAD = new Vector3(0, 1.4, 0.9); // where the walls' light is measured
 
-/** room: the scene of a room's walls. Returns { measure(renderer, scene), show(brightness), redrawMoon() }; measure once, with everything in its place. */
+/**
+ * room: the scene of a room's walls. Returns { measure(renderer, scene), show(brightness), redrawMoon(), dispose() };
+ * measure once, with everything in its place. */
 export function createLights(scene, room, moonFrom) {
   const glass = room.getObjectByName('bulb_glass');
   glass.castShadow = false;
@@ -49,7 +51,7 @@ export function createLights(scene, room, moonFrom) {
   redrawMoon();
 
   const colour = new Color(BULB.colour);
-  const bounce = {};
+  const bounce = {}; // burning, dark: what the walls throw back, as render targets
 
   function redrawMoon() {
     moon.shadow.needsUpdate = true;
@@ -61,7 +63,7 @@ export function createLights(scene, room, moonFrom) {
     glass.material.emissive.copy(colour);
     glass.material.emissiveIntensity = 0.02 + 22 * brightness ** 2;
     const isBurning = brightness > 0.02;
-    scene.environment = (isBurning ? bounce.burning : bounce.dark) ?? null;
+    scene.environment = (isBurning ? bounce.burning : bounce.dark)?.texture ?? null;
     scene.environmentIntensity = isBurning ? BOUNCE.burning * brightness : BOUNCE.dark;
   }
 
@@ -75,14 +77,21 @@ export function createLights(scene, room, moonFrom) {
         const eye = new CubeCamera(0.05, 30, target);
         eye.position.copy(HEAD);
         eye.update(renderer, scene);
-        bounce[name] = generator.fromCubemap(target.texture).texture;
+        const before = bounce[name];
+        bounce[name] = generator.fromCubemap(target.texture);
         target.dispose();
+        before?.dispose();
       }
     }
     generator.dispose();
   }
 
-  return { measure, show, redrawMoon };
+  function dispose() {
+    for (const thing of [bulb, moon, bounce.burning, bounce.dark]) thing?.dispose();
+    scene.environment = null;
+  }
+
+  return { measure, show, redrawMoon, dispose };
 }
 
 function haloPicture() {

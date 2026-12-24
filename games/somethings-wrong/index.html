@@ -27,7 +27,8 @@
       #fine { pointer-events: auto; }
       #fine:disabled, body:not([data-phase='search']) #time { opacity: 0; pointer-events: none; }
       #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.8); }
-      #card[hidden] { display: none; }
+      #card[hidden], #start[hidden] { display: none; }
+      #card:has(#start[hidden]) { background: #030304; }
       #card h1 { margin: 0; font-size: 52px; font-weight: normal; line-height: 1.1; }
       #card p { margin: 0 0 8px; max-width: 34em; }
       #card em { color: #ff7a66; }

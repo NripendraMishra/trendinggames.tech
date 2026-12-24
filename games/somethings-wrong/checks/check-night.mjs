@@ -1,12 +1,13 @@
-// The rules of a night, and bots that play it: a careful player gets through, a careless one does not.
+// The rules of a night, and bots that play all five: a careful player gets through, a careless one does not, and every
+// night is harder than the one before.
 import assert from 'node:assert/strict';
 import { createNight, CUTS, MISTAKES, planNight } from '../src/night.js';
 import { createPower } from '../src/power.js';
-import { ROOMS } from '../src/rooms/index.js';
+import { nightAfter, NIGHTS } from '../src/nights.js';
 import { WORDS } from '../src/words.js';
 
-const DT = 1 / 20;
-const NIGHTS = 1500;
+const DT = 1 / 10;
+const ROUNDS = 1500;
 
 function randomFrom(seed) {
   let state = seed;
@@ -18,8 +19,8 @@ function randomFrom(seed) {
   };
 }
 
-/** Checks one room and its night; returns how often nothing changes. */
-function checkRoom({ id, things, leaves, changes }) {
+/** Checks one night and its room; returns how often nothing changes, and the middle level of what does. */
+function checkNight({ room: { id, things, leaves, changes }, hiding }) {
   const names = [...Object.keys(leaves), ...things.map(({ prop }) => prop)];
   const touched = changes.flatMap(({ things }) => things);
   assert.equal(changes.length, 12, id);
@@ -35,8 +36,10 @@ function checkRoom({ id, things, leaves, changes }) {
 
   const seen = new Set();
   let nothing = 0;
-  for (let seed = 0; seed < NIGHTS; seed++) {
-    const { cuts, spare } = planNight(changes, randomFrom(seed));
+  let levels = 0;
+  let count = 0;
+  for (let seed = 0; seed < ROUNDS; seed++) {
+    const { cuts, spare } = planNight(changes, hiding, randomFrom(seed));
     assert.equal(cuts.length, CUTS);
     assert.ok(cuts[0], 'the first cut always changes something');
     assert.ok(!cuts.some((cut, i) => i && !cut && !cuts[i - 1]), 'nothing changed twice running');
@@ -44,18 +47,22 @@ function checkRoom({ id, things, leaves, changes }) {
     assert.equal(new Set([...real, spare]).size, real.length + 1, 'every change comes once a night');
     assert.ok(real.every((cut, i) => !i || real[i - 1].level <= cut.level), 'it never gets easier');
     nothing += CUTS - real.length;
-    for (const change of real) seen.add(change.id);
+    count += real.length;
+    for (const change of real) {
+      seen.add(change.id);
+      levels += change.level;
+    }
   }
   assert.equal(seen.size, changes.length, 'a change never comes');
-  return nothing / NIGHTS / CUTS;
+  return { nothing: nothing / ROUNDS / CUTS, level: levels / count };
 }
 
-/** bot(night, random, names of the things) returns { wait (seconds), act() } for one search. */
-function play({ things, leaves, changes }, bot, seed) {
+/** bot(night, random, names of the things, seconds to search) returns { wait (seconds), act() } for one search. */
+function play({ room: { things, leaves, changes }, search, hiding }, bot, seed) {
   const names = [...Object.keys(leaves), ...things.map(({ prop }) => prop)];
   const random = randomFrom(seed);
   let darks = 0;
-  const night = createNight({ power: createPower(), changes, random, onDark(change, mistakes) {
+  const night = createNight({ power: createPower(), changes, search, hiding, random, onDark(change, mistakes) {
     darks += 1;
     assert.ok(!(change?.id === 'door' && mistakes === MISTAKES - 1), 'the door opens while she stands in it');
     assert.ok(mistakes < MISTAKES || change === null, 'nothing else changes once she is in the room');
@@ -74,42 +81,55 @@ function play({ things, leaves, changes }, bot, seed) {
       plan = null;
       continue;
     }
-    plan ??= { ...bot(night, random, names), since: seconds };
+    plan ??= { ...bot(night, random, names, search), since: seconds };
     if (seconds - plan.since >= plan.wait) plan.act();
   }
   assert.equal(night.phase === 'lost', night.mistakes === MISTAKES);
   assert.equal(darks, night.cut + (night.phase === 'lost' ? 1 : 0));
   if (night.phase === 'won') assert.equal(night.minutes, 360, 'the morning is at 6');
-  return { isWon: night.phase === 'won', seconds };
+  return night.phase === 'won';
 }
 
 const anything = (names, random) => names[Math.floor(random() * names.length)];
-const sees = (chance) => (night, random, names) => ({
-  wait: 2 + random() * 9,
-  act: () => {
-    const isSeen = random() < chance;
-    if (night.change && isSeen) night.point(night.change.things[0]);
-    else if (night.change || isSeen) night.sayFine(); // saw nothing
-    else night.point(anything(names, random)); // saw a ghost
-  },
-});
-const ids = ROOMS.flatMap(({ changes }) => changes.map(({ id }) => id)).filter((id) => id !== 'door');
-assert.equal(new Set(ids).size, ids.length, 'two rooms share the words of a change');
-const BOTS = {
-  'sees all': [sees(1), 1, 1],
-  careful: [sees(0.9), 0.85, 1],
-  'half asleep': [sees(0.65), 0.1, 0.6],
-  'clicks anything': [(night, random, names) => ({ wait: 1, act: () => night.point(anything(names, random)) }), 0, 0.01],
-  'always says fine': [(night) => ({ wait: 1, act: () => night.sayFine() }), 0, 0],
-  'does nothing': [() => ({ wait: Infinity, act() {} }), 0, 0],
+
+/** Sees a change after a while, the longer the harder it is to see (level 1 to 3); without one in time it says all is fine. */
+const looks = (secondsToSee, ghosts) => (night, random, names, search) => {
+  const lastMoment = search - 1;
+  const seenAt = night.change ? 1 - Math.log(random()) * secondsToSee[night.change.level - 1] : Infinity;
+  if (seenAt < lastMoment) return { wait: seenAt, act: () => night.point(night.change.things[0]) };
+  const isGhost = random() < ghosts;
+  return { wait: lastMoment, act: () => (isGhost ? night.point(anything(names, random)) : night.sayFine()) };
 };
-for (const room of ROOMS) {
-  const nothing = checkRoom(room);
-  const results = Object.entries(BOTS).map(([name, [bot, least, most]]) => {
-    const nights = Array.from({ length: NIGHTS }, (_, seed) => play(room, bot, seed + 7));
-    const won = nights.filter(({ isWon }) => isWon).length / NIGHTS;
-    assert.ok(won >= least && won <= most, `${room.id}: ${name} wins ${won}, should be ${least} to ${most}`);
-    return `${name} ${(won * 100).toFixed(0)}%`;
-  });
-  console.log(`${room.id} ok: nothing changes at ${(nothing * 100).toFixed(0)}% of the cuts; wins: ${results.join(', ')}`);
+// The two in the middle see about 90% and 65% of the changes in the 15 seconds of the first night.
+const BOTS = { // the least and the most it may win, on the first night and on the last
+  'sees all': [looks([0, 0, 0], 0), [1, 1], [1, 1]],
+  careful: [looks([4, 6, 9], 0.1), [0.85, 1], [0.6, 0.85]],
+  'half asleep': [looks([8, 13, 20], 0.35), [0.2, 0.6], [0, 0.2]],
+  'clicks anything': [(night, random, names) => ({ wait: 1, act: () => night.point(anything(names, random)) }), [0, 0.01], [0, 0.01]],
+  'always says fine': [(night) => ({ wait: 1, act: () => night.sayFine() }), [0, 0], [0, 0]],
+  'does nothing': [() => ({ wait: Infinity, act() {} }), [0, 0], [0, 0]],
+};
+
+const rooms = NIGHTS.map(({ room }) => room);
+const ids = rooms.flatMap(({ changes }) => changes.map(({ id }) => id)).filter((id) => id !== 'door');
+assert.equal(new Set(ids).size, ids.length, 'two rooms share the words of a change');
+assert.ok(rooms.every(({ id }) => WORDS.rooms[id]), 'a room has no name');
+
+assert.equal(NIGHTS.length, 5);
+assert.deepEqual([0, 1, 2, 3, 4].map((at) => nightAfter(at, 'won')), [1, 2, 3, 4, 0], 'a night won leads to the next');
+assert.deepEqual([0, 1, 2, 3, 4].map((at) => nightAfter(at, 'lost')), [0, 1, 2, 3, 4], 'a night lost comes again');
+
+let before = null;
+NIGHTS.forEach((night, i) => {
+  const { nothing, level } = checkNight(night);
+  if (before) assert.ok(night.search < before.search && level > before.level, `night ${i + 1} is no harder than the one before`);
+  before = { search: night.search, level };
+  console.log(`night ${i + 1} ok (${night.room.id}): ${night.search} s to find it, level ${level.toFixed(2)}, nothing changes at ${(nothing * 100).toFixed(0)}% of the cuts`);
+});
+for (const [name, [bot, first, last]] of Object.entries(BOTS)) {
+  const wins = NIGHTS.map((night) => Array.from({ length: ROUNDS }, (_, seed) => play(night, bot, seed + 7)).filter(Boolean).length / ROUNDS);
+  const tries = wins.reduce((sum, won) => sum + 1 / won, 0);
+  console.log(`${name} wins ${wins.map((won) => `${(won * 100).toFixed(0)}%`).join(', ')}${tries < 1000 ? `; ${tries.toFixed(1)} nights to get through all five` : ''}`);
+  for (const [at, [least, most]] of [[0, first], [NIGHTS.length - 1, last]]) assert.ok(wins[at] >= least && wins[at] <= most, `${name} wins ${wins[at]} of night ${at + 1}, should be ${least} to ${most}`);
+  if (['careful', 'half asleep'].includes(name)) assert.ok(wins.every((won, i) => !i || won < wins[i - 1] + 0.01), `${name}: a later night is easier`);
 }
