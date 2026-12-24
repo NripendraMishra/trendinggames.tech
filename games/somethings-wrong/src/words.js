@@ -21,6 +21,7 @@ export const WORDS = {
       'Beech mein rukna ho to Esc dabao.',
     ],
   },
+  sound: { name: 'Awaaz', on: 'Awaaz: chalu', off: 'Awaaz: band' },
   pause: 'Ruko (Esc)',
   paused: { title: 'Khel ruka hua hai', text: 'Menu par gaye to yeh raat shuru se khelni hogi.', button: 'Wapas khelo' },
   rooms: { 'sitting-room': 'Baithak', bedroom: 'Sone ka kamra', kitchen: 'Rasoi', study: 'Padhne ka kamra', attic: 'Atari' },

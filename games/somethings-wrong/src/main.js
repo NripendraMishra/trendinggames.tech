@@ -7,6 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { createCards } from './cards.js';
 import { createEyes } from './eyes.js';
 import { createGlow } from './glow.js';
+import { createHearing, soundsOf } from './heard.js';
 import { createHouse } from './house.js';
 import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, CUTS, MISTAKES } from './night.js';
@@ -15,10 +16,15 @@ import { createPower } from './power.js';
 import { createProgress } from './progress.js';
 import { createQuality } from './quality.js';
 import { createScreen } from './screen.js';
+import { createSounds } from './sounds.js';
+import { createVolume } from './volume.js';
+import { createVolumeBar } from './volume-bar.js';
 
 const SWING = { tilt: 0.022, seconds: 3.1 }; // of the bulb: radians
 const FRAMES_TO_TIME = 4;
 const TIME_TO_READ = 1800; // milliseconds: which night it is, and in which room
+const SIDE = 0.8; // how far to the left or right a thing at the edge of the picture is heard: 1 is only in one ear
+const MUSIC = { comes: 6, goes: 0.8 }; // seconds, of the menu's
 const LONGEST_STEP = 0.1; // seconds: a tab that slept goes on where it was
 
 const renderer = new WebGLRenderer({ powerPreference: 'high-performance' });
@@ -95,9 +101,14 @@ function warmUp() {
 
 const glow = createGlow();
 const screen = createScreen({ onFine: () => night?.sayFine(), onPause: pause });
-const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu });
+const volume = createVolume(() => localStorage);
+const nightSounds = createSounds();
+const cardSounds = createSounds(); // apart from the night's, which stand still while the game is paused
+const volumeBar = createVolumeBar(volume, { onChange: setLoudness, onSettled: () => cardSounds.play('right') });
+const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar });
 let power = createPower();
 let night = null;
+let hearing = null; // what is heard of this night
 let isPaused = false;
 let phase = null; // of the night, in the frame before
 
@@ -106,6 +117,7 @@ async function play(place) {
   at = place;
   leaveNight();
   const { room } = NIGHTS[at];
+  nightSounds.load(soundsOf(room));
   if (house.room.place !== room) {
     cards.openRoom(at);
     house.prepare(room);
@@ -121,14 +133,18 @@ async function play(place) {
   }
   const { search, hiding } = NIGHTS[at];
   night = createNight({ power, changes: room.changes, search, hiding, onDark: changeRoom });
+  hearing = createHearing({ night, power, room, search });
   cards.close();
 }
 
 /** The room is as it was before anything happened, and its light is on. */
 function leaveNight() {
   night = null;
+  hearing = null;
   isPaused = false;
   phase = null;
+  letSoundsRest();
+  nightSounds.hush();
   glow.stop();
   house.room.stage.reset();
   house.room.mistress.standAt(0);
@@ -146,12 +162,40 @@ function goToMenu() {
 function pause() {
   if (!night || cards.isOpen) return;
   isPaused = true;
+  letSoundsRest();
   cards.openPause(night, at);
 }
 
 function resume() {
   isPaused = false;
+  letSoundsRest();
   cards.close();
+}
+
+function setLoudness() {
+  for (const sounds of [nightSounds, cardSounds]) sounds.loudness = volume.loudness;
+}
+
+/** Nothing is heard of a night that is paused, nor of anything while the page is out of sight. */
+function letSoundsRest() {
+  nightSounds.rest(isPaused || document.hidden);
+  cardSounds.rest(document.hidden);
+}
+
+function hear(dt) {
+  if (hearing) {
+    const cues = hearing.step(dt);
+    if (cards.isOpen && cues.length) nightSounds.hush(); // the night is over: only its end is heard
+    for (const { name, after, loudness, where } of cues) nightSounds.play(name, { after, loudness, side: where ? sideOf(where) : 0 });
+    for (const [name, level] of Object.entries(hearing.air())) nightSounds.keep(name, level);
+  }
+  cardSounds.keep('menu', cards.isOpen ? 1 : 0, cards.isOpen ? MUSIC.comes : MUSIC.goes);
+}
+
+/** where: 'her' or the name of a thing. */
+function sideOf(where) {
+  const { mistress, stage } = house.room;
+  return eyes.sideOf(where === 'her' ? mistress.figure : stage.things.get(where)) * SIDE;
 }
 
 function changeRoom(change, mistakes) {
@@ -189,6 +233,14 @@ addEventListener('keydown', (event) => {
   if (cards.isOpen) cards.pressMain();
   else night?.sayFine();
 });
+for (const touch of ['pointerdown', 'pointerup', 'keydown']) addEventListener(touch, () => [nightSounds, cardSounds].forEach((sounds) => sounds.wake()), true);
+document.addEventListener('click', ({ target }) => {
+  if (target.closest('button')) cardSounds.play('button');
+}, true);
+document.addEventListener('visibilitychange', letSoundsRest);
+setLoudness();
+cardSounds.load(['menu', 'button', 'right']);
+nightSounds.load(soundsOf(NIGHTS[at].room));
 cards.openMenu(at, progress.won);
 
 let last = performance.now();
@@ -205,6 +257,7 @@ renderer.setAnimationLoop((now) => {
     phase = night.phase;
     screen.show(night, at);
   }
+  hear(dt);
   glow.step(dt);
   house.room.lights.show(power.brightness);
   const swing = (seconds * 2 * Math.PI) / SWING.seconds;
@@ -213,4 +266,4 @@ renderer.setAnimationLoop((now) => {
   composer.render();
 });
 
-if (import.meta.env.DEV) window.game = { house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; } };
+if (import.meta.env.DEV) window.game = { nightSounds, cardSounds, house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; } };

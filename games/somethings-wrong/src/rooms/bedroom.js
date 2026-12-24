@@ -27,22 +27,23 @@ const THINGS = [
 ];
 
 const CHANGES = [
-  { id: 'wardrobe', level: 1, things: ['wardrobe_door'], open: 152 },
-  { id: 'door', level: 1, things: ['door'], open: 62 },
-  { id: 'green_chair', level: 1, things: ['chair'], to: { turn: 235 } },
-  { id: 'cat', level: 1, things: ['cat'], to: { x: 0.05, z: 0.3 } },
-  { id: 'someone', level: 2, things: ['someone'], to: { isGone: false } },
-  { id: 'bedroom_mirror', level: 2, things: ['mirror'], to: { isGone: true } },
-  { id: 'suitcases', level: 2, things: ['suitcases'], to: { isGone: true } },
-  { id: 'alarm_clock', level: 2, things: ['alarm_clock'], to: { size: 2.6 } },
-  { id: 'jugs', level: 3, things: ['jug', 'brass_jug'], swap: true },
-  { id: 'silhouette', level: 3, things: ['silhouette'], to: { isMirrored: true } },
-  { id: 'palace', level: 3, things: ['palace'], to: { isUpsideDown: true } },
-  { id: 'lantern', level: 3, things: ['lantern'], to: { isGone: true } },
+  { id: 'wardrobe', level: 1, noise: 'door', things: ['wardrobe_door'], open: 152 },
+  { id: 'door', level: 1, noise: 'door', things: ['door'], open: 62 },
+  { id: 'green_chair', level: 1, noise: 'drag-wood', things: ['chair'], to: { turn: 235 } },
+  { id: 'cat', level: 1, noise: 'drag-stone', things: ['cat'], to: { x: 0.05, z: 0.3 } },
+  { id: 'someone', level: 2, noise: 'cloth', things: ['someone'], to: { isGone: false } },
+  { id: 'bedroom_mirror', level: 2, noise: 'frame', things: ['mirror'], to: { isGone: true } },
+  { id: 'suitcases', level: 2, noise: 'suitcase', things: ['suitcases'], to: { isGone: true } },
+  { id: 'alarm_clock', level: 2, noise: 'clock', things: ['alarm_clock'], to: { size: 2.6 } },
+  { id: 'jugs', level: 3, noise: 'metal', things: ['jug', 'brass_jug'], swap: true },
+  { id: 'silhouette', level: 3, noise: 'frame', things: ['silhouette'], to: { isMirrored: true } },
+  { id: 'palace', level: 3, noise: 'frame', things: ['palace'], to: { isUpsideDown: true } },
+  { id: 'lantern', level: 3, noise: 'metal', things: ['lantern'], to: { isGone: true } },
 ];
 
 export const BEDROOM = {
   id: 'bedroom',
+  air: 'small-clock',
   things: THINGS,
   changes: CHANGES,
   leaves: { door: 1, wardrobe_door: 1 },

@@ -1,6 +1,6 @@
 // The player's eyes: they stand still at the front of the room, but breathe and drift a little, so that near things
 // slide past far ones. Eye level and a normal lens; a low, wide screen sees more to the sides, a tall one less.
-import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
 
 const STAND = new Vector3(0, 1.55, 3.95);
 const LOOK_AT = new Vector3(0, 1.3, -1.2);
@@ -9,7 +9,7 @@ const WIDEST = 74; // degrees, sideways: a wider screen cuts above and below ins
 const DRIFT = { sideways: 0.07, forward: 0.05, seconds: 17 };
 const BREATH = { up: 0.007, tilt: 0.0022, seconds: 4.2 };
 
-/** Returns { camera, resize(aspect), step(seconds) }. */
+/** Returns { camera, resize(aspect), step(seconds), sideOf(thing) }. */
 export function createEyes() {
   const camera = new PerspectiveCamera(HEIGHT_OF_VIEW, 1, 0.05, 40);
   const target = new Vector3();
@@ -34,5 +34,11 @@ export function createEyes() {
     camera.rotateZ(BREATH.tilt * 0.6 * Math.sin(drift * 1.7));
   }
 
-  return { camera, resize, step };
+  /** Where the middle of a thing is seen: -1 at the left edge of the picture, 1 at the right one. */
+  function sideOf(thing) {
+    const middle = new Box3().setFromObject(thing).getCenter(new Vector3());
+    return MathUtils.clamp(middle.project(camera).x, -1, 1);
+  }
+
+  return { camera, resize, step, sideOf };
 }

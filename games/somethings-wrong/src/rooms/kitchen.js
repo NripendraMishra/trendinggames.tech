@@ -41,22 +41,23 @@ const THINGS = [
 ];
 
 const CHANGES = [
-  { id: 'door', level: 1, things: ['door'], open: 62 },
-  { id: 'fire', level: 1, things: ['fire'], to: { isGone: false } },
-  { id: 'stool', level: 1, things: ['stool'], to: { x: 0.85, y: ON_TABLE, z: 0.05 } },
-  { id: 'barrel', level: 1, things: ['barrel'], to: { x: -0.45, z: -0.45 } },
-  { id: 'someone_in_the_tub', level: 2, things: ['someone_in_the_tub'], to: { isGone: false } },
-  { id: 'knife', level: 2, things: ['knife'], to: { x: 2.03, y: 0.785, z: 0.12 } },
-  { id: 'brass_pot', level: 2, things: ['brass_pot'], to: { size: 2 } },
-  { id: 'diya_lantern', level: 2, things: ['diya_lantern'], to: { isGone: true } },
-  { id: 'broom', level: 3, things: ['broom'], to: { isUpsideDown: true, y: 1.45 } },
-  { id: 'teapot_and_bowl', level: 3, things: ['teapot', 'bowl'], swap: true },
-  { id: 'second_cup', level: 3, things: ['second_cup'], to: { isGone: false } },
-  { id: 'pan', level: 3, things: ['pan'], to: { isGone: true } },
+  { id: 'door', level: 1, noise: 'door', things: ['door'], open: 62 },
+  { id: 'fire', level: 1, noise: 'fire', things: ['fire'], to: { isGone: false } },
+  { id: 'stool', level: 1, noise: 'drag-wood', things: ['stool'], to: { x: 0.85, y: ON_TABLE, z: 0.05 } },
+  { id: 'barrel', level: 1, noise: 'drag-wood', things: ['barrel'], to: { x: -0.45, z: -0.45 } },
+  { id: 'someone_in_the_tub', level: 2, noise: 'water', things: ['someone_in_the_tub'], to: { isGone: false } },
+  { id: 'knife', level: 2, noise: 'blade', things: ['knife'], to: { x: 2.03, y: 0.785, z: 0.12 } },
+  { id: 'brass_pot', level: 2, noise: 'metal', things: ['brass_pot'], to: { size: 2 } },
+  { id: 'diya_lantern', level: 2, noise: 'metal', things: ['diya_lantern'], to: { isGone: true } },
+  { id: 'broom', level: 3, noise: 'sticks', things: ['broom'], to: { isUpsideDown: true, y: 1.45 } },
+  { id: 'teapot_and_bowl', level: 3, noise: 'china', things: ['teapot', 'bowl'], swap: true },
+  { id: 'second_cup', level: 3, noise: 'china', things: ['second_cup'], to: { isGone: false } },
+  { id: 'pan', level: 3, noise: 'metal', things: ['pan'], to: { isGone: true } },
 ];
 
 export const KITCHEN = {
   id: 'kitchen',
+  air: 'drip',
   things: THINGS,
   changes: CHANGES,
   leaves: { door: -1 },

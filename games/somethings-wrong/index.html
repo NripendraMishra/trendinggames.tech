@@ -39,7 +39,11 @@
       #nights button { width: 142px; padding: 9px 6px; font-size: 16px; }
       #nights small { display: block; margin-top: 3px; font-size: 13px; opacity: 0.75; }
       #nights :disabled { opacity: 0.4; cursor: default; background: none; }
-      #card[hidden], #card :empty { display: none; }
+      #card[hidden], #card :empty:not(input) { display: none; }
+      #volume { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+      #volume input { width: 190px; accent-color: #e2b04a; cursor: pointer; }
+      #volume input:focus-visible { outline: 2px solid rgb(233 220 192 / 0.7); outline-offset: 5px; }
+      #volume button { min-width: 142px; padding: 7px 12px; font-size: 15px; }
       #card h1 { margin: 0; font-size: 52px; font-weight: normal; line-height: 1.1; }
       #card p { margin: 0 0 8px; max-width: 34em; }
       .figures { display: flex; justify-content: center; gap: 48px; margin: 4px 0 18px; }
@@ -67,6 +71,7 @@
       <div id="card-text"></div>
       <div id="choices"></div>
       <div id="nights"></div>
+      <div id="extras"></div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

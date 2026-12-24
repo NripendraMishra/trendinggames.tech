@@ -40,22 +40,23 @@ const THINGS = [
 ];
 
 const CHANGES = [
-  { id: 'door', level: 1, things: ['door'], open: 62 },
-  { id: 'statue', level: 1, things: ['statue'], to: { x: 1.1, z: 0.1, turn: -16 } },
-  { id: 'globe', level: 1, things: ['globe'], to: { size: 1.55 } },
-  { id: 'chess_chair', level: 1, things: ['armchair'], to: { isGone: true } },
-  { id: 'face_between_books', level: 2, things: ['face_between_books'], to: { isGone: false } },
-  { id: 'receiver', level: 2, things: ['receiver'], to: { x: -0.42, y: ON_DESK, z: -0.68, turn: 68 } },
-  { id: 'white_pieces', level: 2, things: ['white_pieces'], to: { isGone: true } },
-  { id: 'sword', level: 2, things: ['sword'], to: { isGone: true } },
-  { id: 'family_photo', level: 3, things: ['family_photo_with_her'], to: { isGone: false } },
-  { id: 'ship', level: 3, things: ['ship'], to: { isMirrored: true } },
-  { id: 'candle_and_microscope', level: 3, things: ['candlestick', 'microscope'], swap: true },
-  { id: 'drawer', level: 3, things: ['drawer'], to: { z: DESK.z + 0.24 } },
+  { id: 'door', level: 1, noise: 'door', things: ['door'], open: 62 },
+  { id: 'statue', level: 1, noise: 'drag-stone', things: ['statue'], to: { x: 1.1, z: 0.1, turn: -16 } },
+  { id: 'globe', level: 1, noise: 'spinning-wheel', things: ['globe'], to: { size: 1.55 } },
+  { id: 'chess_chair', level: 1, noise: 'drag-wood', things: ['armchair'], to: { isGone: true } },
+  { id: 'face_between_books', level: 2, noise: 'books', things: ['face_between_books'], to: { isGone: false } },
+  { id: 'receiver', level: 2, noise: 'receiver', things: ['receiver'], to: { x: -0.42, y: ON_DESK, z: -0.68, turn: 68 } },
+  { id: 'white_pieces', level: 2, noise: 'chess', things: ['white_pieces'], to: { isGone: true } },
+  { id: 'sword', level: 2, noise: 'blade', things: ['sword'], to: { isGone: true } },
+  { id: 'family_photo', level: 3, noise: 'frame', things: ['family_photo_with_her'], to: { isGone: false } },
+  { id: 'ship', level: 3, noise: 'timber', things: ['ship'], to: { isMirrored: true } },
+  { id: 'candle_and_microscope', level: 3, noise: 'metal', things: ['candlestick', 'microscope'], swap: true },
+  { id: 'drawer', level: 3, noise: 'drawer', things: ['drawer'], to: { z: DESK.z + 0.24 } },
 ];
 
 export const STUDY = {
   id: 'study',
+  air: 'old-house',
   things: THINGS,
   changes: CHANGES,
   leaves: { door: -1 },

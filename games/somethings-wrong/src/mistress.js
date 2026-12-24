@@ -3,7 +3,7 @@ import { MathUtils } from 'three';
 
 export const DOOR_WITH_HER = 100; // degrees
 
-/** figure: the scene of mistress.glb, places: hers in this room, after one, two and three mistakes. Returns { standAt(mistakes) }. */
+/** figure: the scene of mistress.glb, places: hers in this room, after one, two and three mistakes. Returns { figure, standAt(mistakes) }. */
 export function createMistress(figure, places) {
   figure.traverse((part) => {
     if (part.isMesh) part.castShadow = part.receiveShadow = part.name !== 'veil';
@@ -18,5 +18,5 @@ export function createMistress(figure, places) {
     figure.rotation.y = MathUtils.degToRad(place.turn ?? 0);
   }
 
-  return { standAt };
+  return { figure, standAt };
 }

@@ -29,22 +29,23 @@ const THINGS = [
 ];
 
 const CHANGES = [
-  { id: 'door', level: 1, things: ['door'], open: 62 },
-  { id: 'wheelchair', level: 1, things: ['wheelchair'], to: { x: -0.3, z: 0.25, turn: 4 } },
-  { id: 'doll', level: 1, things: ['doll'], to: { x: 1.0, y: 0, z: 0.3, turn: -14 } },
-  { id: 'spinning_wheel', level: 1, things: ['spinning_wheel'], to: { isGone: true } },
-  { id: 'covered_someone', level: 2, things: ['covered_chair', 'covered_someone'], swap: true },
-  { id: 'hands_from_the_trunk', level: 2, things: ['hands_from_the_trunk'], to: { isGone: false } },
-  { id: 'birdcage', level: 2, things: ['birdcage'], to: { size: 1.6 } },
-  { id: 'gramophone', level: 2, things: ['gramophone'], to: { isMirrored: true } },
-  { id: 'old_mirror', level: 3, things: ['old_mirror_with_her'], to: { isGone: false } },
-  { id: 'rat', level: 3, things: ['rat'], to: { isGone: false } },
-  { id: 'crutches', level: 3, things: ['crutches'], to: { isGone: true } },
-  { id: 'lantern_and_jug', level: 3, things: ['lantern', 'jug'], swap: true },
+  { id: 'door', level: 1, noise: 'door', things: ['door'], open: 62 },
+  { id: 'wheelchair', level: 1, noise: 'wheelchair', things: ['wheelchair'], to: { x: -0.3, z: 0.25, turn: 4 } },
+  { id: 'doll', level: 1, noise: 'doll', things: ['doll'], to: { x: 1.0, y: 0, z: 0.3, turn: -14 } },
+  { id: 'spinning_wheel', level: 1, noise: 'spinning-wheel', things: ['spinning_wheel'], to: { isGone: true } },
+  { id: 'covered_someone', level: 2, noise: 'cloth', things: ['covered_chair', 'covered_someone'], swap: true },
+  { id: 'hands_from_the_trunk', level: 2, noise: 'trunk', things: ['hands_from_the_trunk'], to: { isGone: false } },
+  { id: 'birdcage', level: 2, noise: 'cage', things: ['birdcage'], to: { size: 1.6 } },
+  { id: 'gramophone', level: 2, noise: 'gramophone', things: ['gramophone'], to: { isMirrored: true } },
+  { id: 'old_mirror', level: 3, noise: 'frame', things: ['old_mirror_with_her'], to: { isGone: false } },
+  { id: 'rat', level: 3, noise: 'rat', things: ['rat'], to: { isGone: false } },
+  { id: 'crutches', level: 3, noise: 'sticks', things: ['crutches'], to: { isGone: true } },
+  { id: 'lantern_and_jug', level: 3, noise: 'metal', things: ['lantern', 'jug'], swap: true },
 ];
 
 export const ATTIC = {
   id: 'attic',
+  air: 'attic-wind',
   things: THINGS,
   changes: CHANGES,
   leaves: { door: -1 },

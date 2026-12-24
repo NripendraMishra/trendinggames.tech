@@ -20,9 +20,9 @@ function createLine(html) {
   return line;
 }
 
-/** at, everywhere: the place of the night in NIGHTS. What the buttons do: onPlay(at), onResume(), onMenu(). */
-export function createCards({ onPlay, onResume, onMenu }) {
-  const [card, title, text, choices, nights] = ['card', 'card-title', 'card-text', 'choices', 'nights'].map(byId);
+/** at, everywhere: the place of the night in NIGHTS. What the buttons do: onPlay(at), onResume(), onMenu(). volumeBar: stands on the menu and the pause. */
+export function createCards({ onPlay, onResume, onMenu, volumeBar }) {
+  const [card, title, text, choices, nights, extras] = ['card', 'card-title', 'card-text', 'choices', 'nights', 'extras'].map(byId);
   const toMenu = [WORDS.menu, onMenu];
 
   /**
@@ -36,6 +36,7 @@ export function createCards({ onPlay, onResume, onMenu }) {
     text.replaceChildren(...lines.map((line) => (typeof line === 'string' ? createLine(line) : line)));
     choices.replaceChildren(...buttons.map(([words, act]) => createButton(words, act)));
     nights.replaceChildren();
+    extras.replaceChildren();
     card.hidden = false;
   }
 
@@ -50,10 +51,12 @@ export function createCards({ onPlay, onResume, onMenu }) {
     const readRules = [WORDS.rules.button, () => openRules([WORDS.back, () => openMenu(at, won)])];
     if (!won) {
       open('menu', WORDS.title, [], [play[0], () => openRules(play)], readRules); // nobody starts without having seen them
+      extras.append(volumeBar);
       return;
     }
     open('menu', WORDS.title, [], [at ? WORDS.goOn(at + 1) : WORDS.anew, play[1]], readRules);
     nights.append(...NIGHTS.map((_, place) => nightButton(place, place > won)));
+    extras.append(volumeBar);
   }
 
   function nightButton(at, isLocked) {
@@ -69,7 +72,10 @@ export function createCards({ onPlay, onResume, onMenu }) {
   const openStuck = (at) => open('over', WORDS.stuck.title, [WORDS.stuck.text], [WORDS.stuck.button, () => onPlay(at)], toMenu);
 
   /** The room is hidden: or one could search it for as long as one likes. */
-  const openPause = (night, at) => open('black', WORDS.paused.title, [`${WORDS.night(at + 1)} · ${clockAt(night.minutes)}`, WORDS.paused.text], [WORDS.paused.button, onResume], toMenu);
+  function openPause(night, at) {
+    open('black', WORDS.paused.title, [`${WORDS.night(at + 1)} · ${clockAt(night.minutes)}`, WORDS.paused.text], [WORDS.paused.button, onResume], toMenu);
+    extras.append(volumeBar);
+  }
 
   /** night: one that is over. progress: with this night in it. */
   function openEnd(night, at, progress) {

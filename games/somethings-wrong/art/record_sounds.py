@@ -2,7 +2,7 @@
 usage: python art/record_sounds.py <folder outside the project> [name ...] [--spend <credits>]
 Without names: whatever is not in the folder yet. Without --spend it only says what it would cost: THE OWNER MUST SAY YES
 TO THAT NUMBER FIRST, for every new take too. With it, it stops before it costs more. Needs ELEVENLABS_API_KEY.
- The paid plan allows them in a game, not handing them on by themselves:
+The paid plan allows them in a game, not handing them on by themselves:
 keep them out of the repository. art/sounds.py makes the game's sounds out of them. Short plain descriptions came out best,
 and the second or third take was often better than the first.
 """
