@@ -53,7 +53,8 @@
       .missed :is(strong, span) { display: block; }
       .missed strong { font-weight: normal; color: #ff9d8c; }
       #card em { color: #ff7a66; }
-      body:not([data-phase]) :is(#clock, #pause, #mistakes, #below) { display: none; }
+      [data-phase='black'] canvas { visibility: hidden; }
+      :is(body:not([data-phase]), [data-phase='scream'], [data-phase='black']) :is(#clock, #pause, #mistakes, #below) { display: none; }
     </style>
   </head>
   <body>

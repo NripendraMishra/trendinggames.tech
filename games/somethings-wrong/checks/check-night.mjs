@@ -8,6 +8,7 @@ import { WORDS } from '../src/words.js';
 
 const DT = 1 / 10;
 const ROUNDS = 1500;
+const LAST_MOMENTS = ['caught', 'failing', 'gone', 'scream', 'black', 'lost'];
 
 function randomFrom(seed) {
   let state = seed;
@@ -62,16 +63,20 @@ function play({ room: { things, leaves, changes }, search, hiding }, bot, seed) 
   const names = [...Object.keys(leaves), ...things.map(({ prop }) => prop)];
   const random = randomFrom(seed);
   let darks = 0;
-  const night = createNight({ power: createPower(), changes, search, hiding, random, onDark(change, mistakes) {
+  const power = createPower();
+  const night = createNight({ power, changes, search, hiding, random, onDark(change, mistakes) {
     darks += 1;
     assert.ok(!(change?.id === 'door' && mistakes === MISTAKES - 1), 'the door opens while she stands in it');
     assert.ok(mistakes < MISTAKES || change === null, 'nothing else changes once she is in the room');
   } });
   let seconds = 0;
   let plan = null;
+  const phases = [];
   while (night.phase !== 'won' && night.phase !== 'lost') {
     night.step(DT);
     seconds += DT;
+    if (night.phase !== phases.at(-1)) phases.push(night.phase);
+    if (LAST_MOMENTS.slice(1, -1).includes(night.phase)) assert.ok(power.isDark || night.phase === 'failing', 'the light is back before she is through');
     assert.ok(seconds < 400, 'the night never ends');
     if (night.phase !== 'search') {
       const { mistakes, found } = night;
@@ -85,6 +90,8 @@ function play({ room: { things, leaves, changes }, search, hiding }, bot, seed) 
     if (seconds - plan.since >= plan.wait) plan.act();
   }
   assert.equal(night.phase === 'lost', night.mistakes === MISTAKES);
+  if (night.phase === 'lost') assert.deepEqual(phases.slice(-LAST_MOMENTS.length), LAST_MOMENTS);
+  else assert.ok(!phases.includes('scream'), 'she screams at a winner');
   assert.equal(night.found + night.missed.length, night.cut, 'every cut is either found or missed');
   assert.equal(darks, night.cut + (night.phase === 'lost' ? 1 : 0));
   if (night.phase === 'won') assert.equal(night.minutes, 360, 'the morning is at 6');

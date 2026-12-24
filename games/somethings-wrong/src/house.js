@@ -57,6 +57,7 @@ export async function createHouse(renderer, scene) {
     walls.getObjectByName('garden').castShadow = false; // the moon stands behind this picture of the garden
     sharpen(scene);
     const mistress = createMistress(figure, place.herPlaces);
+    scene.add(mistress.lamp);
     const lights = createLights(scene, walls, place.moonFrom);
     lights.measure(renderer, scene);
     return { place, stage: createStage(place, scene), mistress, lights, bulb: walls.getObjectByName('bulb') };

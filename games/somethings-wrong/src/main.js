@@ -64,6 +64,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
+eyes.step(0);
 getReady();
 
 /** Once for every room, before anyone looks. */
@@ -86,17 +87,24 @@ function secondsAFrame() {
   return (performance.now() - start) / 1000 / FRAMES_TO_TIME;
 }
 
-/** Draws her once: the first picture with something new in it takes most of a second. */
+/** Puts her where so many mistakes bring her. */
+function moveHer(mistakes) {
+  house.room.mistress.standAt(mistakes);
+  house.room.lights.redrawMoon();
+}
+
+/** Draws her once, veiled and not: the first picture with something new in it takes most of a second. */
 function warmUp() {
   const { mistress, lights } = house.room;
-  mistress.standAt(MISTAKES);
-  lights.redrawMoon();
+  moveHer(MISTAKES);
   for (const brightness of [0, 1]) {
     lights.show(brightness);
     composer.render();
   }
-  mistress.standAt(0);
-  lights.redrawMoon();
+  lights.show(0);
+  mistress.scream(eyes.camera.position, 1);
+  composer.render();
+  moveHer(0);
 }
 
 const glow = createGlow();
@@ -147,8 +155,7 @@ function leaveNight() {
   nightSounds.hush();
   glow.stop();
   house.room.stage.reset();
-  house.room.mistress.standAt(0);
-  house.room.lights.redrawMoon();
+  moveHer(0);
   power = createPower();
   screen.hide();
 }
@@ -199,17 +206,19 @@ function sideOf(where) {
 }
 
 function changeRoom(change, mistakes) {
-  const { stage, mistress, lights } = house.room;
+  const { stage } = house.room;
   stage.apply(change);
   if (mistakes === MISTAKES - 1) stage.open('door', DOOR_WITH_HER);
-  mistress.standAt(mistakes);
-  lights.redrawMoon();
+  moveHer(mistakes);
 }
 
 function follow(night, before) {
   if (night.phase === before) return;
   if (before === 'answer') glow.stop();
   if (night.phase === 'answer' && night.change) glow.start(night.change.things.map((name) => house.room.stage.things.get(name)), night.verdict === 'right' ? 'right' : 'missed');
+  if (night.phase === 'caught') nightSounds.hush(); // she stands there, and not a breath is heard
+  if (night.phase === 'gone') moveHer(0);
+  if (night.phase === 'black') moveHer(MISTAKES); // she still stands there when the light is back, behind the last card
   if (night.phase !== 'won' && night.phase !== 'lost') return;
   if (night.phase === 'won') progress.win(at, night.found);
   else progress.lose(at);
@@ -262,8 +271,8 @@ renderer.setAnimationLoop((now) => {
   house.room.lights.show(power.brightness);
   const swing = (seconds * 2 * Math.PI) / SWING.seconds;
   house.room.bulb.rotation.set(SWING.tilt * Math.sin(swing), 0, SWING.tilt * 0.7 * Math.sin(swing * 0.83 + 1));
-  eyes.step(seconds);
-  composer.render();
+  eyes.step(seconds, night?.phase === 'scream' ? { at: house.room.mistress.scream(eyes.camera.position, night.screaming), seconds: night.screaming } : null);
+  if (night?.phase !== 'black') composer.render(); // nobody sees it, and the pictures would pile up in the graphics chip
 });
 
 if (import.meta.env.DEV) window.game = { nightSounds, cardSounds, house, eyes, renderer, changeRoom, get at() { return at; }, get night() { return night; }, get power() { return power; } };

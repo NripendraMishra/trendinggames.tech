@@ -1,7 +1,7 @@
 """Makes the game's sounds.
 usage: python art/sounds.py <raw recordings> <where to>
 The recordings are by art/record_sounds.py and may not be handed on as they are: keep them out of the repository.
-Crickets, clocks, hum, heart and bells are made here out of nothing.
+Crickets, clocks, hum, heart and bells are made here out of nothing. scream.mp3 is scream-glass.mp3 of Basti Se Bhaago 2.
 The noises in the dark have one channel: the game puts them to the left or right. Needs ffmpeg.
 """
 import concurrent.futures, pathlib, subprocess, sys
@@ -129,7 +129,7 @@ IN_THE_DARK = (
     "trunk", "receiver", "chess", "wheelchair", "spinning-wheel", "cage", "doll", "rat", "gramophone", "timber", "steps-above", "scratching", "window",
 )
 LONGEST = 3.1  # seconds: the darkness is 3.5
-EVENTS = {"her-steps": (-22, 5, 0.6), "her-dress": (-24, 4, 0.6), "power-out": (-20, 1.5, 0.3), "power-back": (-22, 1.5, 0.3), "wrong": (-20, 3, 0.8), "morning": (-20, 9, 1.5), "lost": (-15, 4, 1)}  # dB, longest, fall
+EVENTS = {"her-steps": (-22, 5, 0.6), "her-dress": (-24, 4, 0.6), "power-out": (-20, 1.5, 0.3), "power-back": (-22, 1.5, 0.3), "wrong": (-20, 3, 0.8), "morning": (-20, 9, 1.5), "scream": (-10, 1.35, 0.15), "lost": (-15, 4, 1)}  # dB, longest, fall
 JOIN = 1.0  # seconds: the end of a loop goes over into its beginning
 SPARE = 0.2  # seconds of a loop repeated at either end, for browsers that add silence to an mp3. The game loops between them
 

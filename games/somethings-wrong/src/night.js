@@ -5,7 +5,10 @@ export const MISTAKES = 3;
 const LOOK = 10; // seconds before the first cut
 const RIGHT = 1.8; // seconds to enjoy a right answer
 const WRONG = 3.4; // seconds to see what it was
-const CAUGHT = 2.8; // seconds with her in the room
+const CAUGHT = 1.8; // seconds with her in the room and nothing happening
+const GONE = 0.65; // seconds in the dark: where is she?
+const SCREAM = 1.2; // seconds of her face
+const BLACK = 0.8; // seconds to breathe. With the two before less than the dark of power.js, or the light would be back too early
 const MINUTES_A_CUT = 36; // from 12 to 6
 
 function shuffled(list, random) {
@@ -38,8 +41,8 @@ export function planNight(changes, hiding, random) {
 
 /**
  * changes: [{ id, level, things: [names] }]. search: seconds to find one, hiding: see drawn. onDark(change or null, mistakes) is called as each dark begins: the moment to
- * change the room and to move her. Returns the night, with phase: look, cut, search, answer, caught, lost or won;
- * missed: what had changed at each mistake, or null.
+ * change the room and to move her. Returns the night, with phase: look, cut, search, answer, won, or after the third mistake
+ * caught, failing (the lamp), gone, scream, black, lost; missed: what had changed at each mistake, or null.
  */
 export function createNight({ power, changes, search, hiding, onDark, random = Math.random }) {
   const plan = planNight(changes, hiding, random);
@@ -49,6 +52,7 @@ export function createNight({ power, changes, search, hiding, onDark, random = M
   Object.defineProperties(night, {
     mistakes: { get: () => night.missed.length },
     searchLeft: { get: () => (night.phase === 'search' ? left / search : 0) }, // 1 to 0
+    screaming: { get: () => (night.phase === 'scream' ? SCREAM - left : 0) }, // seconds since she began
     minutes: { get: () => (night.phase === 'won' ? CUTS + 1 : night.cut) * MINUTES_A_CUT }, // since midnight
   });
 
@@ -100,13 +104,20 @@ export function createNight({ power, changes, search, hiding, onDark, random = M
       if (!power.isBurning) return;
       if (night.mistakes < MISTAKES) enter('search', search);
       else enter('caught', CAUGHT);
+    } else if (night.phase === 'failing') {
+      if (power.isDark) enter('gone', GONE);
     } else if (left > 0) return;
     else if (night.phase === 'look') cutPower();
     else if (night.phase === 'search') answer('late');
     else if (night.phase === 'answer') {
       if (night.cut === CUTS && night.mistakes < MISTAKES) enter('won');
       else cutPower();
-    } else if (night.phase === 'caught') enter('lost');
+    } else if (night.phase === 'caught') {
+      enter('failing');
+      power.cut();
+    } else if (night.phase === 'gone') enter('scream', SCREAM);
+    else if (night.phase === 'scream') enter('black', BLACK);
+    else if (night.phase === 'black') enter('lost');
   }
 
   return night;

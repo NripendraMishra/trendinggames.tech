@@ -85,10 +85,10 @@ for (const place of NIGHTS) for (const answers of [wrong, () => {}]) {
   const { night, heard, air } = listen(place, 3, answers);
   assert.equal(night.phase, 'lost');
   const at = (name) => heard.filter((cue) => cue.name === name);
-  assert.deepEqual(['wrong', 'her-breath-outside', 'her-steps', 'her-dress', 'her-breath-near', 'lost'].map((name) => at(name).length), [3, 1, 1, 1, 1, 1]);
+  assert.deepEqual(['wrong', 'her-breath-outside', 'her-steps', 'her-dress', 'her-breath-near', 'scream', 'lost'].map((name) => at(name).length), [3, 1, 1, 1, 1, 1, 1]);
   assert.deepEqual([at('her-breath-outside')[0].mistakes, at('her-steps')[0].mistakes, at('her-dress')[0].mistakes], [1, 2, 3]);
   const silence = at('her-dress')[0].at;
-  assert.deepEqual(heard.filter((cue) => cue.at >= silence).map(({ name }) => name), ['her-dress', 'her-breath-near', 'lost'], 'something breaks the silence');
+  assert.deepEqual(heard.filter((cue) => cue.at >= silence).map(({ name }) => name), ['her-dress', 'her-breath-near', 'power-out', 'scream', 'lost'], 'something breaks the silence');
   assert.ok(air.filter(({ seconds }) => seconds > silence).every((level) => !level.night && !level.hum && !level[place.room.air]), 'the room is not silent');
   const beats = at('heart').map(({ at: when, mistakes }) => ({ when, mistakes }));
   assert.ok(beats[0].when > at('wrong')[0].at + 1);

@@ -4,7 +4,7 @@ import { MISTAKES } from './night.js';
 /** They say nothing about what has changed. */
 export const EMPTY_NOISES = ['steps-above', 'scratching', 'window'];
 const HERS = ['her-breath-outside', 'her-steps', 'her-dress', 'her-breath-near'];
-const HAPPENINGS = ['power-out', 'power-back', 'right', 'wrong', 'hurry', 'heart', 'morning', 'lost'];
+const HAPPENINGS = ['power-out', 'power-back', 'right', 'wrong', 'hurry', 'heart', 'morning', 'scream', 'lost'];
 // Own noise or an empty one: a change is not always heard, and a cut without one is never silent. So no noise gives the answer
 // away by itself: one still has to look.
 const TELLING = 0.75; // of the changes make their own noise
@@ -44,6 +44,7 @@ export function createHearing({ night, power, room, search, random = Math.random
   }
 
   function darkBegins(hasComeNearer) {
+    if (isSilent) return; // the last dark: nothing before the scream
     if (night.mistakes === MISTAKES) {
       isSilent = true;
       add('her-dress', 1, 0.7);
@@ -58,6 +59,8 @@ export function createHearing({ night, power, room, search, random = Math.random
 
   function phaseBegins() {
     if (night.phase === 'cut') add('power-out', 0.34); // as the lamp stutters: power.js
+    if (night.phase === 'failing') add('power-out', 0.34, 0.6);
+    if (night.phase === 'scream') add('scream');
     if (night.phase === 'answer') add(night.verdict === 'right' ? 'right' : 'wrong');
     if (night.phase === 'won') add('morning');
     if (night.phase === 'lost') add('lost');
