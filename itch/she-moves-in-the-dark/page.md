@@ -19,7 +19,7 @@ Upload: `itch-dist/she-moves-in-the-dark.zip` (build it with `node scripts/build
 | Embed options | Embed in page, 960 x 540 |
 | Frame options | Mobile friendly: on (orientation: landscape). Fullscreen button: on. Scrollbars: off |
 | Genre | Puzzle |
-| Tags | horror, anomaly, spot-the-difference, first-person, 3d, atmospheric, ghost, jump-scare, short, demo |
+| Tags | horror, anomaly, hidden-object, first-person, 3d, atmospheric, ghosts, jumpscare, short, singleplayer (itch has no spot-the-difference, ghost, jump-scare or demo) |
 | AI generation disclosure | Yes: Graphics, Sounds, Text & Dialog, Code ticked |
 | Cover image | cover.png (630 x 500); cover-door.png is the other one, for a later try |
 | Screenshots | shot-door, shot-sitting-room, shot-found, shot-bedroom, shot-title (.jpg), in this order |
