@@ -40,6 +40,7 @@ export const SPANISH = {
   result: { found: 'aciertos', mistakes: (number) => count(number, 'error', 'errores'), lost: (number) => count(number, 'noche perdida', 'noches perdidas'), missed: 'Lo que se te escapó esta noche:', nothing: 'Nada había cambiado.' },
   won: { title: (number) => `Sobreviviste la Noche ${number}`, next: (room) => `Próxima noche: ${room}. Tendrás un poco menos de tiempo.` },
   wonAll: { title: 'Ya amaneció', text: 'Sobreviviste las cinco noches.' },
+  full: { nights: (from) => `Noches ${from} a 5`, where: 'Gratis en trendinggames.tech ↗', text: 'Quedan tres cuartos más en esta casa. Son gratis en nuestro sitio web, y sigues desde aquí mismo.', button: (number) => `Jugar la Noche ${number} ↗` },
   lost: { title: 'Perdiste', text: (clock) => `${clock.startsWith('1:') ? 'A la' : 'A las'} ${clock} ella entró al cuarto.` },
   opening: 'Abriendo el cuarto…',
   stuck: { title: 'El cuarto no se abrió', text: 'Revisa tu internet e inténtalo otra vez.', button: 'Intentar otra vez' },

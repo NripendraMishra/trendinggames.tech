@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node checks/check-power.mjs && node checks/check-words.mjs && node checks/check-quality.mjs && node checks/check-chill.mjs && node checks/check-progress.mjs && node checks/check-heard.mjs && node checks/check-night.mjs"
+    "check": "node checks/check-power.mjs && node checks/check-words.mjs && node checks/check-itch.mjs && node checks/check-quality.mjs && node checks/check-chill.mjs && node checks/check-progress.mjs && node checks/check-heard.mjs && node checks/check-night.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.0"

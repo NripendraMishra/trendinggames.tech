@@ -38,6 +38,7 @@ export const HINGLISH = {
   result: { found: 'sahi pakde', mistakes: () => 'galti', lost: () => 'baar haare', missed: 'Is raat yahan chook hui:', nothing: 'Kuch nahi badla tha, sab theek tha.' },
   won: { title: (number) => `Raat ${number} kat gayi`, next: (room) => `Agli raat: ${room}. Waqt thoda kam milega.` },
   wonAll: { title: 'Subah ho gayi', text: 'Aap paanchon raatein kaat gaye.' },
+  full: { nights: (from) => `Raat ${from} se 5`, where: 'trendinggames.tech par free ↗', text: 'Is ghar ke teen kamre abhi baaki hain. Hamari website par woh free hain, aur khel yahin se aage chalega.', button: (number) => `Raat ${number} khelo ↗` },
   lost: { title: 'Lost', text: (clock) => `${clock} baje woh kamre mein aa gayi.` },
   opening: 'Kamra khul raha hai…',
   stuck: { title: 'Kamra nahi khula', text: 'Internet dekh lo, phir koshish karo.', button: 'Phir se koshish karo' },

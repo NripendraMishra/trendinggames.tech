@@ -14,14 +14,29 @@ function createButton(text, act) {
   return button;
 }
 
+/** In a new tab: the game stands inside a page of itch.io. */
+function createLink(text, url) {
+  const link = document.createElement('a');
+  Object.assign(link, { className: 'link', href: url, target: '_blank', rel: 'noopener', textContent: text });
+  return link;
+}
+
+function addSmall(made, text) {
+  const small = document.createElement('small');
+  small.textContent = text;
+  made.append(small);
+  return made;
+}
+
 function createLine(html) {
   const line = document.createElement('p');
   line.innerHTML = html;
   return line;
 }
 
-/** at, everywhere: the place of the night in NIGHTS. What the buttons do: onPlay(at), onResume(), onMenu(). volumeBar: stands on the menu and the pause, languageBar: on the menu. */
-export function createCards({ onPlay, onResume, onMenu, volumeBar, languageBar }) {
+/** at, everywhere: the place of the night in NIGHTS. What the buttons do: onPlay(at), onResume(), onMenu(). volumeBar: stands on the menu and the pause, languageBar: on the menu.
+ * fullGameUrl(): where the nights are that this build does not have; null if it has them all. */
+export function createCards({ onPlay, onResume, onMenu, volumeBar, languageBar, fullGameUrl }) {
   const [card, title, text, choices, nights, extras] = ['card', 'card-title', 'card-text', 'choices', 'nights', 'extras'].map(byId);
   const toMenu = () => [WORDS.menu, onMenu];
 
@@ -49,23 +64,18 @@ export function createCards({ onPlay, onResume, onMenu, volumeBar, languageBar }
     const play = [WORDS.start(at + 1), () => onPlay(at)];
     const openRules = (button) => open('over', WORDS.rules.title, WORDS.rules.lines, button);
     const readRules = [WORDS.rules.button, () => openRules([WORDS.back, () => openMenu(at, won)])];
-    if (!won) {
-      open('menu', TITLE, [], [play[0], () => openRules(play)], readRules); // nobody starts without having seen them
-      extras.append(volumeBar, languageBar);
-      return;
-    }
-    open('menu', TITLE, [], [at ? WORDS.goOn(at + 1) : WORDS.anew, play[1]], readRules);
-    nights.append(...NIGHTS.map((_, place) => nightButton(place, place > won)));
+    if (won) {
+      open('menu', TITLE, [], [at ? WORDS.goOn(at + 1) : WORDS.anew, play[1]], readRules);
+      nights.append(...NIGHTS.map((_, place) => nightButton(place, place > won)));
+    } else open('menu', TITLE, [], [play[0], () => openRules(play)], readRules); // nobody starts without having seen them
+    if (fullGameUrl) nights.append(addSmall(createLink(WORDS.full.nights(NIGHTS.length + 1), fullGameUrl()), WORDS.full.where));
     extras.append(volumeBar, languageBar);
   }
 
   function nightButton(at, isLocked) {
     const button = createButton(WORDS.night(at + 1), () => onPlay(at));
-    const room = document.createElement('small');
-    room.textContent = isLocked ? WORDS.locked : roomOf(at);
-    button.append(room);
     button.disabled = isLocked;
-    return button;
+    return addSmall(button, isLocked ? WORDS.locked : roomOf(at));
   }
 
   const openRoom = (at) => open('black', WORDS.night(at + 1), [roomOf(at), WORDS.opening]);
@@ -83,7 +93,10 @@ export function createCards({ onPlay, onResume, onMenu, volumeBar, languageBar }
     const result = resultOfNight(night);
     const play = (words) => [words, () => onPlay(next)];
     if (night.phase === 'lost') open('over', WORDS.lost.title, [WORDS.lost.text(clockAt(night.minutes)), ...result], play(WORDS.again(next + 1)), toMenu());
-    else if (isLast(at)) open('over', WORDS.wonAll.title, [WORDS.wonAll.text, ...resultOfAll(progress), ...missedIn(night)], play(WORDS.anew), toMenu());
+    else if (isLast(at) && fullGameUrl) {
+      open('over', WORDS.won.title(at + 1), [...result, WORDS.full.text], toMenu());
+      choices.prepend(createLink(WORDS.full.button(at + 2), fullGameUrl()));
+    } else if (isLast(at)) open('over', WORDS.wonAll.title, [WORDS.wonAll.text, ...resultOfAll(progress), ...missedIn(night)], play(WORDS.anew), toMenu());
     else open('over', WORDS.won.title(at + 1), [...result, WORDS.won.next(roomOf(next))], play(WORDS.start(next + 1)), toMenu());
   }
 

@@ -14,12 +14,14 @@ The step-by-step history is in the project memory, file `somethings-wrong`.
 | 8B: lighter + faster | passed on the owner's phone, committed (4442e7d) |
 | 8C: name + language | passed, committed ("step 8C" in the git log) |
 | 8D: site page | passed, committed ("step 8D" in the git log) |
-| **9: live, then itch.io, then reels** | **next, only when the owner says so** |
+| 9: live | done and pushed 2026-12-24 (42d8a2a), plays fine on the owner's phone |
+| **9: itch.io, nights 1 and 2 only** | **1 build: passed, committed. Next: 2 page material, 3 draft, 4 public, 5 devlog + forum post** |
+| 9: reels | after itch.io |
 | 7: normal version "Spot It" | planned only AFTER the horror game is live, in a new session |
 
-Nothing of this game is pushed: `main` is 20 commits ahead of `origin/main`. Nothing of it is on the live site yet.
+The itch build is `node scripts/build-itch.mjs she-moves-in-the-dark`. Its button after night 2 opens the site, which goes on at night 3 (`src/itch.js`).
 
-**First thing to do:** ask the owner whether step 9 (going live) may start.
+**Before the itch page goes public:** the site must be deployed again. The live one does not know how to go on at night 3 yet. Deploy and push only when the owner says so.
 
 ## 2. The game in short
 

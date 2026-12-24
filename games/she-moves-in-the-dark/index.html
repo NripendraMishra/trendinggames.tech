@@ -21,8 +21,9 @@
       canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
       [data-phase='search'] canvas { cursor: pointer; }
       kbd { font: inherit; }
-      button { padding: 13px 26px; font: inherit; line-height: 1.2; color: inherit; background: rgb(12 10 8 / 0.78); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; transition: opacity 0.2s; }
-      button:hover, button:focus-visible { background: rgb(58 44 26 / 0.92); outline: none; }
+      button, .link { padding: 13px 26px; font: inherit; line-height: 1.2; color: inherit; background: rgb(12 10 8 / 0.78); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; transition: opacity 0.2s; }
+      .link { display: grid; place-content: center; text-align: center; text-decoration: none; }
+      :is(button, .link):is(:hover, :focus-visible) { background: rgb(58 44 26 / 0.92); outline: none; }
       #edges { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.62) 100%); }
       #clock, #mistakes { position: fixed; top: 20px; text-shadow: 0 1px 6px #000; }
       #clock { left: 26px; font-size: 30px; }
@@ -47,7 +48,8 @@
       #choices :not(:first-child) { opacity: 0.8; border-color: transparent; }
       #choices :not(:first-child):is(:hover, :focus-visible) { opacity: 1; }
       #nights { gap: 10px; }
-      #nights button { width: 142px; padding: 9px 6px; font-size: 16px; }
+      #nights :is(button, .link) { width: 142px; padding: 9px 6px; font-size: 16px; }
+      #nights .link { width: auto; padding: 9px 16px; }
       #nights small { display: block; margin-top: 3px; font-size: 13px; opacity: 0.75; }
       #nights :disabled { opacity: 0.4; cursor: default; background: none; }
       #card[hidden], #card :empty:not(input) { display: none; }

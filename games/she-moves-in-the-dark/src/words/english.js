@@ -40,6 +40,7 @@ export const ENGLISH = {
   result: { found: 'right', mistakes: (number) => count(number, 'mistake', 'mistakes'), lost: (number) => count(number, 'night lost', 'nights lost'), missed: 'What you missed tonight:', nothing: 'Nothing had changed.' },
   won: { title: (number) => `You survived Night ${number}`, next: (room) => `Next night: ${room}. You’ll have a little less time.` },
   wonAll: { title: 'It’s morning', text: 'You survived all five nights.' },
+  full: { nights: (from) => `Nights ${from} to 5`, where: 'Free on trendinggames.tech ↗', text: 'Three more rooms of this house are waiting. They are free on our website, and you go on right from here.', button: (number) => `Play Night ${number} ↗` },
   lost: { title: 'You lost', text: (clock) => `At ${clock} she came into the room.` },
   opening: 'Opening the room…',
   stuck: { title: 'The room didn’t open', text: 'Check your internet and try again.', button: 'Try again' },

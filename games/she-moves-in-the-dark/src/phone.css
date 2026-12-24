@@ -29,9 +29,10 @@
   #card h1 { font-size: 30px; }
   #card.menu h1 { font-size: 50px; }
   #card p { margin: 0 0 4px; }
-  #card button { min-height: 44px; padding: 0 20px; }
+  #card :is(button, .link) { min-height: 44px; padding: 0 20px; }
   #nights { gap: 8px; width: 100%; }
   #card #nights button { flex: 0 1 122px; padding: 4px 2px; font-size: 15px; }
+  #card #nights .link { padding: 4px 14px; font-size: 15px; }
   #nights small { margin-top: 0; }
   #extras { gap: 6px 22px; margin-top: 0; }
   #card #languages button { padding: 0 12px; }

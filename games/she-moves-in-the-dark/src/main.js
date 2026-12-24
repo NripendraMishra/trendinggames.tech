@@ -10,6 +10,7 @@ import { createGlow } from './glow.js';
 import { createGrade } from './grade.js';
 import { createHearing, soundsOf } from './heard.js';
 import { createHouse } from './house.js';
+import { arrivalFrom, goOnUrl, IS_ITCH, withoutArrival } from './itch.js';
 import { createLanguage, languageFor } from './language.js';
 import { createLanguageBar } from './language-bar.js';
 import { createLoading } from './loading.js';
@@ -50,6 +51,7 @@ const scene = new Scene();
 scene.background = new Color(0x020203);
 const eyes = createEyes();
 const progress = createProgress(() => localStorage, NIGHTS.length, CUTS);
+goOnFromItch();
 const asked = import.meta.env.DEV && new URLSearchParams(location.search).get('night');
 let at = asked ? asked - 1 : progress.next; // the place of the night in NIGHTS
 const loading = createLoading();
@@ -64,6 +66,14 @@ composer.addPass(corners);
 const grade = createGrade();
 composer.addPass(grade.pass);
 const quality = createQuality(resize);
+
+/** Whoever comes from the end of the itch.io build goes on after its nights. */
+function goOnFromItch() {
+  const best = arrivalFrom(location.search, CUTS);
+  if (!best.length) return;
+  best.forEach((found, place) => progress.win(place, found));
+  history.replaceState(null, '', withoutArrival(location.href));
+}
 
 function speakIn(name) {
   speak(name);
@@ -134,7 +144,7 @@ const volume = createVolume(() => localStorage);
 const nightSounds = createSounds();
 const cardSounds = createSounds(); // apart from the night's, which stand still while the game is paused
 const volumeBar = createVolumeBar(volume, { onChange: setLoudness, onSettled: () => cardSounds.play('right') });
-const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar: volumeBar.bar, languageBar: createLanguageBar(language, changeLanguage) });
+const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar: volumeBar.bar, languageBar: createLanguageBar(language, changeLanguage), fullGameUrl: IS_ITCH ? () => goOnUrl(progress.best) : null });
 let power = createPower();
 let chill = createChill();
 let night = null;

@@ -1,10 +1,10 @@
 // Builds the itch.io upload of one game:
-//   node scripts/build-itch.mjs <name>          name = tractor-haul-horror | midnight-wicket | basti-se-bhaago-horror | basti-se-bhaago-2
+//   node scripts/build-itch.mjs <name>          name = tractor-haul-horror | midnight-wicket | basti-se-bhaago-horror | basti-se-bhaago-2 | she-moves-in-the-dark
 //   → itch-dist/<name>/      the files, to test locally
 //   → itch-dist/<name>.zip   upload this on itch.io (Kind of project: HTML)
 //
 // The game is built with vite's "itch" mode (the game itself adds what only the itch build has: a link to the
-// site, Midnight Wicket's 4-over match, Basti Se Bhaago 2's first two levels). Its page becomes index.html at the zip root, without the site's text
+// site, Midnight Wicket's 4-over match, the first two levels of Basti Se Bhaago 2 and nights of She Moves in the Dark). Its page becomes index.html at the zip root, without the site's text
 // section, GA tag and SEO tags. itch.io serves the game from a sub-folder, so every path must be relative.
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,6 +21,10 @@ const BUILDS = {
     game: 'basti-se-bhaago-2', title: 'Basti Se Bhaago 2', page: 'index.html', env: { LANGUAGE: 'english' },
     files: ['models', 'sounds', 'textures', 'voices'],
     leaveOut: /^(textures\/es|textures\/(posters|news|keepsakes|car_papers)\.webp|voices\/[^/]+\.mp3)$/,
+  },
+  'she-moves-in-the-dark': {
+    game: 'she-moves-in-the-dark', title: 'She Moves in the Dark', page: 'index.html',
+    files: ['models', 'sounds'], leaveOut: /^models\/(kitchen|study|attic)(-props)?\.glb$/, // the rooms of Nights 3 to 5
   },
 };
 
