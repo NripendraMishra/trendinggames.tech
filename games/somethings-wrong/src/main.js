@@ -11,6 +11,7 @@ import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
 import { createPower } from './power.js';
+import { createProgress } from './progress.js';
 import { createQuality } from './quality.js';
 import { createScreen } from './screen.js';
 
@@ -30,7 +31,9 @@ const scene = new Scene();
 scene.background = new Color(0x020203);
 const eyes = createEyes();
 const house = await createHouse(renderer, scene);
-let at = import.meta.env.DEV ? (new URLSearchParams(location.search).get('night') ?? 1) - 1 : 0; // the place of the night in NIGHTS
+const progress = createProgress(() => localStorage, NIGHTS.length);
+const asked = import.meta.env.DEV && new URLSearchParams(location.search).get('night');
+let at = asked ? asked - 1 : progress.next; // the place of the night in NIGHTS
 await house.open(NIGHTS[at].room);
 
 const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
@@ -90,13 +93,17 @@ function warmUp() {
 }
 
 const glow = createGlow();
-const screen = createScreen({ onStart: goOn, onFine: () => night?.sayFine() });
+const screen = createScreen({ onStart: goOn, onPick: play, onFine: () => night?.sayFine() });
 let power = createPower();
 let night = null;
 
 /** From a card into the next night, or into the same one again. */
-async function goOn() {
-  if (night) at = nightAfter(at, night.phase);
+function goOn() {
+  play(night ? nightAfter(at, night.phase) : at);
+}
+
+async function play(place) {
+  at = place;
   night = null;
   const { room } = NIGHTS[at];
   if (house.room.place !== room) {
@@ -138,6 +145,7 @@ function follow(night, before) {
   if (before === 'answer') glow.stop();
   if (night.phase === 'answer' && night.change) glow.start(night.change.things.map((name) => house.room.stage.things.get(name)), night.verdict === 'right' ? 'right' : 'missed');
   if (night.phase !== 'won' && night.phase !== 'lost') return;
+  if (night.phase === 'won') progress.win(at);
   screen.openEnd(night, at);
   house.prepare(NIGHTS[nightAfter(at, night.phase)].room);
 }
@@ -147,7 +155,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   const name = house.room.stage.lookAt({ x: (event.clientX / innerWidth) * 2 - 1, y: 1 - (event.clientY / innerHeight) * 2 }, eyes.camera);
   if (name) night.point(name); // a bare wall is no answer
 });
-screen.openRules(at);
+screen.openFirst(at, progress.won);
 
 let last = performance.now();
 let seconds = 0;

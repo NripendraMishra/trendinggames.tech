@@ -27,7 +27,11 @@
       #fine { pointer-events: auto; }
       #fine:disabled, body:not([data-phase='search']) #time { opacity: 0; pointer-events: none; }
       #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.8); }
-      #card[hidden], #start[hidden] { display: none; }
+      #nights { display: flex; gap: 10px; }
+      #nights button { width: 142px; padding: 9px 6px; font-size: 16px; }
+      #nights small { display: block; margin-top: 3px; font-size: 13px; opacity: 0.75; }
+      #nights :disabled { opacity: 0.4; cursor: default; background: none; }
+      :is(#card, #start, #nights)[hidden] { display: none; }
       #card:has(#start[hidden]) { background: #030304; }
       #card h1 { margin: 0; font-size: 52px; font-weight: normal; line-height: 1.1; }
       #card p { margin: 0 0 8px; max-width: 34em; }
@@ -48,6 +52,7 @@
       <h1 id="card-title"></h1>
       <div id="card-text"></div>
       <button id="start" type="button"></button>
+      <div id="nights" hidden></div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

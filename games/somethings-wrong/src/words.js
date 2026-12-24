@@ -10,6 +10,8 @@ export const WORDS = {
   rooms: { 'sitting-room': 'Baithak', bedroom: 'Sone ka kamra', kitchen: 'Rasoi', study: 'Padhne ka kamra', attic: 'Atari' },
   night: (number) => `Raat ${number}`,
   start: (number) => `Raat ${number} shuru karo`,
+  goOn: (number) => `Aage khelo: Raat ${number}`,
+  locked: 'Band hai',
   again: (number) => `Raat ${number} phir se khelo`,
   anew: 'Raat 1 se phir khelo',
   fine: 'Sab theek hai',
