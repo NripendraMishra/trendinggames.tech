@@ -29,6 +29,13 @@ ROOMS = {
         bulb=(.1, -.1, 2.36),
         wallpaper="limewash", wallpaper_repeat=3.3,  # one picture from the floor to the ceiling
         beams=(2.0, .6, -.8, -2.2)),
+    "study": dict(
+        half_width=3.0, height=3.4, panel_top=1.18, floor="herringbone_parquet",
+        window=(-.7, .42, .95, 2.7),
+        door=(1.98, 2.84, 2.3), hinge=1,
+        bulb=(.1, -.3, 2.46),
+        wallpaper="wallpaper_trellis", wallpaper_repeat=1.45, curtain=(.075, .07, .028),
+        carpet="carpet_green", carpet_at=(-.1, -.1, 3.3, 2.2)),
 }
 ROOM, DRAWN, SOURCE = sys.argv[sys.argv.index("--") + 1:][:3]
 OUT = os.path.join(HERE, "..", "public", "models", ROOM + ".glb")

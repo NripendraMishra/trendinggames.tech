@@ -72,5 +72,24 @@ ROOMS = {
         "pomegranate": ("food_pomegranate_01", 1500, 256, STANDS, ""),
         "diya_lantern": ("brass_diya_lantern", 5000, 512, STANDS, ""),
     },
+    "study": {
+        "desk_chair": ("gallinera_chair", 6000, 1024, STANDS, ""),
+        "armchair": ("chinese_armchair", 2675, 1024, STANDS, ""),
+        "stool": ("chinese_stool", 1090, 512, STANDS, ""),
+        "chess_table": ("round_wooden_table_02", 3500, 512, STANDS, ""),
+        "chess_board": ("chess_set", 1000, 512, STANDS, "board"),
+        "black_pieces": ("chess_set", 6000, 256, STANDS, "_black"),
+        "white_pieces": ("chess_set", 6000, 256, STANDS, "_white"),
+        "statue": ("gothic_statue", 12000, 1024, STANDS, ""),
+        "console": ("chinese_console_table", 4000, 1024, STANDS, ""),
+        "lion": ("lion_head", 6000, 512, STANDS, ""),
+        "books": ("book_encyclopedia_set_01", 5000, 512, STANDS, ""),
+        "ship": ("dutch_ship_medium", 6000, 512, STANDS, "_hull"),
+        "shield": ("kite_shield", 3000, 512, HANGS, ""),
+        "sword": ("antique_estoc", 3000, 512, HANGS, ""),
+        "microscope": ("vintage_microscope", 5000, 512, STANDS, ""),
+        "candlestick": ("wooden_candlestick", 2000, 256, STANDS, ""),
+        "notebook": ("binder_notebook", 3000, 512, STANDS, "binder_notebook"),
+    },
 }
-FLOORS = ["old_wooden_floor_02", "floor_tiles_06"]
+FLOORS = ["old_wooden_floor_02", "floor_tiles_06", "herringbone_parquet"]

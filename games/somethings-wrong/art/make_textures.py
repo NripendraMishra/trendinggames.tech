@@ -264,6 +264,156 @@ def embers(size=256):
     save("embers", np.stack([k, k ** 2 * .42, k ** 4 * .10], -1))
 
 
+
+def wallpaper_trellis(size=1024, across=4):
+    """Study: a gold trellis on dark red, a small flower in every field."""
+    im = Image.new("RGB", (size, size), (64, 27, 24))
+    d = ImageDraw.Draw(im)
+    step = size // across
+    for j in range(-1, across + 1):
+        for i in range(-1, across + 1):
+            for cx, cy in ((i * step, j * step), ((i + .5) * step, (j + .5) * step)):
+                field = [(cx, cy - step / 2), (cx + step / 2, cy), (cx, cy + step / 2), (cx - step / 2, cy)]
+                d.line(field + field[:1], fill=(98, 58, 36), width=4)
+                d.line([(x + (cx - x) * .09, y + (cy - y) * .09) for x, y in field + field[:1]], fill=(82, 42, 30), width=2)
+                for k in range(8):
+                    petal(d, cx, cy, k * np.pi / 4, 32 if k % 2 else 46, 14, (96, 58, 36) if k % 2 else (114, 76, 46))
+                d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=(64, 27, 24))
+                for x, y in field:
+                    d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=(114, 76, 46))
+    save("wallpaper_trellis", aged(np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))) / 255, size, (.13, .07, .04)))
+
+
+def carpet_green(w=1536, h=1024):
+    dark, green, cream, gold, red = (20, 30, 24), (38, 62, 46), (168, 154, 112), (142, 104, 48), (104, 34, 28)
+    im = Image.new("RGB", (w, h), green)
+    d = ImageDraw.Draw(im)
+    for inset, fill in [(0, dark), (22, gold), (28, dark), (120, gold), (127, cream), (134, green)]:
+        d.rectangle([inset, inset, w - 1 - inset, h - 1 - inset], fill=fill)
+
+    def leafy(x, y, turn, size):
+        for side, long in ((0, 1), (.7, .8), (-.7, .8)):
+            petal(d, x, y, turn + side, size * long, size * .32, gold)
+        d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=red)
+
+    for i in range(19):
+        x = 74 + i * (w - 148) / 18
+        for y, turn in ((92, -np.pi / 2), (h - 92, np.pi / 2)):
+            leafy(x, y, turn, 44)
+    for i in range(1, 12):
+        y = 74 + i * (h - 148) / 12
+        for x, turn in ((92, np.pi), (w - 92, 0)):
+            leafy(x, y, turn, 44)
+    for i in range(9):
+        for j in range(5):
+            x, y = 240 + i * (w - 480) / 8, 220 + j * (h - 440) / 4
+            for k in range(4):
+                petal(d, x, y, k * np.pi / 2 + (np.pi / 4 if (i + j) % 2 else 0), 34, 14, (red, cream)[(i + j) % 2])
+    for r, fill in [(1, dark), (.95, gold), (.92, red), (.70, gold), (.67, dark), (.36, cream), (.33, green)]:
+        a = np.linspace(0, 2 * np.pi, 241)
+        k = 1 + .10 * np.abs(np.cos(a * 6))
+        d.polygon([(w / 2 + 330 * r * p, h / 2 + 235 * r * q) for p, q in zip(np.cos(a) * k, np.sin(a) * k)], fill=fill)
+    for i in range(12):
+        a = i * np.pi / 6
+        leafy(w / 2 + 262 * np.cos(a), h / 2 + 186 * np.sin(a), a, 42)
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))) / 255
+    wear = np.asarray(Image.fromarray((noise(1024, 1.6, 1, 30) * 255).astype(np.uint8)).resize((w, h))) / 255
+    weave = .86 + .14 * (np.indices((h, w)).sum(0) % 4 < 2)
+    a = a * (.72 + .28 * wear[..., None]) + a.mean(2, keepdims=True) * (.24 * (1 - wear[..., None]))
+    save("carpet_green", a * weave[..., None])
+
+
+def spines(w=1024, h=512, books=16):
+    """The backs of sixteen old books side by side."""
+    leather = [(84, 30, 24), (52, 32, 20), (30, 44, 34), (34, 38, 56), (104, 70, 38), (66, 22, 30), (40, 36, 30), (120, 94, 62)]
+    im = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(im)
+    wide = w // books
+    for i in range(books):
+        x = i * wide
+        colour = leather[(i * 5) % len(leather)]
+        d.rectangle([x, 0, x + wide, h], fill=colour)
+        for y in ([40, 48, 130, 220, 380, 464, 472], [60, 150, 158, 350, 358, 450], [30, 250, 262, 480])[i % 3]:
+            d.rectangle([x, y, x + wide, y + 4], fill=(150, 112, 54))
+        if i % 4 != 3:  # the title: too worn to read
+            label = [x + 7, 150 + 18 * (i % 3), x + wide - 7, 208 + 18 * (i % 3)]
+            d.rectangle(label, fill=((40, 14, 12), (22, 26, 24), (150, 120, 76))[i % 3])
+            for row in range(3):
+                y = label[1] + 12 + row * 14
+                d.line([x + 14 + 3 * ((i + row) % 3), y, x + wide - 14 - 4 * ((i * row) % 3), y], fill=(160, 124, 64) if i % 3 != 2 else (60, 40, 26), width=4)
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(.8))) / 255
+    across = ((np.arange(w) % wide) + .5) / wide * 2 - 1
+    wear = np.asarray(Image.fromarray((noise(1024, 1.0, 2, 300) * 255).astype(np.uint8)).crop((0, 0, w, h))) / 255
+    save("spines", a * ((1 - .62 * across ** 4)[None, :] * (.70 + .5 * wear))[..., None])
+
+
+def globe(w=1024, h=512):
+    """An old globe: the coasts are nobody's."""
+    n = noise(1024, 1.75, 2, 200)[256:768]
+    y, x = np.mgrid[0:h, 0:w]
+    seam = np.clip(np.minimum(x, w - 1 - x) / 40, 0, 1)
+    land = np.clip((n - .60) * 40, 0, 1)
+    coast = np.exp(-((n - .60) / .012) ** 2)
+    a = mix(land, (.13, .22, .21), (.50, .39, .20)) * (.82 + .3 * n)[..., None]
+    lines = np.maximum((x % (w // 12) < 2), (y % (h // 6) < 2)) * .45
+    a = mix(np.clip(np.maximum(coast * .85, lines), 0, 1) * seam, a, (.13, .08, .04))
+    save("globe", a)
+
+
+def family_photo(name, has_guest, w=900, h=640, cut=(300, 130, 1560, 1230)):
+    """A family before their house, long ago. The guest stands behind them in a black veil."""
+    big = Image.new("L", (w * 2, h * 2), 150)
+    d = ImageDraw.Draw(big)
+    d.rectangle([0, 0, w * 2, 250], fill=126)
+    for x in range(80, w * 2, 330):  # the verandah
+        d.rectangle([x, 120, x + 62, 940], fill=186)
+        d.rectangle([x - 16, 104, x + 78, 150], fill=196)
+        d.rectangle([x + 62, 150, x + 330, 930], fill=78)
+    d.rectangle([0, 60, w * 2, 122], fill=200)
+    d.rectangle([0, 930, w * 2, h * 2], fill=166)
+
+    def person(x, y, size, coat, hair, is_seated=False, is_lady=False, has_turban=False):
+        s = lambda v: v * size
+        body = [(-.62, .55), (-.40, .34), (.40, .34), (.62, .55), (.74, 2.0), (.80, 3.2), (-.80, 3.2), (-.74, 2.0)] if not is_seated else \
+               [(-.62, .55), (-.40, .34), (.40, .34), (.62, .55), (.78, 1.7), (1.0, 2.1), (.95, 3.4), (-.95, 3.4), (-1.0, 2.1), (-.78, 1.7)]
+        d.polygon([(x + s(a), y + s(b)) for a, b in body], fill=coat)
+        d.rectangle([x - s(.14), y + s(.10), x + s(.14), y + s(.45)], fill=170)
+        if not is_lady:
+            d.polygon([(x - s(.17), y + s(.36)), (x + s(.17), y + s(.36)), (x, y + s(1.1))], fill=214)
+        if is_lady:  # the end of her sari over her hair
+            d.ellipse([x - s(.42), y - s(.62), x + s(.42), y + s(.50)], fill=min(255, coat + 14))
+        d.ellipse([x - s(.31), y - s(.48), x + s(.31), y + s(.30)], fill=188)
+        d.chord([x - s(.33), y - s(.54), x + s(.33), y + s(.16)], 188, 352, fill=hair)
+        if has_turban:
+            d.ellipse([x - s(.46), y - s(.72), x + s(.46), y - s(.12)], fill=216)
+            d.line([x - s(.40), y - s(.30), x + s(.30), y - s(.62)], fill=170, width=int(s(.05)))
+        for side in (-1, 1):
+            d.ellipse([x + side * s(.13) - s(.055), y - s(.12), x + side * s(.13) + s(.055), y - s(.04)], fill=52)
+            d.ellipse([x + side * s(.62) - s(.12), y + s(1.95), x + side * s(.62) + s(.12), y + s(2.25)], fill=182)
+        d.line([x - s(.09), y + s(.15), x + s(.09), y + s(.15)], fill=92, width=int(s(.045)))
+
+    if has_guest:
+        x, y = 1015, 330
+        d.ellipse([x - 66, y - 92, x + 66, y + 90], fill=16)
+        d.polygon([(x - 62, y - 10), (x + 62, y - 10), (x + 128, y + 170), (x + 150, y + 640), (x - 150, y + 640), (x - 128, y + 170)], fill=14)
+        d.ellipse([x - 36, y - 56, x + 36, y + 42], fill=66)
+        for side in (-1, 1):
+            d.ellipse([x + side * 16 - 9, y - 20, x + side * 16 + 9, y - 4], fill=10)
+    person(560, 420, 118, 58, 34, has_turban=True)
+    person(1310, 410, 122, 44, 30)
+    person(745, 610, 124, 74, 40, is_seated=True)
+    person(1130, 625, 118, 208, 30, is_seated=True, is_lady=True)
+    person(940, 850, 84, 120, 34)
+    h = round(w * (cut[3] - cut[1]) / (cut[2] - cut[0]))
+    a = np.asarray(big.filter(ImageFilter.GaussianBlur(3)).crop(cut).resize((w, h), Image.LANCZOS)) / 255
+    y, x = np.mgrid[0:h, 0:w]
+    fade = np.clip(1.25 - np.hypot((x / w - .5) * 1.5, (y / h - .5) * 1.5) ** 2 * 1.1, .25, 1)
+    stains = PHOTO_STAINS[:h, :w]
+    grey = np.clip(a * fade * (.80 + .30 * stains), 0, 1)
+    border = np.minimum.reduce([x, y, w - 1 - x, h - 1 - y]) < 34
+    save(name, np.where(border[..., None], np.array([.60, .52, .38]) * (.75 + .3 * stains)[..., None], mix(grey, (.05, .035, .02), (.74, .62, .44))))
+
+
 wallpaper()
 wood()
 carpet()
@@ -275,3 +425,10 @@ limewash()
 soot()
 embers()
 hearth()
+wallpaper_trellis()
+carpet_green()
+spines()
+globe()
+PHOTO_STAINS = noise(1024, 1.6, 1, 80)  # the same on both photos
+family_photo("family_photo_paper", False)
+family_photo("family_photo_with_her", True)

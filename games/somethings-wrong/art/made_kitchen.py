@@ -2,40 +2,13 @@
 # Like those they stand on their origin (on a wall: the middle of their back) and look towards -y here, +z in the game.
 import bpy, math, os
 from mathutils import Vector
-from building import BRASS, add, boxes, material, quads
+from building import BRASS, add, ball, boxes, grow_together, material, quads, tube
 
 WIDTH, DEPTH, TOP = 1.7, .72, .8       # of the hearth
 MOUTHS = (-.42, .42)                   # the middles of its two fire holes
 MOUTH = dict(half=.21, low=.13, side=.17, deep=.5)  # half as wide, its floor, the height of its straight sides, how deep
 HOOD = dict(low=1.86, high=3.2, lip=.15)
 STEEL = ("steel", (.72, .72, .72), .46, 1)
-
-
-def tube(name, path, radii, mat, sides=10):
-    """A round bar along points; its ends are closed."""
-    path = [Vector(p) for p in path]
-    points, faces = [], []
-    for i, (p, r) in enumerate(zip(path, radii)):
-        along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
-        across = along.cross(Vector((0, 1, 0)) if abs(along.y) < .8 else Vector((1, 0, 0))).normalized()
-        other = along.cross(across)
-        points += [p + r * (across * math.cos(2 * math.pi * k / sides) + other * math.sin(2 * math.pi * k / sides)) for k in range(sides)]
-    for i in range(len(path) - 1):
-        for k in range(sides):
-            n = (k + 1) % sides
-            faces.append((i * sides + k, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + k))
-    faces += [tuple(range(sides))[::-1], tuple(range(len(points) - sides, len(points)))]
-    corners = sum(len(f) for f in faces)
-    return add(name, points, faces, [(k % 7 / 7, k % 5 / 5) for k in range(corners)], mat, smooth=True)
-
-
-def ball(name, at, size, mat, rings=12):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=rings * 2, ring_count=rings, radius=1, location=at)
-    o = bpy.context.object
-    o.name, o.scale = name, size
-    o.data.shade_smooth()
-    o.data.materials.append(mat)
-    return o
 
 
 def arch(steps=14):
@@ -161,17 +134,7 @@ def someone_in_the_tub(drawn):
         thumb = side * .20
         flesh.append(tube("thumb", [wrist, place(side * .33, rim - .085, -.020), place(thumb + side * .05, rim - .045, .004), place(thumb, rim - .020, .016)], [.018, .015, .0125, .009], skin))
         flesh.append(tube("wrist", [wrist, place(side * .52, rim - .17, -.20)], [.024, .023], skin))
-        bpy.ops.object.select_all(action='DESELECT')
-        for part in flesh:
-            part.select_set(True)
-        bpy.context.view_layer.objects.active = flesh[0]
-        bpy.ops.object.join()
-        hand = bpy.context.object
-        for kind, values in [('REMESH', dict(mode='VOXEL', voxel_size=.0028, use_smooth_shade=True)), ('SMOOTH', dict(factor=.5, iterations=3)), ('DECIMATE', dict(ratio=.16))]:
-            m = hand.modifiers.new(kind, kind)
-            for key, value in values.items():
-                setattr(m, key, value)
-            bpy.ops.object.modifier_apply(modifier=m.name)
+        hand = grow_together(flesh, .0028, 3, .16)
         whole.append(hand)
 
     head = ball("someone_in_the_tub", (0, 0, 0), (1, 1, 1), hair, 40)

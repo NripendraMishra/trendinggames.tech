@@ -1,5 +1,6 @@
 # The simple shapes and materials that room.py and made_*.py build with. Blender: x right, y into the room, z up, metres.
-import bpy
+import bpy, math
+from mathutils import Vector
 
 BRASS = ("brass", (.62, .42, .17), .35, 1)
 
@@ -83,3 +84,47 @@ def boxes(name, list_of_boxes, mat, bevel=.006, tile=1.0, turn=None):
         m.width, m.segments = bevel, 2
         m.harden_normals = True
     return o
+
+
+def tube(name, path, radii, mat, sides=10):
+    """A round bar along points; its ends are closed."""
+    path = [Vector(p) for p in path]
+    points, faces = [], []
+    for i, (p, r) in enumerate(zip(path, radii)):
+        along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        across = along.cross(Vector((0, 1, 0)) if abs(along.y) < .8 else Vector((1, 0, 0))).normalized()
+        other = along.cross(across)
+        points += [p + r * (across * math.cos(2 * math.pi * k / sides) + other * math.sin(2 * math.pi * k / sides)) for k in range(sides)]
+    for i in range(len(path) - 1):
+        for k in range(sides):
+            n = (k + 1) % sides
+            faces.append((i * sides + k, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + k))
+    faces += [tuple(range(sides))[::-1], tuple(range(len(points) - sides, len(points)))]
+    corners = sum(len(f) for f in faces)
+    return add(name, points, faces, [(k % 7 / 7, k % 5 / 5) for k in range(corners)], mat, smooth=True)
+
+
+def ball(name, at, size, mat, rings=12):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=rings * 2, ring_count=rings, radius=1, location=at)
+    o = bpy.context.object
+    o.name, o.scale = name, size
+    o.data.shade_smooth()
+    o.data.materials.append(mat)
+    return o
+
+
+def grow_together(parts, voxel, smooth, keep):
+    """Joins parts that touch into one soft body. voxel: how fine, in metres; keep: the share of its triangles that stays."""
+    bpy.ops.object.select_all(action='DESELECT')
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.join()
+    body = bpy.context.object
+    for kind, values in [('REMESH', dict(mode='VOXEL', voxel_size=voxel, use_smooth_shade=True)), ('SMOOTH', dict(factor=.5, iterations=smooth)), ('DECIMATE', dict(ratio=keep))]:
+        m = body.modifiers.new(kind, kind)
+        for key, value in values.items():
+            setattr(m, key, value)
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    return body

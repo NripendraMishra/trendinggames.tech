@@ -10,5 +10,6 @@
 import { BEDROOM } from './bedroom.js';
 import { KITCHEN } from './kitchen.js';
 import { SITTING_ROOM } from './sitting-room.js';
+import { STUDY } from './study.js';
 
-export const ROOMS = [SITTING_ROOM, BEDROOM, KITCHEN];
+export const ROOMS = [SITTING_ROOM, BEDROOM, KITCHEN, STUDY];
