@@ -1,12 +1,28 @@
 // Every word the player reads.
+
+/** minutes: since midnight. */
+export function clockAt(minutes) {
+  const hour = Math.floor(minutes / 60) || 12;
+  return `${hour}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
 export const WORDS = {
   title: 'Something’s Wrong',
-  rules: [
-    'Kamra dhyan se dekho aur yaad karo.',
-    'Bijli jaayegi. Wapas aane par jo badla ho, us par click karo.',
-    'Kuch na badla ho to “Sab theek hai” dabao.',
-    'Har galti par <em>woh</em> ek kadam paas aati hai. Teesri galti aakhri hai.',
-  ],
+  menu: 'Menu',
+  back: 'Wapas',
+  rules: {
+    title: 'Kaise khelna hai',
+    button: 'Kaise khelna hai',
+    lines: [
+      'Kamra dhyan se dekho aur yaad karo.',
+      'Bijli jaayegi. Wapas aane par jo badla ho, us par click karo.',
+      'Kuch na badla ho to “Sab theek hai” dabao, ya Space.',
+      'Har galti par <em>woh</em> ek kadam paas aati hai. Teesri galti aakhri hai.',
+      'Beech mein rukna ho to Esc dabao.',
+    ],
+  },
+  pause: 'Ruko (Esc)',
+  paused: { title: 'Khel ruka hua hai', text: 'Menu par gaye to yeh raat shuru se khelni hogi.', button: 'Wapas khelo' },
   rooms: { 'sitting-room': 'Baithak', bedroom: 'Sone ka kamra', kitchen: 'Rasoi', study: 'Padhne ka kamra', attic: 'Atari' },
   night: (number) => `Raat ${number}`,
   start: (number) => `Raat ${number} shuru karo`,

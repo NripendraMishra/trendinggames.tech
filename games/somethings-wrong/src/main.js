@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { createCards } from './cards.js';
 import { createEyes } from './eyes.js';
 import { createGlow } from './glow.js';
 import { createHouse } from './house.js';
@@ -93,43 +94,64 @@ function warmUp() {
 }
 
 const glow = createGlow();
-const screen = createScreen({ onStart: goOn, onPick: play, onFine: () => night?.sayFine() });
+const screen = createScreen({ onFine: () => night?.sayFine(), onPause: pause });
+const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu });
 let power = createPower();
 let night = null;
+let isPaused = false;
+let phase = null; // of the night, in the frame before
 
-/** From a card into the next night, or into the same one again. */
-function goOn() {
-  play(night ? nightAfter(at, night.phase) : at);
-}
-
+/** place: of the night in NIGHTS. From any card. */
 async function play(place) {
   at = place;
-  night = null;
+  leaveNight();
   const { room } = NIGHTS[at];
   if (house.room.place !== room) {
-    screen.openRoom(at);
+    cards.openRoom(at);
     house.prepare(room);
     await new Promise((done) => setTimeout(done, TIME_TO_READ)); // first: building stops the picture, and the card must be on it
     try {
       await house.open(room);
     } catch (error) {
       console.error(error);
-      screen.openStuck();
+      cards.openStuck(at);
       return;
     }
     getReady();
   }
-  startNight();
-  screen.closeCard();
+  const { search, hiding } = NIGHTS[at];
+  night = createNight({ power, changes: room.changes, search, hiding, onDark: changeRoom });
+  cards.close();
 }
 
-function startNight() {
-  const { room, search, hiding } = NIGHTS[at];
+/** The room is as it was before anything happened, and its light is on. */
+function leaveNight() {
+  night = null;
+  isPaused = false;
+  phase = null;
+  glow.stop();
   house.room.stage.reset();
   house.room.mistress.standAt(0);
   house.room.lights.redrawMoon();
   power = createPower();
-  night = createNight({ power, changes: room.changes, search, hiding, onDark: changeRoom });
+  screen.hide();
+}
+
+function goToMenu() {
+  leaveNight();
+  at = progress.next;
+  cards.openMenu(at, progress.won);
+}
+
+function pause() {
+  if (!night || cards.isOpen) return;
+  isPaused = true;
+  cards.openPause(night, at);
+}
+
+function resume() {
+  isPaused = false;
+  cards.close();
 }
 
 function changeRoom(change, mistakes) {
@@ -146,7 +168,7 @@ function follow(night, before) {
   if (night.phase === 'answer' && night.change) glow.start(night.change.things.map((name) => house.room.stage.things.get(name)), night.verdict === 'right' ? 'right' : 'missed');
   if (night.phase !== 'won' && night.phase !== 'lost') return;
   if (night.phase === 'won') progress.win(at);
-  screen.openEnd(night, at);
+  cards.openEnd(night, at);
   house.prepare(NIGHTS[nightAfter(at, night.phase)].room);
 }
 
@@ -155,15 +177,26 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   const name = house.room.stage.lookAt({ x: (event.clientX / innerWidth) * 2 - 1, y: 1 - (event.clientY / innerHeight) * 2 }, eyes.camera);
   if (name) night.point(name); // a bare wall is no answer
 });
-screen.openFirst(at, progress.won);
+addEventListener('keydown', (event) => {
+  if (event.repeat) return;
+  if (event.code === 'Escape') {
+    if (isPaused) resume();
+    else pause();
+  }
+  if (event.code !== 'Space' || event.target.closest('#card')) return; // a button of the card presses itself
+  event.preventDefault(); // or a button of the night, clicked before, would press itself too
+  if (cards.isOpen) cards.pressMain();
+  else night?.sayFine();
+});
+cards.openMenu(at, progress.won);
 
 let last = performance.now();
 let seconds = 0;
-let phase = null; // of the frame before
 renderer.setAnimationLoop((now) => {
   quality.note((now - last) / 1000);
   const dt = Math.min((now - last) / 1000, LONGEST_STEP);
   last = now;
+  if (isPaused) return; // a black card lies over the picture
   seconds += dt;
   if (night) {
     night.step(dt);
