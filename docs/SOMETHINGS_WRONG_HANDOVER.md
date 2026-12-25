@@ -38,7 +38,7 @@ A horror game for the browser (Three.js + Vite, folder `games/she-moves-in-the-d
 
 - 3D rooms, no CCTV: the power-cut idea is what sets it apart from Anomaly Watch and Seeing Things. Good play on phones is our edge.
 - The horror game goes live first; "Spot It" comes later.
-- Name: "She Moves in the Dark", the same in every language. Languages: English, Hinglish, Spanish, picked by themselves (section 5).
+- Name: "She Moves in the Dark", the same in every language. Languages: English for everybody, Hinglish and Spanish by choice in the menu (section 5).
 - "Indian" or "Hindi" must not be the site's identity.
 - The house, her face, all sounds, the scream and the cold look are passed. Do not change them without asking.
 
@@ -79,7 +79,7 @@ Both leave files alone that are packed already. The unpacked models are in git a
   A web search found no game with exactly this name. It was not a trademark check.
 - **Words:** one file for each language in `src/words/` (`english.js`, `hinglish.js`, `spanish.js`), all of the same shape. `src/words.js` holds the name and the language in use.
   The owner approved the list. No Spanish speaker has read it.
-- **Which language** (`src/language.js`, the same rule as the site's homepage): Spanish browser: Spanish. Hindi in the browser or time zone of India: Hinglish. Everybody else: English.
+- **Which language** (`src/language.js`): English for everybody, whatever the browser's language or time zone (the owner, 2026-12-25; until then the game picked it by itself, as the homepage banner of Basti Se Bhaago 2 still does). The same on the site, itch.io and GamePix.
   Three buttons in the menu (`src/language-bar.js`) change it at once; only a choice made there is kept.
 - `src/phone.css`: on narrow phones long answers no longer touch the clock and the mistake marks (that was there since 8A).
 
