@@ -1,4 +1,6 @@
 // What only a phone or a tablet needs: the whole screen, held sideways, that does not go dark while nobody touches it.
+// GamePix shows the game either way up and forbids a sign that asks to turn the phone: there upright.css makes room instead.
+import { IS_GAMEPIX } from './portal.js';
 import { WORDS } from './words.js';
 
 export const isPhone = matchMedia('(pointer: coarse)').matches;
@@ -6,7 +8,7 @@ const upright = matchMedia('(pointer: coarse) and (orientation: portrait)'); // 
 
 /** Call it during a tap: a browser allows it only then. Where there is no full screen (an iPhone) the game goes on in the page. */
 async function goFullScreen() {
-  if (!isPhone || !document.fullscreenEnabled || document.fullscreenElement) return;
+  if (!isPhone || IS_GAMEPIX || !document.fullscreenEnabled || document.fullscreenElement) return;
   try {
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     await screen.orientation.lock('landscape');
@@ -24,8 +26,9 @@ async function stayAwake() {
   }
 }
 
-/** The sign that covers an upright phone. A tap on it asks again: with the phone's own rotation switched off there is no other way back. */
+/** Tells the styles which ways the game may be held, and with that puts up the sign that covers an upright phone. A tap on it asks again: with the phone's own rotation switched off there is no other way back. */
 export function putUpTurnSign() {
+  document.documentElement.dataset.held = IS_GAMEPIX ? 'either-way' : 'sideways';
   writeTurnSign();
   document.getElementById('turn-phone').addEventListener('click', goFullScreen);
 }
@@ -42,11 +45,12 @@ export function carePhone(onAway) {
     goFullScreen();
     stayAwake();
   }, true); // before the button acts: it may take itself off the card
-  upright.addEventListener('change', () => isUpright() && onAway());
+  upright.addEventListener('change', () => isCovered() && onAway());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) onAway();
     else stayAwake();
   });
 }
 
-export const isUpright = () => upright.matches;
+/** By the sign. */
+export const isCovered = () => !IS_GAMEPIX && upright.matches;

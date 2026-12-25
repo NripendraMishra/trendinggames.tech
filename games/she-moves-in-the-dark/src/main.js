@@ -17,7 +17,7 @@ import { createLoading } from './loading.js';
 import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, CUTS, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
-import { carePhone, isUpright, putUpTurnSign, writeTurnSign } from './phone.js';
+import { carePhone, isCovered, putUpTurnSign, writeTurnSign } from './phone.js';
 import { createPortal, IS_GAMEPIX } from './portal.js';
 import { createPower } from './power.js';
 import { createProgress } from './progress.js';
@@ -50,7 +50,7 @@ renderer.shadowMap.type = PCFShadowMap;
 
 const scene = new Scene();
 scene.background = new Color(0x020203);
-const eyes = createEyes();
+const eyes = createEyes(IS_GAMEPIX); // there an upright window has the picture in a band
 const progress = createProgress(() => localStorage, NIGHTS.length, CUTS);
 goOnFromItch();
 const asked = import.meta.env.DEV && new URLSearchParams(location.search).get('night');
@@ -89,14 +89,15 @@ function speakIn(name) {
 
 function resize() {
   const { most, samples, corners: hasCorners } = quality.quality;
+  const { clientWidth: width, clientHeight: height } = renderer.domElement;
   renderer.setPixelRatio(Math.min(devicePixelRatio, most));
-  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setSize(width, height, false);
   for (const target of [composer.renderTarget1, composer.renderTarget2]) target.samples = samples;
   composer.setPixelRatio(renderer.getPixelRatio());
-  composer.setSize(innerWidth, innerHeight);
+  composer.setSize(width, height);
   corners.enabled = hasCorners;
   corners.setSize(renderer.domElement.width / 2, renderer.domElement.height / 2); // soft dark corners need no sharp picture
-  eyes.resize(innerWidth / innerHeight);
+  eyes.resize(width / height);
 }
 addEventListener('resize', resize);
 resize();
@@ -185,7 +186,7 @@ async function play(place) {
   cards.close();
   scrollTo(0, 0);
   portal.nightStarts();
-  if (isUpright()) pause();
+  if (isCovered()) pause();
 }
 
 /** The room is as it was before anything happened, and its light is on. */
@@ -294,7 +295,8 @@ function follow(night, before) {
 listenForTaps(renderer.domElement, ({ x, y, reach }) => {
   if (isHeld || night?.phase !== 'search') return;
   const round = reach ? ROUND.map(([right, down]) => [x + right * reach, y + down * reach]) : [];
-  const points = [[x, y], ...round].map(([right, down]) => ({ x: (right / innerWidth) * 2 - 1, y: 1 - (down / innerHeight) * 2 }));
+  const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
+  const points = [[x, y], ...round].map(([right, down]) => ({ x: ((right - left) / width) * 2 - 1, y: 1 - ((down - top) / height) * 2 }));
   const name = house.room.stage.lookAt(points, eyes.camera);
   if (name) night.point(name); // a bare wall is no answer
 });

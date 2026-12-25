@@ -9,19 +9,20 @@ const HEIGHT_OF_VIEW = 44; // degrees, on a 16:9 screen
 const NARROWEST = 71.3; // degrees, sideways: as wide as on a 16:9 screen; a squarer one sees more above and below instead
 const WIDEST = 78; // degrees, sideways: a wider screen cuts above and below instead
 const TALLEST = 62; // degrees: an upright window would see the room as through a fisheye
+const TALLEST_SQUARE = NARROWEST; // likewise, where the picture is never upright itself: a square one still shows the whole width
 const DRIFT = { sideways: 0.07, forward: 0.05, seconds: 17 };
 const JOLT = { size: 0.045, gone: 0.35, sideways: 31, up: 23 }; // of the head when she is upon us: radians, seconds until it is nearly over, and how fast
 const BREATH = { up: 0.007, tilt: 0.0022, seconds: 4.2 };
 
-/** Returns { camera, resize(aspect), step(seconds, fright), sideOf(thing) }. */
-export function createEyes() {
+/** isNeverUpright: the picture is at least as wide as it is high. Returns { camera, resize(aspect), step(seconds, fright), sideOf(thing) }. */
+export function createEyes(isNeverUpright) {
   const camera = new PerspectiveCamera(HEIGHT_OF_VIEW, 1, 0.05, 40);
   const target = new Vector3();
 
   function resize(aspect) {
     camera.aspect = aspect;
     const heightFor = (sideways) => MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(sideways / 2)) / aspect));
-    camera.fov = Math.min(MathUtils.clamp(HEIGHT_OF_VIEW, heightFor(NARROWEST), heightFor(WIDEST)), TALLEST);
+    camera.fov = Math.min(MathUtils.clamp(HEIGHT_OF_VIEW, heightFor(NARROWEST), heightFor(WIDEST)), isNeverUpright ? TALLEST_SQUARE : TALLEST);
     camera.updateProjectionMatrix();
   }
 
