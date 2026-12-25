@@ -25,6 +25,18 @@ export const WORDS = {
   over: 'She has kept you. Click to begin a new night',
   out: 'You are out, with all four things. What the witch does with you now, comes in a later step. Click to begin a new night',
   list: { diary: 'her diary', comb: 'her comb', doll: 'her daughter’s doll', ring: 'her ring' },
+  took: {
+    coins: 'A handful of gold coins.',
+    pocket_watch: 'A gold pocket watch.',
+    goblet: 'A silver goblet.',
+    candlestick: 'A silver candlestick.',
+    elephant: 'A little golden elephant.',
+    clock: 'A golden clock. It is heavy.',
+    pearls: 'A string of pearls, with a ruby.',
+    jewel_box: 'A jewel box, full to the brim.',
+    lion: 'A golden lion. It takes both arms.',
+    matches: 'A match box. Two are left in it.',
+  },
   keysFound: 'Keys',
   keyNames: { library: 'library', attic: 'attic', cellar: 'cellar', main: 'main door' },
   // What the witch says at the start; what the thief sees or reads on what they find; what the locks say without a key.

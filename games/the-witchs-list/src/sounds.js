@@ -111,6 +111,11 @@ export function createSounds() {
       jingle();
     },
     ring: () => ring([3120, 4980], 0.05, LOUD.metal, 0.7),
+    valuable() {
+      ring([1870, 2790, 4120], 0, LOUD.metal * 0.8, 0.45);
+      rustle();
+    },
+    matches: () => [0, 0.06, 0.15, 0.21].forEach((wait) => knock(wait, 1500 + 700 * Math.random(), LOUD.wood * 0.6)),
     locked: () => [0, 0.13, 0.34].forEach((wait) => { knock(wait, 330); ring([1430, 2210], wait, LOUD.metal * 0.5, 0.07); }),
     unlocked() {
       ring([1650, 2480], 0, LOUD.metal * 0.6, 0.08);
@@ -120,7 +125,7 @@ export function createSounds() {
     whisper: () => [0, 0.17, 0.42, 0.55, 0.86, 1.02].forEach((wait) => hiss({ seconds: 0.2, pitch: 1800 + 2600 * Math.random(), sharp: 1.6, loud: LOUD.whisper, wait, shape: (t) => Math.sin(Math.PI * t) ** 1.5 })),
   };
 
-  /** what: a thing or a case of the chain (see finds.js), 'locked', 'unlocked' or 'whisper'. */
+  /** what: a thing or a case of the chain (see finds.js), 'valuable', 'matches', 'locked', 'unlocked' or 'whisper'. */
   const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
 
   return { start, foot, door, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };

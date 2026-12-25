@@ -1,6 +1,6 @@
 # Makes the downloaded furniture light enough for the web and puts it into one file, every thing as an object of its own.
 # Usage: blender -b --factory-startup --python props.py -- <room> <folder of the downloaded models>, then shrink_models.mjs, split_sets.py and measure_props.mjs
-# (writes ../public/models/<room>-props.glb; the rooms are in catalogue.py, what no library had in made.py). For "chain", the things of made_chain.py, one
+# (writes ../public/models/<room>-props.glb; the rooms are in catalogue.py, what no library had in made.py). For "chain" and "loot" (made_chain.py, made_loot.py), one
 # more folder: that of the unpacked files of She Moves in the Dark (see catalogue.py).
 # A thing on the floor or a table has its origin under its middle; one on a wall in the middle of its back; one on the ceiling at its top.
 # All of them look towards -y here, +z in the game.
@@ -10,9 +10,9 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from catalogue import HANGS, HANGS_FROM_CEILING, ROOMS, STANDS
-import made, made_chain
+import made, made_chain, made_loot
 
-MADE = {**made.MADE, **made_chain.MADE}
+MADE = {**made.MADE, **made_chain.MADE, **made_loot.MADE}
 ROOM, SOURCE = sys.argv[sys.argv.index("--") + 1:][:2]
 OUT = os.path.join(HERE, "..", "public", "models", ROOM + "-props.glb")
 

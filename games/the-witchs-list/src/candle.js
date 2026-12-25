@@ -18,6 +18,7 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     blowOut,
     step,
     shorten,
+    gain: (more) => { candle.matches += more; },
     renew,
   };
 

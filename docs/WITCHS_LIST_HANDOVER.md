@@ -3,11 +3,11 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Next: Step 4, valuables, bag, score, and more matches in the house.** Not built. Its plan needs the owner's yes first (section 5).
+**Next: Step 4B, the bag, its noise, throwing things away, and the score.** Approved, see section 5.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (9 commits) and not live. Cost so far: 0 credits.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (10 commits) and not live. Cost so far: 0 credits.
 
 | Step | What | State |
 |---|---|---|
@@ -19,8 +19,9 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 2B | gallery, study, bedroom, child's room, attic | passed, 4829cda |
 | 2C | rooms are loaded as needed | passed, d931085 |
 | 3A | locks, keys, the four things, clues, whispers | passed, 1625efd |
-| 3B | she grows worse with every theft | passed, the commit that brought this file |
-| **4** | **valuables, bag, score; more matches in the house** | **next** |
+| 3B | she grows worse with every theft | passed, 6146294 |
+| 4A | valuables and matches, in new places every night | passed |
+| **4B** | **bag, noise by weight, throwing away, score** | **next** |
 | 5 | the witch: 5A her look and the opening, 5B both deaths, 5C two endings | |
 | 6 | menu, save, pause, result | |
 | 7 | sounds | |
@@ -42,7 +43,7 @@ These parts are only stand-ins:
 | At the main door with fewer than four: the thief is held back | 5B: the witch kills |
 | Candle burned down: only darkness | 5B: the witch kills |
 | The witch's words are text only | 5A, 7 |
-| 8 matches are all there are | 4 |
+| Valuables can be taken, but do nothing yet | 4B |
 | Nothing is saved | 6 |
 | Sounds: from She Moves in the Dark, or made by code | 7 |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
@@ -80,25 +81,28 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 **Where difficulty stands** (bots; the fine tuning is step 8):
 
 - A careful runner gets away in 83%, 79% and 73% of the hunts after 0, 1 and 3 thefts. With keener hearing during a hunt it was 0 of 14 after the first theft: do not try that again.
-- The last way, from the ring to the main door, within 300 s: who hides gets out in 64% and never dies, in about 172 s. Who only runs always dies. Giving the runner 5, 7 or 9 s before she comes did not help (0%, 0%, 5%).
+- The last way, from the ring to the main door, within 15 minutes: who hides got out in 39 of 48 nights and never died; most needed 6 to 7 minutes. (An earlier note said 64% within 300 s: that was luck, from 14 nights.) Who only runs always dies. Giving the runner 5, 7 or 9 s before she comes did not help (0%, 0%, 5%).
 
-## 5. Step 4: what is decided and what the code gives you
+## 5. Step 4: valuables and the bag
 
-**Decided** (design note, section 6): valuables lie anywhere, most of them in dining room, kitchen and store; they are the score. The fuller the bag, the louder the steps. Things can be thrown away again. Valuables and matches lie in new places in every game.
+**4A, built:** every night 14 valuables of 9 kinds and 3 match boxes (2 matches each) lie in places drawn by lot from 54: 8 of the valuables in dining room, kitchen and store, 3 behind locks (only there: pearls, jewel box, lion), 3 elsewhere. Matches never lie behind a lock. A glint shows them when a flame is near. Taking them does not anger the mistress.
 
-**What the code gives you:**
+- Places: `src/spots.js`, measured on the furniture: who moves that moves these. Lots: `src/loot.js`. Picture: `src/loot-view.js`. Models: `art/made_loot.py`.
+- A night draws its lots from its own `random`, so bots with the same dice play other nights than before 4A.
 
-- Things to take: `find` on a thing in `src/rooms`, see `src/finds.js`. These are fixed; the valuables need places that are drawn by lot in every night.
-- How loud steps are: `NOISE` in `src/night.js`. After the first theft `KEENER` comes on top.
-- Matches: `src/candle.js`, 8 at the start.
-- Bots that hide and run: `checks/wanderer.mjs`.
+**4B, approved by the owner:**
+
+- No limit to the bag, but its weight makes noise: steps carry from 2.2 up to about 5 m walking, from 9 up to about 12 m running. The exact numbers come from bots.
+- G throws the last thing taken ahead. Its noise draws the mistress there.
+- The screen shows weight and worth. The score counts only for who gets out alive. Saving the best one comes with step 6.
+- **When caught, the bag falls down where the thief was caught.** The four things stay with the thief.
 
 ## 6. How to run and check
 
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # eleven checks: rules and bots. Side by side they take about a minute
+npm run check                          # twelve checks: rules and bots. check-escape is the slow one
 npx vite build --outDir <temporary folder>
 ```
 
@@ -113,6 +117,8 @@ In the page, `window.game` gives the tests everything.
 | `play-chain.mjs` | a bot plays the chain up to the main key, the mistress switched off |
 | `play-end.mjs` | the same from the cellar out of the main door, and into a new night |
 | `play-worse.mjs` | the fourth theft, the hunt after it, and being caught with the main key |
+| `play-loot.mjs` | takes every kind of valuable, pictures `shots/l-*.jpg` |
+| `flat.mjs` | finds flat free places on the furniture |
 | `cost.mjs http://localhost:5330/` | milliseconds a frame in six rooms; run it alone |
 
 - After about 50 s this headless Edge falls to exactly 1 frame a second. Older steps do it too, and the page itself is idle then. Keep page tests shorter. The owner has never reported it.
@@ -130,18 +136,18 @@ python art/split_sets.py
 node art/measure_props.mjs
 ```
 
-- The set `chain` takes a third folder: `~/Downloads/somethings-wrong-tools/before`.
-- `art/catalogue.py` lists the models from polyhaven.com (CC0). `art/made.py` and `art/made_chain.py` hold what we made. `art/pictures.py` makes pictures, the wall writing too.
+- The sets `chain` and `loot` take a third folder: `~/Downloads/somethings-wrong-tools/before`.
+- `art/catalogue.py` lists the models from polyhaven.com (CC0). `art/made.py`, `art/made_chain.py` and `art/made_loot.py` hold what we made. `art/pictures.py` makes pictures, the wall writing too.
 - Take things of She Moves in the Dark from `~/Downloads/somethings-wrong-tools/before` with `art/pick.py`. The files in that game's folder were made smaller for a player who never moves.
 - The skull is "Human Skull" by CDmir, CC0, https://opengameart.org/content/human-skull-0. The hands come from MPFB (CC0).
 - `shrink_models.mjs` refuses models with vertex colours: remove them in Blender.
 
 ## 8. What is known, and what is not
 
-**Checked for 3B:** all eleven checks and the build; `play-worse.mjs` in the page, without errors.
+**Checked for 4A:** all twelve checks and the build; `play-loot.mjs` in the page, without errors.
 
 **Not checked:** a whole night against her by a bot, from the first clue to the exit; the sounds by ear, her cry too; an NVIDIA chip; any phone.
-The owner passed 3A and 3B without remarks. How long those games took, and where they got stuck, was not told; it would help step 8.
+The owner passed 3A, 3B and 4A without remarks. How long those games took, and where they got stuck, was not told; it would help step 8.
 
 **Good to know:**
 

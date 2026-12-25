@@ -7,6 +7,7 @@ import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
 import { createLights, likeInTheHouse } from './lights.js';
+import { createLootView } from './loot-view.js';
 import { createMistressView } from './mistress-view.js';
 import { roomsNearby } from './nearby.js';
 import { createNight } from './night.js';
@@ -78,13 +79,14 @@ resize();
 
 const turns = createTurns();
 const workshop = createWorkshop(renderer, likeInTheHouse(), turns.inTurn);
-const house = createHouseView(doors, createThings(lights.letShine, turns.inTurn, workshop), lights.letShine, workshop);
+const things = createThings(lights.letShine, turns.inTurn, workshop);
+const house = createHouseView(doors, things, lights.letShine, workshop);
 const beforeFrames = setInterval(() => turns.step(PORTION.else));
-const [held, her, nook] = await Promise.all([createHeldView(candle, lights.letShine, renderer), createMistressView(), createNookView(), openHouse()]).catch((error) => {
+const [held, her, nook, loot] = await Promise.all([createHeldView(candle, lights.letShine, renderer), createMistressView(), createNookView(), createLootView(things), openHouse()]).catch((error) => {
   screen.stuck();
   throw error;
 });
-scene.add(house.group, her.figure, nook.group);
+scene.add(house.group, her.figure, nook.group, loot.group);
 const findsView = createFindsView(night.finds, chain, house);
 warmUp();
 quality.settle(secondsAFrame);
@@ -109,6 +111,7 @@ async function openHouse() {
 function warmUp() {
   eyes.step(0, thief);
   house.show(new Set(ROOMS.map(({ id }) => id)));
+  loot.step(0, night.lying, eyes.camera.position, 1, () => true);
   scene.traverse((part) => { part.frustumCulled = false; });
   renderer.render(scene, eyes.camera);
   scene.traverse((part) => { part.frustumCulled = true; });
@@ -170,6 +173,11 @@ const HAPPENS = {
     screen.list(chain.has);
     screen.say(WORDS.found[id]);
   },
+  took(thing) {
+    held.showFound(loot.modelOf(thing));
+    sounds.find(thing.kind);
+    screen.say(WORDS.took[thing.what]);
+  },
   locked(lock) {
     sounds.find('locked');
     screen.say(WORDS.lockedOut[lock]);
@@ -213,7 +221,7 @@ function distanceToHer() {
 
 function hint() {
   if (hiding.nook) return hiding.isHidden ? WORDS.comeOut : '';
-  if (night.find) return night.find.kind === 'find' ? WORDS.take : lockHint(night.find.kind === 'exit' ? 'main' : null) ?? WORDS.open;
+  if (night.find) return ['find', 'valuable', 'matches'].includes(night.find.kind) ? WORDS.take : lockHint(night.find.kind === 'exit' ? 'main' : null) ?? WORDS.open;
   if (night.reach) return (night.reach.isLocked && lockHint(night.reach.plan.lock)) || (night.reach.isShut ? WORDS.open : WORDS.shut);
   return night.nook ? WORDS.hide : candleHint();
 }
@@ -258,6 +266,7 @@ function draw(dt, body = thief, place = night.room) {
   her.figure.visible = !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
   house.show(seen);
   findsView.step();
+  loot.step(dt, night.lying, eyes.camera.position, candle.isLit ? fire.strength : 0, (id) => seen.has(id) && house.isReady(id));
   renderer.render(scene, eyes.camera);
   if (!isCaught) return held.draw(renderer, eyes.camera);
   her.scream(night.since);
