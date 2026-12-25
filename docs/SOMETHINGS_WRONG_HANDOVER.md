@@ -19,7 +19,7 @@ The step-by-step history is in the project memory, file `somethings-wrong`.
 | 9: English for everybody | live on the site and on itch.io since 2026-12-25 (b548d57) |
 | **10: GamePix, all five nights** | **sent for review 2026-12-25, no answer yet** |
 | 11: YouTube video (8:29) and reel 1 | uploaded by the owner 2026-12-25 |
-| 11: reel 2 | after the numbers of reel 1, about 2026-12-29; plan in `docs/SHE_MOVES_REELS_PLAN.md` (on the owner's computer, not in git) |
+| 11: reel 2 | no plan yet; decide after the numbers of reel 1, about 2026-12-29; ideas in `docs/SHE_MOVES_REELS_PLAN.md`, section 6 (on the owner's computer, not in git) |
 | 7: normal version "Spot It" | next new game, after the reels, in a new session |
 
 Where the game is:
