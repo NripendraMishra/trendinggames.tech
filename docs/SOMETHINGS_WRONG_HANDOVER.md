@@ -15,13 +15,24 @@ The step-by-step history is in the project memory, file `somethings-wrong`.
 | 8C: name + language | passed, committed ("step 8C" in the git log) |
 | 8D: site page | passed, committed ("step 8D" in the git log) |
 | 9: live | done and pushed 2026-12-24 (42d8a2a), plays fine on the owner's phone |
-| **9: itch.io, nights 1 and 2 only** | **1 build: passed, committed. Next: 2 page material, 3 draft, 4 public, 5 devlog + forum post** |
-| 9: reels | after itch.io |
-| 7: normal version "Spot It" | planned only AFTER the horror game is live, in a new session |
+| 9: itch.io, nights 1 and 2 only | public since 2026-12-24, devlog and forum post are out |
+| 9: English for everybody | live on the site and on itch.io since 2026-12-25 (b548d57) |
+| **10: GamePix, all five nights** | **sent for review 2026-12-25, no answer yet** |
+| 11: YouTube video (8:29) and reel 1 | uploaded by the owner 2026-12-25 |
+| 11: reel 2 | after the numbers of reel 1, about 2026-12-29; plan in `docs/SHE_MOVES_REELS_PLAN.md` (on the owner's computer, not in git) |
+| 7: normal version "Spot It" | next new game, after the reels, in a new session |
 
-The itch build is `node scripts/build-itch.mjs she-moves-in-the-dark`. Its button after night 2 opens the site, which goes on at night 3 (`src/itch.js`).
+Where the game is:
 
-**Before the itch page goes public:** the site must be deployed again. The live one does not know how to go on at night 3 yet. Deploy and push only when the owner says so.
+- **Site:** https://trendinggames.tech/she-moves-in-the-dark/ (all five nights).
+- **itch.io:** https://kraftsmen-impact.itch.io/she-moves-in-the-dark (edit page: https://itch.io/game/edit/5740542). Build: `node scripts/build-itch.mjs she-moves-in-the-dark`.
+  Its button after night 2 opens the site, which goes on at night 3 (`src/itch.js`). Texts and tags: `itch/she-moves-in-the-dark/page.md`.
+- **GamePix:** https://my.gamepix.com/games/she-moves-in-the-dark. Build: `node scripts/build-gamepix.mjs she-moves-in-the-dark`. Ads only between nights (`src/portal.js`);
+  there an upright phone shows the whole room in a band (`src/upright.css`), while the site and itch.io ask to turn the phone. Texts and tags: `itch/she-moves-in-the-dark/gamepix-page.md`.
+
+A change to the game reaches these three one by one: each needs its own build and upload. Deploy, upload and push only when the owner says so.
+
+Not checked yet: a real ad on GamePix, and an iPhone.
 
 ## 2. The game in short
 
