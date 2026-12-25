@@ -1,6 +1,6 @@
-// A bot walks the round through all four rooms, opening every door on its way, once each way round, walking and running. Then a
+// A bot walks through all rooms, opening every door on its way, once each way round, walking and running. Then a
 // drunk one bumps into everything for ten minutes: it must stay in the house and never get stuck.
-import { DOORS, roomAt, START } from '../src/plan.js';
+import { DOORS, roomAt, ROOMS, roomsRound, START, WALL } from '../src/plan.js';
 import { solidsOfHouse, wayOut } from '../src/solids.js';
 import { createDoor } from '../src/door.js';
 import { createWalker, PACE, RADIUS } from '../src/walker.js';
@@ -9,11 +9,12 @@ import { roomsInSight } from '../src/sight.js';
 
 const DT = 1 / 60;
 const GRID = 0.1;
+const CELLAR = { x: -4.2, z: -6.6 };
 const walls = solidsOfHouse();
 const faults = [];
 
-/** The shortest way over a grid, round everything that stands there. */
-function wayTo(from, to) {
+/** The shortest way over a grid, round everything that stands there. leaves: of the open doors. */
+function wayTo(from, to, leaves) {
   const key = (i, j) => i * 1000 + j;
   const [startI, startJ, endI, endJ] = [from.x, from.z, to.x, to.z].map((n) => Math.round(n / GRID));
   const came = new Map([[key(endI, endJ), null]]);
@@ -26,7 +27,7 @@ function wayTo(from, to) {
     }
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const [ni, nj] = [i + a, j + b];
-      if (came.has(key(ni, nj)) || walls.some((box) => wayOut(box, ni * GRID, nj * GRID, RADIUS + 0.06))) continue;
+      if (came.has(key(ni, nj)) || [...walls, ...leaves].some((box) => wayOut(box, ni * GRID, nj * GRID, RADIUS + 0.06))) continue;
       came.set(key(ni, nj), [i, j]);
       queue.push([ni, nj]);
     }
@@ -45,39 +46,45 @@ function walkRound(order, isRunning) {
   };
   let room = roomAt(START.x, START.z);
   const seen = new Set([room.id]);
+  const go = (target, limit, name) => {
+    const way = wayTo(walker, target, doors.filter(({ isToOpen }) => isToOpen).map((door) => door.leaf()));
+    const until = seconds + limit;
+    while (Math.hypot(target.x - walker.x, target.z - walker.z) > 0.15) {
+      while (way.length > 1 && Math.hypot(way[0].x - walker.x, way[0].z - walker.z) < 0.3) way.shift();
+      const aim = way[0] ?? target;
+      step({ ahead: 1, yaw: Math.atan2(-(aim.x - walker.x), -(aim.z - walker.z)) });
+      if (seconds > until) throw new Error(`stuck at ${walker.x.toFixed(2)}, ${walker.z.toFixed(2)} on the way to ${name}`);
+      room = roomAt(walker.x, walker.z, room);
+      seen.add(room.id);
+      if (!roomsInSight(walker, room, doors, 0.9).has(room.id)) throw new Error('blind');
+    }
+  };
   for (const id of order) {
+    if (id === 'cellar') {
+      go(CELLAR, 20, id);
+      continue;
+    }
     const door = doors.find(({ plan }) => plan.id === id);
     const { plan } = door;
     const side = plan.across === 'x' ? Math.sign(walker.x - plan.x) : Math.sign(walker.z - plan.z);
     const place = (away) => (plan.across === 'x' ? { x: plan.x + away, z: plan.z } : { x: plan.x, z: plan.z + away });
-    const go = (target, limit) => {
-      const way = wayTo(walker, target);
-      const until = seconds + limit;
-      while (Math.hypot(target.x - walker.x, target.z - walker.z) > 0.15) {
-        while (way.length > 1 && Math.hypot(way[0].x - walker.x, way[0].z - walker.z) < 0.3) way.shift();
-        const aim = way[0] ?? target;
-        step({ ahead: 1, yaw: Math.atan2(-(aim.x - walker.x), -(aim.z - walker.z)) });
-        if (seconds > until) throw new Error(`stuck at ${walker.x.toFixed(2)}, ${walker.z.toFixed(2)} on the way to ${id}`);
-        room = roomAt(walker.x, walker.z, room);
-        seen.add(room.id);
-        if (!roomsInSight(walker, room, doors, 0.9).has(room.id)) throw new Error('blind');
-      }
-    };
-    go(place(side * 0.95), 20);
-    walker.yaw = Math.atan2(-(plan.x - walker.x), -(plan.z - walker.z));
-    if (doorInReach(walker, doors) !== door) throw new Error(`the door ${id} is out of reach`);
-    door.push(walker);
-    for (let t = 0; t < 1.3; t += DT) step({});
-    if (door.isMoving) throw new Error(`the door ${id} does not open`);
-    const behind = plan.rooms.find((name) => name !== room.id);
-    if (!roomsInSight(walker, room, doors, 0.9).has(behind)) throw new Error(`the room behind ${id} is not seen`);
-    go(place(-side * 1.0), 20);
+    go(place(side * 0.95), 20, id);
+    if (!door.isToOpen) {
+      walker.yaw = Math.atan2(-(plan.x - walker.x), -(plan.z - walker.z));
+      if (doorInReach(walker, doors) !== door) throw new Error(`the door ${id} is out of reach`);
+      door.push(walker);
+      for (let t = 0; t < 1.3; t += DT) step({});
+      if (door.isMoving) throw new Error(`the door ${id} does not open`);
+      const behind = plan.rooms.find((name) => name !== room.id);
+      if (!roomsInSight(walker, room, doors, 0.9).has(behind)) throw new Error(`the room behind ${id} is not seen`);
+    }
+    go(place(-side * 1.0), 20, id);
   }
-  if (seen.size !== 4) throw new Error(`only ${[...seen]} were visited`);
+  if (seen.size !== ROOMS.length) throw new Error(`only ${[...seen]} were visited`);
   return seconds;
 }
 
-const round = ['hall-sitting', 'sitting-dining', 'dining-kitchen', 'kitchen-hall'];
+const round = ['hall-sitting', 'sitting-dining', 'dining-library', 'sitting-library', 'sitting-dining', 'dining-kitchen', 'kitchen-store', 'store-stairs', 'cellar', 'store-stairs', 'kitchen-store', 'kitchen-hall'];
 for (const [name, order] of [['one way', round], ['the other way', [...round].reverse()]]) for (const isRunning of [false, true]) {
   try {
     console.log(`${name}, ${isRunning ? 'running' : 'walking'}: ${walkRound(order, isRunning).toFixed(0)} s`);
@@ -96,7 +103,7 @@ for (let t = 0; t < 600; t += DT) {
   if (random() < DT * 2) doorInReach(walker, doors)?.push(walker);
   walker.step(DT, controls, [...walls, ...doors.map((door) => door.leaf())]);
   for (const door of doors) door.step(DT, [{ x: walker.x, z: walker.z, radius: RADIUS }]);
-  if (walker.x < -0.05 || walker.x > 13.25 || walker.z < -0.05 || walker.z > 14.65 || Number.isNaN(walker.x)) { faults.push(`the drunk one left the house at ${walker.x}, ${walker.z}`); break; }
+  if (!roomsRound(walker.x, walker.z, WALL / 2).length) { faults.push(`the drunk one left the house at ${walker.x}, ${walker.z}`); break; }
   const inside = [...walls].some((box) => { const out = wayOut(box, walker.x, walker.z, RADIUS); return out && Math.hypot(out.x, out.z) > 0.03; });
   if (inside) { faults.push(`the drunk one stands in something at ${walker.x.toFixed(2)}, ${walker.z.toFixed(2)}`); break; }
   if (walker.speed > PACE.run * 1.25) faults.push(`the drunk one was thrown at ${walker.speed.toFixed(1)} m/s`);

@@ -1,9 +1,10 @@
 # Takes single things out of a file of She Moves in the Dark (not packed, see catalogue.py). Then shrink_models.mjs and measure_props.mjs.
 # Usage: blender -b --factory-startup --python pick.py -- <room>-props.glb <name> [<name> ...]     (writes ../public/models/<room>-props.glb)
-# A door that stands ajar is shut, and what hangs behind it goes.
+# A door that stands ajar is shut, and what hangs behind it (UNSEEN) goes.
 import bpy, os, sys
 
 SOURCE, *NAMES = sys.argv[sys.argv.index("--") + 1:]
+UNSEEN = "nightgown"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "models", os.path.basename(SOURCE))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -12,7 +13,7 @@ for o in list(bpy.data.objects):
     root = o
     while root.parent:
         root = root.parent
-    if root.name not in NAMES or (o is not root and "door" not in o.name):
+    if root.name not in NAMES or o.name.startswith(UNSEEN):
         bpy.data.objects.remove(o)
 for o in bpy.data.objects:
     print("PICKED", o.name, [round(s, 2) for s in o.dimensions], "of", o.parent and o.parent.name)

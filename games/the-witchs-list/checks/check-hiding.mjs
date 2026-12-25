@@ -1,7 +1,7 @@
 // Hiding: every place can be reached and left, she does not find who hid unseen, and pulls out whom she saw go in.
 import { createNight } from '../src/night.js';
 import { HER_RADIUS } from '../src/mistress.js';
-import { DOORS, ROOMS, roomAt, roomOf, START } from '../src/plan.js';
+import { PASSAGES, ROOMS, roomAt, roomOf, START } from '../src/plan.js';
 import { isBetween, middleOf } from '../src/solids.js';
 import { EYES, RADIUS } from '../src/walker.js';
 import { createWays } from '../src/ways.js';
@@ -10,6 +10,7 @@ const DT = 1 / 60;
 const faults = [];
 const expect = (isSo, what) => { console.log(`${isSo ? 'ok   ' : 'WRONG'} ${what}`); if (!isSo) faults.push(what); };
 const dice = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar']; // who knows the house does not flee there
 const STILL = { ahead: 0, aside: 0, isRunning: false, yaw: 0, pitch: 0 };
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const towards = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
@@ -32,7 +33,7 @@ function pass(night, seconds, controls = {}) {
 }
 
 const nooks = createNight().nooks;
-expect(ROOMS.every(({ id }) => nooks.some(({ room }) => room === id)), `a hiding place in every room: ${nooks.map(({ room, kind }) => `${room} (${kind})`).join(', ')}`);
+expect(ROOMS.filter(({ stairs }) => !stairs).every(({ id }) => nooks.some(({ room }) => room === id)), `a hiding place in every room but the stairs: ${nooks.map(({ room, kind }) => `${room} (${kind})`).join(', ')}`);
 
 for (const { room } of nooks) {
   const far = () => (room === 'dining' ? { x: 1, z: 13, yaw: 0 } : AWAY);
@@ -102,7 +103,7 @@ function wanderer(seed, canHide) {
     const nook = canHide && isHunted && night.isApart && night.nooks.find((one) => one.room === room.id && apart(one.front, thief) < 6);
     if (nook) goal = { ...nook.front, nook };
     else if (!goal || goal.nook || apart(goal, thief) < 0.4 || (isHunted && t > thinks)) {
-      const exits = DOORS.filter(({ rooms }) => rooms.includes(room.id)).sort((a, b) => apart(b, mistress) - apart(a, mistress));
+      const exits = PASSAGES.filter(({ rooms }) => rooms.includes(room.id) && (!isHunted || DEAD_ENDS.includes(room.id) || !rooms.some((id) => DEAD_ENDS.includes(id)))).sort((a, b) => apart(b, mistress) - apart(a, mistress));
       const away = exits[isHunted ? 0 : Math.floor(random() * exits.length)];
       const next = roomOf(away.rooms.find((id) => id !== room.id));
       do goal = { x: next.x[0] + random() * (next.x[1] - next.x[0]), z: next.z[0] + random() * (next.z[1] - next.z[0]) }; while (!ways.isFree(goal.x, goal.z));

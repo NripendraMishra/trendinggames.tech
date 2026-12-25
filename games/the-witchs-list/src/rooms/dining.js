@@ -16,7 +16,7 @@ export const DINING = [
   ...plates,
   { prop: 'dining/candlestick', x: 0, y: ON_TABLE, z: TABLE_Z - 0.4, size: 1.4 },
   { prop: 'dining/candlestick', x: 0.03, y: ON_TABLE, z: TABLE_Z + 0.45, size: 1.4 },
-  { prop: 'dining/sideboard', x: 2.93, z: 0.3, turn: -90 },
+  { prop: 'dining/sideboard', x: 2.93, z: -0.55, turn: -90 },
   { prop: 'sitting-room/console', x: 0, z: -3.2 },
   { prop: 'sitting-room/mantel_clock', x: 0, y: 0.949, z: -3.2, size: 1.25 },
   { prop: 'kitchen/brass_pot', x: -0.5, y: 0.949, z: -3.2, size: 0.9 },

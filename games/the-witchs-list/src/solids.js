@@ -1,10 +1,10 @@
 // What is in the way: every wall and every thing one cannot walk through, as an upright box. Answers only.
-import { DOORS, DOORWAY, ROOMS, WALL } from './plan.js';
+import { DOORWAY, PASSAGES, ROOMS, WALL } from './plan.js';
 import SIZES from './prop-sizes.json' with { type: 'json' };
 
 const LOWEST_HEAD = 1.75; // metres: under this nobody walks
 
-/** A box: its middle, halves of its sides, how it is turned (radians, as in three.js) and how high it reaches (metres). */
+/** A box: its middle, halves of its sides, how it is turned (radians, as in three.js) and how high above its own floor it reaches (metres). */
 export function solid(x, z, halfX, halfZ, turn = 0, top = Infinity) {
   return { x, z, halfX, halfZ, cos: Math.cos(turn), sin: Math.sin(turn), top };
 }
@@ -32,7 +32,7 @@ function wallsOf(room) {
   const [west, east] = room.x;
   const [north, south] = room.z;
   const half = WALL / 4;
-  const holes = (across, at) => DOORS.filter((door) => door.rooms.includes(room.id) && door.across === across && Math.abs(door[across] - at) < WALL)
+  const holes = (across, at) => PASSAGES.filter((door) => door.rooms.includes(room.id) && door.across === across && Math.abs(door[across] - at) < WALL)
     .map((door) => (across === 'z' ? door.x : door.z)).sort((a, b) => a - b);
   const pieces = (from, to, middles) => {
     const edges = [from, ...middles.flatMap((middle) => [middle - DOORWAY.width / 2, middle + DOORWAY.width / 2]), to];

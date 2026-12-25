@@ -2,7 +2,7 @@
 import { AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 
 const SHARPNESS = 8; // of pictures seen from the side
-const FLOORS = new Set(['old_wooden_floor_02', 'floor_tiles_06', 'herringbone_parquet']); // they come with bumps and shine
+const BUMPY = new Set(['old_wooden_floor_02', 'floor_tiles_06', 'herringbone_parquet', 'monastery_stone_floor', 'castle_brick_07']); // they come with bumps and shine
 
 /** Returns { wall(picture), floor(picture), carpet(picture), wood, ceiling, brass, cloth(colour), garden, moonlight, ready }. ready: a promise. */
 export function createSurfaces() {
@@ -26,14 +26,12 @@ export function createSurfaces() {
     return made.get(name);
   }
 
-  const floor = (name) => once(name, () => {
-    if (!FLOORS.has(name)) throw new Error(`no floor "${name}"`);
-    return new MeshStandardMaterial({ map: picture(`${name}_diffuse`), normalMap: picture(`${name}_nor_gl`, false), roughnessMap: picture(`${name}_rough`, false) });
-  });
+  const bumpy = (name) => new MeshStandardMaterial({ map: picture(`${name}_diffuse`), normalMap: picture(`${name}_nor_gl`, false), roughnessMap: picture(`${name}_rough`, false) });
+  const plain = (name, roughness) => new MeshStandardMaterial({ map: picture(name), roughness });
   return {
-    wall: (name) => once(name, () => new MeshStandardMaterial({ map: picture(name), roughness: 0.86 })),
-    floor,
-    carpet: (name) => once(name, () => new MeshStandardMaterial({ map: picture(name), roughness: 0.97 })),
+    wall: (name) => once(name, () => (BUMPY.has(name) ? bumpy(name) : plain(name, 0.86))),
+    floor: (name) => once(name, () => bumpy(name)),
+    carpet: (name) => once(name, () => plain(name, 0.97)),
     cloth: (colour) => once(`cloth ${colour}`, () => new MeshStandardMaterial({ color: colour, roughness: 0.95, side: DoubleSide })),
     wood: new MeshStandardMaterial({ map: picture('wood'), roughness: 0.42 }),
     ceiling: new MeshStandardMaterial({ color: 0xaca99f, roughness: 0.95 }),

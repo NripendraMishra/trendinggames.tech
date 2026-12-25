@@ -32,21 +32,27 @@ function leafWood() {
   ];
 }
 
+/** plan: one of PASSAGES. */
+export function buildFrame({ x, z, across, floor = 0 }, surfaces) {
+  const frame = new Mesh(boxes(frameWood()), surfaces.wood);
+  frame.position.set(x, floor, z);
+  if (across === 'x') frame.rotation.y = Math.PI / 2;
+  frame.castShadow = frame.receiveShadow = true;
+  return frame;
+}
+
 /** door: see door.js. Returns { group, show() }: show puts the leaf where the door is now. */
 export function createDoorView(door, surfaces) {
   const group = new Group();
-  const frame = new Mesh(boxes(frameWood()), surfaces.wood);
-  frame.position.set(door.plan.x, 0, door.plan.z);
-  if (door.plan.across === 'x') frame.rotation.y = Math.PI / 2;
   const leaf = new Group();
-  leaf.position.set(door.hinge.x, 0, door.hinge.z);
+  leaf.position.set(door.hinge.x, door.plan.floor ?? 0, door.hinge.z);
   leaf.add(new Mesh(boxes(leafWood()), surfaces.wood));
   for (const side of [-1, 1]) {
     const knob = new Mesh(new SphereGeometry(KNOB.radius, 16, 10), surfaces.brass);
     knob.position.set(LEAF_WIDTH - KNOB.fromEdge, KNOB.height, side * KNOB.out);
     leaf.add(knob);
   }
-  group.add(frame, leaf);
-  group.traverse((part) => { part.castShadow = part.receiveShadow = part.isMesh === true; });
+  leaf.traverse((part) => { part.castShadow = part.receiveShadow = part.isMesh === true; });
+  group.add(buildFrame(door.plan, surfaces), leaf);
   return { group, show: () => { leaf.rotation.y = door.shutTurn + door.angle; } };
 }

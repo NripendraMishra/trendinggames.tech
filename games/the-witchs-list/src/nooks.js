@@ -1,4 +1,4 @@
-// Where one can hide: in a cupboard or under a table, made from the things in src/rooms that have "hides". Answers only.
+// Where one can hide: in a cupboard, under a table or a bed, made from the things in src/rooms that have "hides". Answers only.
 import { ROOMS } from './plan.js';
 import { solidOfThing } from './solids.js';
 
@@ -7,6 +7,7 @@ import { solidOfThing } from './solids.js';
 const KINDS = {
   inside: { deep: -0.06, height: 1.58, turn: 0.4, pitch: 0.5 },
   under: { deep: 0.42, height: 0.5, turn: 1.1, pitch: 0.3 },
+  underBed: { deep: 0.3, height: 0.25, turn: 1, pitch: 0.2 },
 };
 const FRONT = 0.75; // metres before it: there one gets out, and there she stands
 

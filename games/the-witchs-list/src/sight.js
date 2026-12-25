@@ -1,9 +1,10 @@
 // Which rooms can be seen from where the player stands: their own, and those behind open doors as far as the doorways let the
 // eyes through. The rest need not be drawn. Answers only.
-import { DOORWAY, roomOf, WALL } from './plan.js';
+import { ARCHES, DOORWAY, roomOf, WALL } from './plan.js';
 
 const NEAR = 0.75; // metres: so near a doorway shows everything behind it
 const WHOLE = [-Math.PI, Math.PI];
+const OPEN = ARCHES.map((plan) => ({ plan, isShut: false }));
 
 const between = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)); // -PI to PI
 
@@ -23,7 +24,7 @@ function through({ x, z, across }, eye, [from, to]) {
 export function roomsInSight(eye, room, doors, width) {
   const seen = new Set([room.id]);
   const look = (here, sector, path) => {
-    for (const door of doors) {
+    for (const door of [...doors, ...OPEN]) {
       if (door.isShut || path.includes(door) || !door.plan.rooms.includes(here.id)) continue;
       const part = through(door.plan, eye, sector);
       if (!part) continue;

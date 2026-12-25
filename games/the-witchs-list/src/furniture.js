@@ -27,7 +27,7 @@ export function furnish(room, sets, letShine) {
       for (const map of [part.material.map, part.material.normalMap]) if (map) map.anisotropy = SHARPNESS;
       letShine(part.material);
       part.geometry.computeBoundingSphere();
-      part.castShadow = !isGlass && part.geometry.boundingSphere.radius * size > SMALL;
+      part.castShadow = !part.material.transparent && part.geometry.boundingSphere.radius * size > SMALL;
       part.receiveShadow = !isGlass;
     });
     furniture.add(thing);

@@ -1,6 +1,6 @@
 // What stands in the hall. prop: its set and name in public/models (<set>-props.glb). x, z: from the middle of the room, to the
 // east and to the south; y: height, metres. turn: degrees, 0 looks south, 90 east, 180 north, -90 west. size: 1 as it is.
-// isLow: not in the way although it stands on the floor. hides: one can hide 'inside' or 'under' it; opens: on which side (as turn), if not its front.
+// isLow: not in the way although it stands on the floor. hides: one can hide 'inside' it, 'under' it, or 'underBed'; opens: on which side (as turn), if not its front.
 const ON_TABLE = 0.761;
 
 export const HALL = [

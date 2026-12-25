@@ -3,10 +3,11 @@
 import { BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, PlaneGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxes, curtain, flats } from './boxes.js';
-import { DOORS, DOORWAY, WALL } from './plan.js';
+import { DOORWAY, PASSAGES, WALL } from './plan.js';
 import { middleOf } from './solids.js';
 
 const OUT = 0.025; // metres the wood stands out from the wall
+const PLANKS = 1.6; // metres of the ceiling in one picture
 const TRIM = 0.13; // the width of the frame round a hole
 const REVEAL = 0.22; // how deep a window sits
 const GARDEN = { away: 2.6, aside: 2.4, low: -0.9, high: 5.2 }; // the picture behind a window
@@ -14,23 +15,24 @@ const MOON = { from: 0.45, long: 2.2, lean: 0.55, y: 0.02 }; // its light on the
 
 // Every wall is built as if one stood in the room and looked at it: x to the right, y up, z towards the room.
 // turn: of that wall about y, at: where its left end is.
-const SIDES = {
+export const SIDES = {
   north: { turn: 0, at: ({ x, z }) => [x[0], z[0]], long: ({ x }) => x[1] - x[0], along: ({ x }, at) => at - x[0] },
   east: { turn: -90, at: ({ x, z }) => [x[1], z[0]], long: ({ z }) => z[1] - z[0], along: ({ z }, at) => at - z[0] },
   south: { turn: 180, at: ({ x, z }) => [x[1], z[1]], long: ({ x }) => x[1] - x[0], along: ({ x }, at) => x[1] - at },
   west: { turn: 90, at: ({ x, z }) => [x[0], z[1]], long: ({ z }) => z[1] - z[0], along: ({ z }, at) => z[1] - at },
 };
 
-/** The doorways in one side of a room: their middles, along that wall. */
-function doorwaysOf(room, side) {
+/** The doorways in one side of a room, as holes for wallPieces(). */
+export function doorwaysOf(room, side) {
   const isLying = side === 'north' || side === 'south';
   const edge = isLying ? room.z[side === 'south' ? 1 : 0] : room.x[side === 'east' ? 1 : 0];
-  return DOORS.filter(({ rooms, across, x, z }) => rooms.includes(room.id) && across === (isLying ? 'z' : 'x') && Math.abs((isLying ? z : x) - edge) < WALL)
-    .map(({ x, z }) => SIDES[side].along(room, isLying ? x : z));
+  return PASSAGES.filter(({ rooms, across, x, z }) => rooms.includes(room.id) && across === (isLying ? 'z' : 'x') && Math.abs((isLying ? z : x) - edge) < WALL)
+    .map(({ x, z }) => SIDES[side].along(room, isLying ? x : z))
+    .map((at) => ({ from: at - DOORWAY.width / 2, to: at + DOORWAY.width / 2, bottom: 0, top: DOORWAY.height }));
 }
 
 /** What is left of a wall round its holes. holes: [{ from, to, bottom, top }], side by side. */
-function wallPieces(long, height, holes) {
+export function wallPieces(long, height, holes) {
   const pieces = [];
   let at = 0;
   for (const { from, to, bottom, top } of [...holes].sort((a, b) => a.from - b.from)) {
@@ -44,7 +46,7 @@ function wallPieces(long, height, holes) {
 
 /** The parts of a wall's foot that no door cuts out. */
 function spansBeside(long, doorways) {
-  const edges = [0, ...doorways.sort((a, b) => a - b).flatMap((at) => [at - DOORWAY.width / 2 - TRIM, at + DOORWAY.width / 2 + TRIM]), long];
+  const edges = [0, ...doorways.sort((a, b) => a.from - b.from).flatMap(({ from, to }) => [from - TRIM, to + TRIM]), long];
   return edges.flatMap((edge, i) => (i % 2 ? [] : [[edge, edges[i + 1]]]));
 }
 
@@ -102,8 +104,7 @@ export function buildShell(room, surfaces) {
       const middle = side.along(room, one.at);
       return { ...one, from: middle - one.width / 2, to: middle + one.width / 2 };
     });
-    const holes = [...windows, ...doorways.map((at) => ({ from: at - DOORWAY.width / 2, to: at + DOORWAY.width / 2, bottom: 0, top: DOORWAY.height }))];
-    put(surfaces.wall(look.paper), flats(wallPieces(long, height, holes), 0, (u, v) => [u / look.repeat, v / look.repeat]));
+    put(surfaces.wall(look.paper), flats(wallPieces(long, height, [...windows, ...doorways]), 0, (u, v) => [u / look.repeat, v / look.repeat]));
 
     const wood = [...spansBeside(long, doorways).flatMap((span) => panels(span, look.panels)), ...windows.flatMap(windowWood)];
     if (look.panels) wood.push([0, height - 0.13, 0, long, height, 0.1]);
@@ -124,7 +125,8 @@ export function buildShell(room, surfaces) {
   const [x, z] = [middleOf(room.x), middleOf(room.z)];
   const lying = (geometry, y) => geometry.rotateX(-Math.PI / 2).translate(x, y, z);
   add(surfaces.floor(look.floor), lying(scaled(new PlaneGeometry(wide + WALL, deep + WALL), (wide + WALL) / 2, (deep + WALL) / 2), 0));
-  add(surfaces.ceiling, new PlaneGeometry(wide, deep).rotateX(Math.PI / 2).translate(x, height, z));
+  const ceiling = scaled(new PlaneGeometry(wide, deep), wide / PLANKS, deep / PLANKS);
+  add(look.hasPlanks ? surfaces.wood : surfaces.ceiling, ceiling.rotateX(Math.PI / 2).translate(x, height, z));
   if (look.beams) add(surfaces.wood, boxes(look.beams.map((at) => [room.x[0], height - 0.17, room.z[0] + at - 0.09, room.x[1], height, room.z[0] + at + 0.09])));
   if (look.carpet) {
     const { picture, turn = 0, width, depth } = look.carpet;
@@ -132,6 +134,11 @@ export function buildShell(room, surfaces) {
     add(surfaces.carpet(picture), flat.rotateX(-Math.PI / 2).rotateY(MathUtils.degToRad(turn)).translate(look.carpet.x, 0.012, look.carpet.z));
   }
 
+  return meshesOf(shapes, surfaces);
+}
+
+/** shapes: Map of a material to its geometries. */
+export function meshesOf(shapes, surfaces) {
   const shell = new Group();
   for (const [material, geometries] of shapes) {
     const mesh = new Mesh(mergeGeometries(geometries), material);
@@ -143,7 +150,7 @@ export function buildShell(room, surfaces) {
 }
 
 /** Repeats the picture on a flat so many times. */
-function scaled(geometry, across, along) {
+export function scaled(geometry, across, along) {
   const { uv } = geometry.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * across, uv.getY(i) * along);
   return geometry;

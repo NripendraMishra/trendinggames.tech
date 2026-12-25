@@ -18,4 +18,9 @@ ROOMS = {
         "plate": ("carved_wooden_plate", 1200, 512, STANDS, ""),
         "candlestick": ("wooden_candlestick", 2000, 256, STANDS, ""),
     },
+    "store": {
+        "shelf": ("wooden_bookshelf_worn", 2200, 1024, STANDS, ""),
+        "ladder": ("wooden_ladder_02", 2600, 1024, STANDS, ""),
+        "spade": ("rusted_spade_01", 1800, 512, STANDS, ""),
+    },
 }

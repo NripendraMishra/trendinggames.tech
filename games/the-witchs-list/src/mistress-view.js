@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createDraught, hang } from './cloth.js';
 import { HER_PACE } from './mistress.js';
+import { floorAt } from './plan.js';
 
 const NECK = new Vector3(0, 1.56, 0); // her head turns round it, and the veil with it
 const LEAN = 0.17; // radians, in a hunt
@@ -55,7 +56,7 @@ export async function createMistressView() {
     const soft = (what) => 1 - Math.exp(-SOFT[what] * dt);
     const distance = Math.hypot(thief.x - x, thief.z - z);
     const isAfterThem = mood === 'hunts' || mood === 'startled';
-    figure.position.set(x, 0, z);
+    figure.position.set(x, floorAt(x, z), z);
     figure.rotation.y = yaw + Math.PI; // the model looks the other way
     lean += ((mood === 'hunts' ? LEAN : 0) - lean) * soft('lean');
     model.rotation.x = lean;

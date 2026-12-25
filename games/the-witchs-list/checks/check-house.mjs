@@ -1,5 +1,5 @@
 // Does the house fit together? Nothing stands in a wall, in another thing or where a door swings, and one can walk to every door.
-import { DOORS, DOORWAY, ROOMS, START } from '../src/plan.js';
+import { DOORWAY, DOORS, floorAt, PASSAGES, ROOMS, roomsRound, START, WALL } from '../src/plan.js';
 import { solidOfThing, solidsOfHouse, wayOut } from '../src/solids.js';
 import { createDoor, LEAF_WIDTH } from '../src/door.js';
 import { RADIUS } from '../src/walker.js';
@@ -48,11 +48,19 @@ while (next.length) {
   next.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
 }
 const hasBeen = (x, z) => been.has(`${Math.round(x / GRID)},${Math.round(z / GRID)}`);
-for (const { id, x, z } of DOORS) if (!hasBeen(x, z)) faults.push(`nobody can get to the door ${id}`);
+for (const { id, x, z } of PASSAGES) if (!hasBeen(x, z)) faults.push(`nobody can get to the door ${id}`);
 for (const key of been) {
   const [x, z] = key.split(',').map((n) => n * GRID);
-  if (x < -0.3 || x > 13.5 || z < -0.3 || z > 14.9) { faults.push(`one can walk out of the house at ${x}, ${z}`); break; }
+  if (!roomsRound(x, z, WALL / 2 + 0.02).length) { faults.push(`one can walk out of the house at ${x}, ${z}`); break; }
 }
+// The floor has no step that is higher than one on the stairs, and no two rooms take the same place.
+for (const key of been) {
+  const [x, z] = key.split(',').map((n) => n * GRID);
+  if (Math.max(...[[GRID, 0], [0, GRID]].map(([a, b]) => (hasBeen(x + a, z + b) ? Math.abs(floorAt(x + a, z + b) - floorAt(x, z)) : 0))) > 0.12) { faults.push(`the floor breaks off at ${x.toFixed(1)}, ${z.toFixed(1)}`); break; }
+}
+ROOMS.forEach((one, i) => ROOMS.slice(i + 1).forEach((other) => {
+  if (one.x[0] < other.x[1] && other.x[0] < one.x[1] && one.z[0] < other.z[1] && other.z[0] < one.z[1]) faults.push(`${one.id} and ${other.id} take the same place`);
+}));
 for (const room of ROOMS) {
   const area = (room.x[1] - room.x[0]) * (room.z[1] - room.z[0]);
   const free = [...been].filter((key) => { const [x, z] = key.split(',').map((n) => n * GRID); return x > room.x[0] && x < room.x[1] && z > room.z[0] && z < room.z[1]; }).length * GRID ** 2;

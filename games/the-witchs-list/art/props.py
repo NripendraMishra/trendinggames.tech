@@ -1,6 +1,6 @@
 # Makes the downloaded furniture light enough for the web and puts it into one file, every thing as an object of its own.
 # Usage: blender -b --factory-startup --python props.py -- <room> <folder of the downloaded models>, then shrink_models.mjs and measure_props.mjs
-# (writes ../public/models/<room>-props.glb; the rooms are in catalogue.py)
+# (writes ../public/models/<room>-props.glb; the rooms are in catalogue.py, what no library had in made.py)
 # A thing on the floor or a table has its origin under its middle; one on a wall in the middle of its back; one on the ceiling at its top.
 # All of them look towards -y here, +z in the game.
 import bpy, bmesh, os, sys
@@ -9,6 +9,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from catalogue import HANGS, HANGS_FROM_CEILING, ROOMS, STANDS
+from made import MADE
 
 ROOM, SOURCE = sys.argv[sys.argv.index("--") + 1:][:2]
 OUT = os.path.join(HERE, "..", "public", "models", ROOM + "-props.glb")
@@ -73,5 +74,7 @@ def bring(name, model, budget, picture, placed, part):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for name, spec in ROOMS[ROOM].items():
     bring(name, *spec)
+for make in MADE.get(ROOM, []):
+    make()
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_apply=True, export_image_format='WEBP', export_image_quality=80)
 print("MADE", round(os.path.getsize(OUT) / 1e6, 2), "MB")

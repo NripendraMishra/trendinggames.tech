@@ -1,15 +1,16 @@
 // The mistress: no corner is safe from her, what she hears and sees, and that one can get away from her, but not by standing still.
 import { createNight, TIMES } from '../src/night.js';
-import { HER_RADIUS } from '../src/mistress.js';
-import { DOORS, ROOMS, roomAt, START } from '../src/plan.js';
+import { HER_PACE, HER_RADIUS } from '../src/mistress.js';
+import { PASSAGES, ROOMS, roomAt, roomsRound, START, WALL } from '../src/plan.js';
 import { solidsOfHouse } from '../src/solids.js';
-import { RADIUS } from '../src/walker.js';
+import { PACE, RADIUS } from '../src/walker.js';
 import { createWays } from '../src/ways.js';
 
 const DT = 1 / 60;
 const faults = [];
 const expect = (isSo, what) => { console.log(`${isSo ? 'ok   ' : 'WRONG'} ${what}`); if (!isSo) faults.push(what); };
 const dice = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar']; // who knows the house does not flee there
 const STILL = { ahead: 0, aside: 0, isRunning: false, yaw: 0, pitch: 0 };
 const walls = solidsOfHouse();
 const ways = createWays(walls, HER_RADIUS);
@@ -78,7 +79,7 @@ function play(seed, wish, limit) {
     if (story.caught && story.first === null) story.first = t;
     story.seconds = t;
     const { x, z } = night.mistress;
-    if (Number.isNaN(x) || x < -0.1 || x > 13.3 || z < -0.1 || z > 14.7) throw new Error(`she left the house at ${x}, ${z}`);
+    if (!roomsRound(x, z, WALL / 2).length) throw new Error(`she left the house at ${x}, ${z}`);
     if (night.phase === 'free' && night.since === 0 && Math.hypot(x - last.x, z - last.z) > 0.2 && t > 0 && !(x === 9.9 && z === 1.1)) throw new Error('she leaps');
     last = { x, z };
   }
@@ -90,11 +91,35 @@ const standing = SEEDS.map((seed) => play(seed, () => STILL, 600));
 expect(standing.every(({ times }) => times === TIMES), `who stands in the hall with the candle lit is dead after ${standing.map(({ seconds }) => seconds.toFixed(0)).join(', ')} s`);
 expect(middle(standing.map(({ first }) => first)) > 35, `and is caught for the first time after ${middle(standing.map(({ first }) => first)).toFixed(0)} s, in the middle`);
 
-/** Walks from room to room, quietly; once seen, runs round the house, shuts the doors behind and blows out the candle. */
+/** Walks from room to room, quietly; once seen, blows out the candle and runs, always through the door that is best to reach. */
 function careful(seed) {
   const random = dice(seed * 3 + 1);
   const thiefWays = createWays(walls, RADIUS + 0.06);
-  let [way, thinks, goal, fled] = [[], 0, null, 0];
+  let [way, goal, fled, last] = [[], null, 0, null];
+  const long = (ways, from, to) => ways.to(from, to).reduce(([sum, at], next) => [sum + Math.hypot(next.x - at.x, next.z - at.z), next], [0, from])[0];
+  const exitsOf = (room) => PASSAGES.filter(({ rooms }) => rooms.includes(room.id));
+  const behind = (exit, room) => ROOMS.find(({ id }) => id === exit.rooms.find((name) => name !== room.id));
+  /** Into another room, anywhere. */
+  function stroll(room) {
+    const exits = exitsOf(room);
+    const next = behind(exits[Math.floor(random() * exits.length)], room);
+    for (;;) {
+      const place = { x: next.x[0] + random() * (next.x[1] - next.x[0]), z: next.z[0] + random() * (next.z[1] - next.z[0]) };
+      if (thiefWays.isFree(place.x, place.z)) return place;
+    }
+  }
+  /** Through the door that they reach longest before her, and on, not back; into a dead end only if there is no other. */
+  function flight({ thief, mistress }, room) {
+    const all = exitsOf(room).filter((exit, _, { length }) => exit !== last || length === 1);
+    const open = all.filter((exit) => !DEAD_ENDS.includes(behind(exit, room).id));
+    const lead = (exit) => long(thiefWays, mistress, exit) / HER_PACE.hunts - long(thiefWays, thief, exit) / PACE.run;
+    const exit = (open.length ? open : all).sort((a, b) => lead(b) - lead(a))[0];
+    last = exit;
+    const into = behind(exit, room);
+    const away = exit.across === 'x' ? { x: Math.sign((into.x[0] + into.x[1]) / 2 - exit.x), z: 0 } : { x: 0, z: Math.sign((into.z[0] + into.z[1]) / 2 - exit.z) };
+    const place = (metres) => ({ x: exit.x + metres * away.x, z: exit.z + metres * away.z, isFlight: true });
+    return { ...place(-0.7), next: place(1) }; // first to the door, or the way there might lead through other rooms, and into her arms
+  }
   return (night, t) => {
     const { thief, doors, candle, mistress } = night;
     const isHunted = mistress.mood === 'hunts' || mistress.mood === 'startled';
@@ -102,13 +127,9 @@ function careful(seed) {
     const controls = { ...STILL, yaw: thief.yaw, isRunning: isHunted, hand: false, candle: false };
     if (fled > 0 === (candle.state === 'lit') && candle.state !== 'striking' && Math.hypot(mistress.x - thief.x, mistress.z - thief.z) > 2) controls.candle = candle.state === 'lit' || candle.matches > 0;
     const isThere = goal && Math.hypot(goal.x - thief.x, goal.z - thief.z) < 0.4;
-    if (!goal || isThere || (isHunted && t > thinks)) {
-      const room = roomAt(thief.x, thief.z, night.room);
-      const exits = DOORS.filter(({ rooms }) => rooms.includes(room.id));
-      const away = exits.sort((a, b) => Math.hypot(b.x - mistress.x, b.z - mistress.z) - Math.hypot(a.x - mistress.x, a.z - mistress.z))[isHunted ? 0 : Math.floor(random() * exits.length)];
-      const next = ROOMS.find(({ id }) => id === away.rooms.find((name) => name !== room.id));
-      do goal = { x: next.x[0] + random() * (next.x[1] - next.x[0]), z: next.z[0] + random() * (next.z[1] - next.z[0]) }; while (!thiefWays.isFree(goal.x, goal.z));
-      thinks = t + 4;
+    const room = roomAt(thief.x, thief.z, night.room);
+    if (!goal || isThere || (isHunted && !goal.isFlight)) {
+      goal = isHunted ? (goal?.next ?? flight(night, room)) : stroll(room);
       way = [];
     }
     if (!way.length || Math.floor(t / 0.5) !== Math.floor((t - DT) / 0.5)) way = thiefWays.to(thief, goal, doors.filter((door) => door.isToOpen && !door.isMoving).map((door) => door.leaf()));

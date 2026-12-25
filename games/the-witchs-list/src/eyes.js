@@ -1,5 +1,6 @@
 // The thief's eyes: where the body is, a little lower and higher with every step, and never quite still.
 import { MathUtils, PerspectiveCamera } from 'three';
+import { floorAt } from './plan.js';
 import { PACE } from './walker.js';
 
 const VIEW = { sideways: 82, least: 50, most: 68 }; // degrees; the height of the view stays between least and most
@@ -29,7 +30,7 @@ export function createEyes() {
     const foot = (steps + stride) * Math.PI; // one step is half a swing from side to side
     const breath = (time * 2 * Math.PI) / BREATH.seconds;
     const aside = STEP.aside * sway * Math.sin(foot);
-    camera.position.set(x + Math.cos(yaw) * aside, height - STEP.up * sway * Math.abs(Math.cos(foot)) + BREATH.up * Math.sin(breath), z - Math.sin(yaw) * aside);
+    camera.position.set(x + Math.cos(yaw) * aside, floorAt(x, z) + height - STEP.up * sway * Math.abs(Math.cos(foot)) + BREATH.up * Math.sin(breath), z - Math.sin(yaw) * aside);
     camera.rotation.set(pitch + BREATH.tilt * Math.sin(breath - 0.6), yaw, STEP.tilt * sway * Math.sin(foot));
     camera.updateMatrixWorld();
   }

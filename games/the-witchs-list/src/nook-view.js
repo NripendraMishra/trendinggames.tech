@@ -1,6 +1,7 @@
 // What one sees from inside a cupboard: its two doors, old planks with cracks between them, that fall shut before the eyes.
 import { Group, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 import { boxes } from './boxes.js';
+import { floorAt } from './plan.js';
 
 const AWAY = 0.29; // metres from the eyes
 const LEAF = { wide: 0.64, slit: 0.036, low: 0.1, top: 2.05, thick: 0.012 }; // slit: half of the gap that stays between the two
@@ -40,7 +41,7 @@ export async function createNookView() {
   function step({ nook, share }) {
     group.visible = nook?.kind === 'inside';
     if (!group.visible) return;
-    group.position.set(nook.x, 0, nook.z);
+    group.position.set(nook.x, floorAt(nook.front.x, nook.front.z), nook.z);
     group.rotation.y = nook.yaw;
     const t = Math.max(0, Math.min(1, (share - FALLS.from) / (FALLS.to - FALLS.from)));
     for (const { leaf, side } of leaves) leaf.rotation.y = side * OPEN * (1 - t * t); // they fall faster and faster

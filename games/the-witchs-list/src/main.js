@@ -9,7 +9,7 @@ import { createMistressView } from './mistress-view.js';
 import { createNight } from './night.js';
 import { createNookView } from './nook-view.js';
 import { createQuality } from './quality.js';
-import { roomAt, ROOMS, roomsRound, START } from './plan.js';
+import { floorAt, roomAt, ROOMS, roomsRound, START } from './plan.js';
 import { createScreen } from './screen.js';
 import { roomsInSight } from './sight.js';
 import { gapAround, shareOfWay } from './solids.js';
@@ -162,10 +162,11 @@ function carryFire(dt, body) {
   eyes.camera.localToWorld(fire.place.copy(held.fire.place));
   const solids = [...walls, ...doors.map((door) => door.leaf())];
   const soft = 1 - Math.exp(-FIRE.soft * dt);
-  const free = shareOfWay(body, fire.place, fire.place.y, FIRE.radius, solids);
+  const height = fire.place.y - floorAt(body.x, body.z);
+  const free = shareOfWay(body, fire.place, height, FIRE.radius, solids);
   fire.reach = Math.min(free, fire.reach + (free - fire.reach) * soft);
   fire.place.lerp(eyes.camera.position, 1 - fire.reach);
-  const room = gapAround(fire.place, fire.place.y, FIRE.wide, solids) / FIRE.wide;
+  const room = gapAround(fire.place, height, FIRE.wide, solids) / FIRE.wide;
   fire.dimmed += (FIRE.dimmest + (1 - FIRE.dimmest) * room - fire.dimmed) * soft;
   fire.strength = held.fire.strength * fire.dimmed;
 }
