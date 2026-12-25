@@ -16,10 +16,17 @@ export function createPortal(sdk, clock) {
     sdk?.lifecycle.loading(Math.round(share * 100));
   }
 
-  /** The menu can be seen. onHold(isHeld): the portal stops the game, as under an ad, or lets it go on; it may say so twice. */
-  function ready(onHold) {
+  /**
+   * The menu can be seen. onHold(isHeld): the portal stops the game, as under an ad, or lets it go on; it may say so twice.
+   * onSilence(isSilent): it wants no sound, or allows it again, while the game itself goes on.
+   */
+  function ready(onHold, onSilence) {
     sdk?.events.on('pause', () => onHold(true));
     sdk?.events.on('resume', () => onHold(false));
+    if (sdk) { // not with events.on: the SDK calls that too, but warns that these two are missing
+      sdk.soundOff = () => onSilence(true);
+      sdk.soundOn = () => onSilence(false);
+    }
     loading(1);
     sdk?.lifecycle.loaded();
   }

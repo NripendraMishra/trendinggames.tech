@@ -21,23 +21,27 @@ const settle = () => new Promise((done) => setTimeout(done));
   const portal = createPortal(undefined, () => 1000);
   let started = 0;
   portal.loading(0.5);
-  portal.ready(() => assert.fail('nobody holds the game'));
+  portal.ready(() => assert.fail('nobody holds the game'), () => assert.fail('nobody silences it'));
   portal.nightStarts();
   portal.nightEnds(true);
   portal.beforeNight(() => started++);
   assert.equal(started, 1);
 }
 
-{ // loading and holding
+{ // loading, holding and silencing
   const { sdk, told, handlers } = createFake();
   const held = [];
   const portal = createPortal(sdk, () => 0);
   portal.loading(0.456);
-  portal.ready((isHeld) => held.push(isHeld));
+  const silenced = [];
+  portal.ready((isHeld) => held.push(isHeld), (isSilent) => silenced.push(isSilent));
   assert.deepEqual(told, [46, 100, 'loaded']);
   handlers.pause();
   handlers.resume();
-  assert.deepEqual(held, [true, false]);
+  assert.deepEqual([held, silenced], [[true, false], []]);
+  sdk.soundOff();
+  sdk.soundOn();
+  assert.deepEqual([held, silenced], [[true, false], [true, false]], 'without sound the game goes on');
 }
 
 { // ads: only after a night, never two within a minute, and one press starts one night

@@ -11,7 +11,7 @@ import { createGrade } from './grade.js';
 import { createHearing, soundsOf } from './heard.js';
 import { createHouse } from './house.js';
 import { arrivalFrom, goOnUrl, IS_ITCH, withoutArrival } from './itch.js';
-import { createLanguage, languageFor } from './language.js';
+import { createLanguage } from './language.js';
 import { createLanguageBar } from './language-bar.js';
 import { createLoading } from './loading.js';
 import { DOOR_WITH_HER } from './mistress.js';
@@ -38,8 +38,7 @@ const ROUND = [0.5, 1].flatMap((far) => Array.from({ length: 8 }, (_, i) => [far
 const LONGEST_STEP = 0.1; // seconds: a tab that slept goes on where it was
 const COVERED = 40; // pixels of the picture that the website's text may cover before the game stops
 
-const guess = languageFor(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone);
-const language = createLanguage(() => localStorage, Object.keys(LANGUAGES), guess);
+const language = createLanguage(() => localStorage, Object.keys(LANGUAGES));
 speakIn(language.name);
 putUpTurnSign();
 const renderer = new WebGLRenderer({ canvas: document.getElementById('game'), powerPreference: 'high-performance' });
@@ -159,6 +158,7 @@ let night = null;
 let hearing = null; // what is heard of this night
 let isPaused = false;
 let isHeld = false; // by the portal, as while an ad is on
+let isSilenced = false; // by the portal, while the game goes on
 let phase = null; // of the night, in the frame before
 
 /** place: of the night in NIGHTS. From any card. */
@@ -245,7 +245,13 @@ function hold(shall) {
 const isReading = () => scrollY > COVERED;
 
 function setLoudness() {
-  for (const sounds of [nightSounds, cardSounds]) sounds.loudness = volume.loudness;
+  for (const sounds of [nightSounds, cardSounds]) sounds.loudness = isSilenced ? 0 : volume.loudness;
+}
+
+/** Only the loudness: a clock that stood still while the night goes on would play it all at once afterwards. */
+function silence(shall) {
+  isSilenced = shall;
+  setLoudness();
 }
 
 /** Nothing is heard of a night that is paused, nor of anything while the page is out of sight or the portal holds the game. */
@@ -320,7 +326,7 @@ addEventListener('scroll', () => isReading() && pause(), { passive: true });
 carePhone(pause);
 setLoudness();
 loading.end();
-portal.ready(hold);
+portal.ready(hold, silence);
 cardSounds.load(['menu', 'button', 'right']);
 nightSounds.load(soundsOf(NIGHTS[at].room));
 cards.openMenu(at, progress.won);

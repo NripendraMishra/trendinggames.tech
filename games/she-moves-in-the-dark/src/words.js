@@ -4,6 +4,7 @@ import { HINGLISH } from './words/hinglish.js';
 import { SPANISH } from './words/spanish.js';
 
 export const TITLE = 'She Moves in the Dark'; // the same in every language
+/** The first is the one a new player gets. */
 export const LANGUAGES = { english: ENGLISH, hinglish: HINGLISH, spanish: SPANISH };
 export let WORDS = ENGLISH;
 
