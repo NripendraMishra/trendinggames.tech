@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050505" />
+    <meta name="robots" content="noindex" />
+    <title>The Witch’s List</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
+      body { font: 18px/1.45 Georgia, serif; color: #e9dcc0; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+      #edges { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.6) 100%); }
+      #aim { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgb(233 220 192 / 0.45); pointer-events: none; }
+      #hint { position: fixed; left: 50%; top: 56%; transform: translateX(-50%); padding: 4px 14px; background: rgb(5 5 5 / 0.66); border-radius: 4px; pointer-events: none; }
+      #hint:empty { visibility: hidden; }
+      #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.72); cursor: pointer; }
+      #card[hidden] { display: none; }
+      #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }
+      #card p { margin: 0; font-size: 22px; }
+      #keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; opacity: 0.8; }
+      #keys dt { text-align: right; }
+      #keys dd { margin: 0; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="edges"></div>
+    <div id="aim"></div>
+    <div id="hint" role="status"></div>
+    <div id="card"><h1></h1><p></p><dl id="keys"></dl></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

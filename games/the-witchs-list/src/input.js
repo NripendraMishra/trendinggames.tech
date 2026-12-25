@@ -1,0 +1,56 @@
+// Keyboard and mouse → what the thief is to do. The walker and the doors know nothing of keys. Fingers come with step 10.
+const KEYS = {
+  ahead: ['KeyW', 'ArrowUp'],
+  back: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  run: ['ShiftLeft', 'ShiftRight'],
+  hand: ['KeyE'],
+};
+const TURN = 0.0021; // radians a pixel
+const LARGEST_MOVE = 250; // pixels: Chrome now and then reports one huge leap of a captured mouse
+const PITCH = 1.35; // radians, up and down
+
+/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), takeHand() }. */
+export function createInput(canvas, yaw, onChange) {
+  const held = new Set();
+  const look = { yaw, pitch: 0 };
+  let isOn = false;
+  let isHandPressed = false; // kept until it is taken
+
+  function setOn(on) {
+    isOn = on;
+    held.clear();
+    isHandPressed = false;
+    onChange(on);
+  }
+
+  document.addEventListener('pointerlockchange', () => setOn(document.pointerLockElement === canvas));
+  addEventListener('keydown', (event) => {
+    if (!isOn || event.metaKey) return;
+    if (Object.values(KEYS).flat().includes(event.code)) event.preventDefault(); // no page scroll
+    held.add(event.code);
+    if (KEYS.hand.includes(event.code) && !event.repeat) isHandPressed = true;
+  });
+  addEventListener('keyup', ({ code }) => held.delete(code));
+  addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
+  addEventListener('mousedown', ({ button }) => { if (isOn && button === 0) isHandPressed = true; });
+  addEventListener('mousemove', ({ movementX, movementY }) => {
+    if (!isOn || Math.abs(movementX) > LARGEST_MOVE || Math.abs(movementY) > LARGEST_MOVE) return;
+    look.yaw -= movementX * TURN;
+    look.pitch = Math.max(-PITCH, Math.min(PITCH, look.pitch - movementY * TURN));
+  });
+
+  const isHeld = (action) => KEYS[action].some((code) => held.has(code));
+
+  return {
+    start: () => canvas.requestPointerLock()?.catch(() => {}), // just after Esc the browser refuses; the next click works
+    read: () => ({ ahead: isHeld('ahead') - isHeld('back'), aside: isHeld('right') - isHeld('left'), isRunning: isHeld('run'), ...look }),
+    /** One press is reported once. */
+    takeHand() {
+      const wasPressed = isHandPressed;
+      isHandPressed = false;
+      return wasPressed;
+    },
+  };
+}
