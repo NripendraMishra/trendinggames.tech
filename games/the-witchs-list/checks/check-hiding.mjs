@@ -18,7 +18,7 @@ const AWAY = { x: 9.9, z: 1.1, yaw: 0 };
 
 /** A night with the thief before a nook, looking at it, and her standing somewhere for ever. */
 function before(place, her) {
-  const night = createNight({}, dice(5));
+  const night = createNight({ isUnlocked: true }, dice(5));
   const nook = night.nooks.find(({ room }) => room === place);
   night.thief.standAt({ ...nook.front, yaw: towards(nook.front, nook) });
   night.mistress.standAt(her(nook), 1000);
@@ -121,7 +121,7 @@ function wanderer(seed, canHide) {
 }
 /** Returns { seconds, hunts: [{ hid, isCaught }] }. A hunt ends when she catches the thief or gives up. */
 function play(seed, canHide) {
-  const night = createNight({}, dice(seed));
+  const night = createNight({ isUnlocked: true }, dice(seed));
   const wish = wanderer(seed, canHide);
   const story = { seconds: 0, hunts: [] };
   let hunt = null;

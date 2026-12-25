@@ -1,9 +1,10 @@
-// What the player's hand can reach: the door or the hiding place they look at. Answers only.
+// What the player's hand can reach: the door, the hiding place or the thing they look at. Answers only.
 import { DOORWAY } from './plan.js';
 
 const ARM = 1.9; // metres
 const AIM = 0.5; // radians to either side
 const NOOK = 1.7; // metres
+const THING = { far: 1.75, aim: 0.33 }; // metres from the eyes, radians
 
 /** eye: { x, z, yaw }. Returns the door, or null. */
 export function doorInReach(eye, doors) {
@@ -31,4 +32,20 @@ export function nookInReach(eye, room, nooks) {
     const turn = Math.atan2(-dx, -dz) - eye.yaw;
     return its === room.id && isBefore && Math.hypot(dx, dz) < NOOK && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < AIM;
   }) ?? null;
+}
+
+/** eye: { x, z, yaw, pitch, height }. Returns the one of the finds (see finds.js) that they look at, or null. A tall one may be looked at anywhere. */
+export function findInReach(eye, room, finds) {
+  let [best, least] = [null, THING.aim];
+  for (const find of finds) {
+    if (find.room !== room.id) continue;
+    const [dx, dz] = [find.x - eye.x, find.z - eye.z];
+    const away = Math.hypot(dx, dz);
+    const up = Math.max(find.low, Math.min(find.high, eye.height + Math.tan(eye.pitch) * away)) - eye.height;
+    const far = Math.hypot(away, up);
+    const straight = -Math.sin(eye.yaw) * Math.cos(eye.pitch) * dx + Math.sin(eye.pitch) * up - Math.cos(eye.yaw) * Math.cos(eye.pitch) * dz;
+    const angle = Math.acos(Math.max(-1, Math.min(1, straight / far)));
+    if (far < THING.far && angle < least) [best, least] = [find, angle];
+  }
+  return best;
 }

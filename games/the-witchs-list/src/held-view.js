@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCandlestick } from './candlestick.js';
 import { createFlame, createSmoke } from './flame.js';
+import { createFoundView } from './found-view.js';
 import { PACE } from './walker.js';
 
 const RIGHT = { place: new Vector3(0.215, -0.255, -0.52), turn: 0.5, dip: 0.12 }; // turn: the forearm comes from the side; dip: from below
@@ -22,9 +23,9 @@ const AFTER = { match: 0.45, smoke: 3 }; // seconds
 
 const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
-/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, step(dt, body, dread, hidden), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
+/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, showFound(thing), step(dt, body, dread, hidden), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
  * hidden: 0 to 1, how far the thief is in a hiding place. */
-export async function createHeldView(candle, letShine) {
+export async function createHeldView(candle, letShine, renderer) {
   const { scene: hands } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/hands.glb');
   const scene = new Scene();
   const eye = new PerspectiveCamera(60, 1, 0.02, 5); // draw() gives it the view of the real one
@@ -45,7 +46,8 @@ export async function createHeldView(candle, letShine) {
   leftHand.add(hands.getObjectByName('left_hand'), hands.getObjectByName('left_sleeve'));
   const match = createMatch();
   left.add(leftHand, match.group);
-  scene.add(right, left, flame.mesh, smoke.mesh, matchFire.mesh, near, night);
+  const found = createFoundView((thing) => renderer.compileAsync(thing, eye, scene));
+  scene.add(right, left, flame.mesh, smoke.mesh, matchFire.mesh, near, night, found.group, found.light);
 
   const fire = { place: new Vector3(), strength: 1 };
   const [wick, matchTip, wanted] = [new Vector3(), new Vector3(), new Vector3()];
@@ -87,6 +89,7 @@ export async function createHeldView(candle, letShine) {
     fire.strength = Math.max(strength, matchStrength * LIGHT.match);
     fire.place.copy(strength > matchStrength * LIGHT.match ? wick : matchTip);
     fire.place.y += 0.025; // the bright part of a flame is above its wick
+    found.step(dt, fire.strength);
     near.position.copy(fire.place).add(LIGHT.from);
     near.intensity = LIGHT.hands * fire.strength;
     brass.envMapIntensity = mirrored * (0.15 + 0.85 * Math.min(1, fire.strength));
@@ -148,7 +151,7 @@ export async function createHeldView(candle, letShine) {
     renderer.autoClear = true;
   }
 
-  return { scene, fire, step, draw };
+  return { scene, fire, showFound: found.show, step, draw };
 }
 
 /** A hand comes a little from the side and from below. */

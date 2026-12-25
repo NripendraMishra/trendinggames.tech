@@ -1,4 +1,5 @@
 // The mistress of the house: where she goes, what she hears and sees, and when she hunts. Rules only, no picture.
+import { roomsWithin } from './locks.js';
 import { DOORS, DOORWAY, roomAt, ROOMS } from './plan.js';
 import { isBetween, solid } from './solids.js';
 import { RADIUS } from './walker.js';
@@ -49,6 +50,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   let sinceThought = 0;
   let atDoor = 0; // seconds she has waited for one
   let solids = walls;
+  let here = null; // the room she is in, or was in before the doorway
   let hidden = null; // the nook that the thief is in
   let knows = null; // the same, when she saw them go in
   let hasLost = false; // the thief, just now: then she suspects the hiding places
@@ -56,6 +58,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   /** The start of a night, or after she caught the thief. */
   function standAt(place, seconds) {
     Object.assign(her, { x: place.x, z: place.z, yaw: place.yaw, speed: 0, certainty: 0 });
+    here = roomAt(her.x, her.z);
     unseen = 0;
     hidden = knows = null;
     hasLost = false;
@@ -72,7 +75,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     her.mood = mood;
     target = { x: place.x, z: place.z };
     sinceThought = 0;
-    const leaves = doors.filter((door) => door.isToOpen && !door.isMoving).map((door) => door.leaf());
+    const leaves = doors.filter((door) => door.isLocked || (door.isToOpen && !door.isMoving)).map((door) => door.leaf()); // locked is locked, for her too
     way = ways.to(her, target, leaves);
     if (apart(way.at(-1) ?? her, target) > SQUEEZES) way = narrowWays.to(her, target, leaves);
   }
@@ -80,6 +83,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   /** nook: the one that the thief is hidden in, or null. */
   function step(dt, thief, isLit, nook = null) {
     solids = [...walls, ...doors.map((door) => door.leaf())];
+    here = roomAt(her.x, her.z, here);
     const distance = apart(her, thief);
     const seen = !nook && sees(thief, distance, isLit);
     if (nook !== hidden) notice(nook);
@@ -195,11 +199,11 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     if ((wait -= dt) <= 0) goTo(somewhere(thief), 'roams');
   }
 
-  /** A free place in another room; the longer she has not met the thief, the likelier in theirs, unless they are hidden. */
+  /** A free place in another room that is not locked; the longer she has not met the thief, the likelier in theirs, unless they are hidden. */
   function somewhere(thief) {
-    const here = roomAt(her.x, her.z);
+    const open = roomsWithin(here.id, doors);
     const theirs = roomAt(thief.x, thief.z);
-    const others = ROOMS.filter((room) => room !== here);
+    const others = ROOMS.filter((room) => room !== here && open.has(room.id));
     const room = theirs && !hidden && random() < Math.min(BORED.most, unseen / BORED.after) ? theirs : others[Math.floor(random() * others.length)];
     for (;;) {
       const place = { x: room.x[0] + random() * (room.x[1] - room.x[0]), z: room.z[0] + random() * (room.z[1] - room.z[0]) };

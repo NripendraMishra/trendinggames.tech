@@ -11,6 +11,8 @@ const DT = 1 / 60;
 const GRID = 0.1;
 const PLACES = { hall: { x: 3.2, z: 9.5 }, cellar: { x: -4.2, z: -6.6 }, gallery: { x: -6.2, z: 14.8 }, attic: { x: -8.6, z: 25.4 } }; // where no door leads to, or many
 const walls = solidsOfHouse();
+/** Doors, none of them locked. */
+const openable = () => DOORS.map((plan) => { const door = createDoor(plan); door.unlock(); return door; });
 const faults = [];
 
 /** The shortest way over a grid, round everything that stands there. leaves: of the open doors. */
@@ -36,7 +38,7 @@ function wayTo(from, to, leaves) {
 }
 
 function walkRound(order, isRunning) {
-  const doors = DOORS.map(createDoor);
+  const doors = openable();
   const walker = createWalker(START);
   let seconds = 0;
   const step = (controls) => {
@@ -94,7 +96,7 @@ for (const [name, order] of [['one way', round], ['the other way', [...round].re
 
 let seed = 7;
 const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const doors = DOORS.map(createDoor);
+const doors = openable();
 const walker = createWalker(START);
 let controls = { ahead: 1, aside: 0, isRunning: true, yaw: 0, pitch: 0 };
 let [longestStill, still, last] = [0, 0, { x: 0, z: 0 }];

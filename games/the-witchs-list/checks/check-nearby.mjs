@@ -19,7 +19,7 @@ const counts = [];
 for (let seed = 1; seed <= NIGHTS; seed++) {
   let dice = seed * 101;
   const random = () => ((dice = (dice * 16807) % 2147483647) / 2147483647);
-  const night = createNight({}, random);
+  const night = createNight({ isUnlocked: true }, random);
   const { thief, doors } = night;
   const ways = createWays(night.walls, RADIUS + 0.05);
   const known = new Map(); // room: since when

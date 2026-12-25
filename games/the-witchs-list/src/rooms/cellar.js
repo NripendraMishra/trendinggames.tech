@@ -1,5 +1,6 @@
 // What stands in the cellar. What the fields mean stands in hall.js.
 const UNDER_CEILING = 2.48;
+const COFFIN = { x: -0.05, z: -2.48 };
 
 export const CELLAR = [
   { prop: 'store/pillar', x: -0.7, z: 0.6 }, // there is only one way out: with these two one can lead her round
@@ -10,7 +11,9 @@ export const CELLAR = [
   { prop: 'kitchen/barrel', x: 1.75, z: -2.55, turn: 70 },
   { prop: 'kitchen/barrel', x: 2.62, z: -1.68, turn: 160 },
   { prop: 'attic/bed', x: -2.62, z: -1.95, hides: 'underBed', opens: 90 },
-  { prop: 'attic/trunk', x: -0.75, z: -2.68, turn: -4 },
+  { prop: 'chain/coffin', ...COFFIN },
+  { prop: 'chain/ring', x: COFFIN.x - 0.324, y: 0.249, z: COFFIN.z - 0.04, turn: 55, find: 'ring' },
+  { prop: 'chain/key', x: COFFIN.x - 0.31, y: 0.228, z: COFFIN.z + 0.11, turn: 65, find: 'main-key' },
   { prop: 'attic/long_crate', x: -2.75, z: 1.25, turn: 4 },
   { prop: 'attic/lantern', x: -2.75, y: 0.464, z: 1.05, turn: 20 },
   { prop: 'attic/crate', x: -2.6, z: 2.55, turn: -8 },

@@ -11,7 +11,7 @@ const MOST = 8; // rooms with their things in them, or more when more are needed
 const TRY_AGAIN = 2000; // milliseconds after a file did not come
 
 /** doors: see door.js, things: see things.js, letShine: see lights.js, workshop: see there.
- * Returns { group, bring(id, onThing), step(nearby), isReady(id), show(seen) }; ids and seen: of rooms; nearby: see nearby.js. */
+ * Returns { group, bring(id, onThing), step(nearby), isReady(id), named(id, name), show(seen) }; ids and seen: of rooms; named: see furniture.js; nearby: see nearby.js. */
 export function createHouseView(doors, things, letShine, workshop) {
   const surfaces = createSurfaces(workshop.upload);
   letShine(surfaces.brass);
@@ -100,5 +100,5 @@ export function createHouseView(doors, things, letShine, workshop) {
     }
   }
 
-  return { group, bring, step, isReady: (id) => rooms.get(id).isReady, show };
+  return { group, bring, step, isReady: (id) => rooms.get(id).isReady, named: (id, name) => rooms.get(id).furniture?.userData.named.get(name), show };
 }

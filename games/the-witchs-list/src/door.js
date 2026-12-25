@@ -8,8 +8,8 @@ const SECONDS = 1.15; // to open or to shut
 export const LEAF_WIDTH = DOORWAY.width - 2 * LEAF.gap;
 
 /**
- * plan: one of DOORS. Returns { plan, hinge, angle (0 is shut), isShut, isToOpen, push(from), step(dt, bodies), leaf() }.
- * isToOpen: it stands open or is on its way there.
+ * plan: one of DOORS. Returns { plan, hinge, angle (0 is shut), isShut, isToOpen, isLocked, push(from), unlock(), step(dt, bodies), leaf(), renew() }.
+ * isToOpen: it stands open or is on its way there. renew: as at the start of a night, shut, and locked if it has a lock.
  * bodies: [{ x, z, radius }] that the leaf must not hit: it waits for them.
  */
 export function createDoor(plan) {
@@ -19,7 +19,7 @@ export function createDoor(plan) {
   const toLatch = plan.across === 'z' ? { x: -side, z: 0 } : { x: 0, z: -side };
   const shutTurn = Math.atan2(-toLatch.z, toLatch.x); // of a leaf that is built along x
   let target = 0;
-  const door = { plan, hinge, shutTurn, angle: 0, push, step, leaf: () => leafAt(door.angle), shutAtOnce };
+  const door = { plan, hinge, shutTurn, angle: 0, isLocked: Boolean(plan.lock), push, unlock, step, leaf: () => leafAt(door.angle), renew };
   Object.defineProperty(door, 'isShut', { get: () => door.angle === 0 });
   Object.defineProperty(door, 'isToOpen', { get: () => target !== 0 });
   Object.defineProperty(door, 'isMoving', { get: () => door.angle !== target });
@@ -32,12 +32,18 @@ export function createDoor(plan) {
 
   /** Opens it away from whoever pushes, or shuts it. from: { x, z }. */
   function push(from) {
+    if (door.isLocked) return;
     if (target !== 0) target = 0;
     else target = -Math.sign(toLatch.z * (from.x - hinge.x) - toLatch.x * (from.z - hinge.z) || 1) * WIDE_OPEN;
   }
 
-  function shutAtOnce() {
+  function unlock() {
+    door.isLocked = false;
+  }
+
+  function renew() {
     target = door.angle = 0;
+    door.isLocked = Boolean(plan.lock);
   }
 
   function step(dt, bodies = []) {

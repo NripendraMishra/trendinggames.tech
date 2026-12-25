@@ -2,7 +2,7 @@
 # Usage: python pictures.py <folder with <name>_Diffuse.jpg, _nor_gl.jpg and _Rough.jpg from polyhaven.com (CC0), for every name in DARKER>
 import math, os, random, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "pictures")
 DARKER = {"castle_brick_07": .62, "monastery_stone_floor": .85, "old_planks_02": .8, "weathered_planks": .6}  # no sun ever comes there
@@ -185,6 +185,32 @@ def cobweb(size=512):
     save("cobweb", Image.fromarray((np.dstack([np.full((size, size, 3), .8), alpha]) * 255).astype(np.uint8)), 80)
 
 
+def writing(lines, size=(1024, 512)):
+    """What the child wrote on her wall with charcoal, line by line."""
+    chance, big = random.Random(5), (size[0] * 2, size[1] * 2)
+    page = Image.new("L", big, 0)
+    high = big[1] // len(lines)
+    ink = lambda tall: ImageFont.truetype(os.path.join(os.environ["WINDIR"], "Fonts", "Inkfree.ttf"), int(tall))
+    widest = max(ink(100).getlength(line) + 5 * len(line) for line in lines) * 1.05
+    font = ink(min(high * .92, 100 * (big[0] - 170) / widest))
+    for row, line in enumerate(lines):
+        x = 60 + chance.uniform(0, 90)
+        for letter in line:
+            one = Image.new("L", (high * 2, high * 2), 0)
+            ImageDraw.Draw(one).text((high, high), letter, 255, font, anchor="mm", stroke_width=5, stroke_fill=255)
+            turned = one.rotate(chance.uniform(-9, 9), Image.BICUBIC)
+            page.paste(255, (int(x - high + font.getlength(letter) / 2), int(high * (row + .5) - high + chance.uniform(-16, 16) + (x / big[0]) * 24)), turned)
+            x += font.getlength(letter) * 1.04 + 5
+    a = np.asarray(page.resize(size, Image.LANCZOS)).astype(float) / 255
+    rng = np.random.default_rng(2)
+    grain = np.asarray(Image.fromarray((rng.random((size[1] // 2, size[0] // 2)) * 255).astype(np.uint8)).resize(size, Image.BICUBIC)) / 255
+    a = (a * (.45 + .95 * grain)).clip(0, .96)
+    a[[0, -1], :] = a[:, [0, -1]] = 0
+    colour = np.empty((size[1], size[0], 3))
+    colour[:] = (.05, .035, .035)
+    save("writing", Image.fromarray((np.dstack([colour, a]) * 255).astype(np.uint8)), 80)
+
+
 surfaces(sys.argv[1])
 recoloured_wallpapers()
 wallpaper_nursery()
@@ -192,4 +218,5 @@ runner()
 drawings()
 sacking()
 cobweb()
+writing(["MY DOLL IS", "LOCKED UP ABOVE", "THE KEY IS IN", "FATHER'S DESK"])
 print({name: os.path.getsize(os.path.join(OUT, name)) >> 10 for name in sorted(os.listdir(OUT))})

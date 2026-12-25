@@ -1,10 +1,12 @@
 // What stands in the hall. prop: its set and name in public/models (<set>-props.glb). x, z: from the middle of the room, to the
-// east and to the south; y: height, metres. turn: degrees, 0 looks south, 90 east, 180 north, -90 west. size: 1 as it is.
+// east and to the south; y: height, metres. turn: degrees, 0 looks south, 90 east, 180 north, -90 west. tip: degrees, before that, to its left side. size: 1 as it is.
 // isLow: not in the way although it stands on the floor. hides: one can hide 'inside' it, 'under' it, or 'underBed'; opens: on which side (as turn), if not its front.
+// Of the chain of clues (see chain.js): find: the name under which the thief takes it. case: the name of something one opens; moves: how, { z: metres to the
+// front } or { turn: degrees }. within: the case that it lies in, and moves with. isExit: the way out.
 const ON_TABLE = 0.761;
 
 export const HALL = [
-  { prop: 'hall/main_door', x: 0, z: 3.62, turn: 180 },
+  { prop: 'hall/main_door', x: 0, z: 3.62, turn: 180, isExit: true },
   { prop: 'hall/bench', x: -2.93, z: 1.3, turn: 90 },
   { prop: 'sitting-room/painting_wide', x: -3.17, y: 2.0, z: 1.3, turn: 90, size: 1.7 },
   { prop: 'sitting-room/console', x: 0.95, z: -3.36, size: 1 },

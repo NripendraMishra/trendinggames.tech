@@ -4,6 +4,7 @@ export const ATTIC = [
   { prop: 'attic/bed', x: -2.1, z: -1.55, hides: 'underBed', opens: 90 },
   { prop: 'attic/suitcase', x: -2.2, y: 0.5, z: -2.0, turn: 24, size: 0.85 },
   { prop: 'attic/wheelchair', x: 0.35, z: 0.9, turn: 160 },
+  { prop: 'chain/doll', x: 0.33, y: 0.55, z: 0.84, turn: 160, find: 'doll' },
   { prop: 'attic/long_crate', x: -2.6, z: 0.75, turn: 5 },
   { prop: 'attic/gramophone', x: -2.55, y: 0.464, z: 0.75, turn: 62 },
   { prop: 'attic/covered_chair', x: -1.6, z: 2.05, turn: 150 },

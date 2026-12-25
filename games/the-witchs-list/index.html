@@ -19,10 +19,14 @@
       #dark { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1.6s ease-in; pointer-events: none; }
       #dark.is-dark { opacity: 1; transition: opacity 0.35s; }
       #said { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 760px); text-align: center; font-size: 23px; text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+      #said.is-witch { font-style: italic; color: #b9d8a4; }
       #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.72); cursor: pointer; }
       #card[hidden] { display: none; }
       #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }
       #card p { margin: 0; font-size: 22px; }
+      #list { margin: 0; padding: 0; list-style: none; font-size: 21px; font-style: italic; color: #b9d8a4; }
+      #list .is-found { text-decoration: line-through; opacity: 0.5; }
+      #keys-found:empty { display: none; }
       #keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; opacity: 0.8; }
       #keys dt { text-align: right; }
       #keys dd { margin: 0; text-align: left; }
@@ -36,7 +40,7 @@
     <div id="matches" role="img"></div>
     <div id="dark"></div>
     <div id="said" role="status"></div>
-    <div id="card"><h1></h1><p></p><dl id="keys"></dl></div>
+    <div id="card"><h1></h1><ul id="list"></ul><div id="keys-found"></div><p></p><dl id="keys"></dl></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

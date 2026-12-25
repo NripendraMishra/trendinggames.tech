@@ -7,7 +7,8 @@ const CHESS = { x: -1.05, z: 1.45 };
 
 export const STUDY = [
   { prop: 'study/desk', ...DESK, hides: 'under', opens: 180 },
-  { prop: 'study/drawer', ...DESK },
+  { prop: 'study/drawer', ...DESK, case: 'drawer', moves: { z: 0.27 } },
+  { prop: 'chain/key', x: DESK.x - 0.6, y: 0.602, z: DESK.z + 0.27, turn: 35, find: 'attic-key', within: 'drawer' },
   { prop: 'study/desk_chair', x: 1.4, z: -2.3, turn: -35, size: 1.05 },
   { prop: 'study/telephone', ...TELEPHONE, y: ON_DESK },
   { prop: 'study/receiver', ...TELEPHONE, y: ON_DESK + 0.105 * TELEPHONE.size },

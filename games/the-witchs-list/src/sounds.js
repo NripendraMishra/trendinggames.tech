@@ -3,9 +3,9 @@ import { createHerSounds } from './her-sounds.js';
 
 const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream' };
 const DOOR_FADES = 3.5; // metres after which a door is half as loud
-const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12 };
+const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2 };
 
-/** Returns { start(), pause(), foot(isRunning), door(place, eyes), nook(kind), candle(what), happen(what), step(dt, her) }; the last two: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning), door(place, eyes), nook(kind), find(what), candle(what), happen(what), step(dt, her) }; the last two: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let her = null;
@@ -81,5 +81,47 @@ export function createSounds() {
     for (const wait of [0, 0.3, 0.55]) hiss({ seconds: 0.28, pitch: 650 + 250 * Math.random(), sharp: 0.5, loud: LOUD.cloth, wait, shape: (t) => Math.sin(Math.PI * t) ** 2 * (0.6 + 0.4 * Math.random()) });
   }
 
-  return { start, foot, door, nook, candle, happen: (what) => her?.happen(what), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  /** Small and hard: a key, a ring, a lock. pitches: of what rings in it. */
+  function ring(pitches, wait = 0, loud = LOUD.metal, seconds = 0.28) {
+    const at = context.currentTime + wait;
+    for (const pitch of pitches) {
+      const note = new OscillatorNode(context, { frequency: pitch * (0.98 + 0.04 * Math.random()) });
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setValueAtTime(loud, at);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+      note.connect(gain).connect(context.destination);
+      note.start(at);
+      note.stop(at + seconds);
+    }
+  }
+  const knock = (wait, pitch = 260, loud = LOUD.wood) => hiss({ seconds: 0.08, pitch, sharp: 1.4, loud, wait, shape: (t) => (1 - t) ** 4 });
+  const jingle = () => [0, 0.07, 0.19].forEach((wait, i) => ring([2350 + 310 * i, 3890 - 240 * i], wait));
+  const rustle = () => [0, 0.16, 0.36].forEach((wait) => hiss({ seconds: 0.22, pitch: 2600 + 900 * Math.random(), sharp: 0.6, loud: LOUD.paper, wait, shape: (t) => Math.sin(Math.PI * t) * Math.random() ** 2 }));
+
+  const FINDS = {
+    clock: () => play('door', { loud: LOUD.cupboard, pitch: 1.7 }),
+    drawer() {
+      hiss({ seconds: 0.7, pitch: 380, sharp: 0.9, loud: LOUD.wood, shape: (t) => Math.sin(Math.PI * t) ** 0.7 * (0.5 + 0.5 * Math.random()) });
+      knock(0.68);
+    },
+    diary: rustle,
+    comb: rustle,
+    doll() {
+      rustle();
+      jingle();
+    },
+    ring: () => ring([3120, 4980], 0.05, LOUD.metal, 0.7),
+    locked: () => [0, 0.13, 0.34].forEach((wait) => { knock(wait, 330); ring([1430, 2210], wait, LOUD.metal * 0.5, 0.07); }),
+    unlocked() {
+      ring([1650, 2480], 0, LOUD.metal * 0.6, 0.08);
+      knock(0.17, 520);
+      ring([980, 1710], 0.17, LOUD.metal, 0.12);
+    },
+    whisper: () => [0, 0.17, 0.42, 0.55, 0.86, 1.02].forEach((wait) => hiss({ seconds: 0.2, pitch: 1800 + 2600 * Math.random(), sharp: 1.6, loud: LOUD.whisper, wait, shape: (t) => Math.sin(Math.PI * t) ** 1.5 })),
+  };
+
+  /** what: a thing or a case of the chain (see finds.js), 'locked', 'unlocked' or 'whisper'. */
+  const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
+
+  return { start, foot, door, nook, find, candle, happen: (what) => her?.happen(what), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

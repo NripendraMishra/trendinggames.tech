@@ -19,6 +19,7 @@ export const BEDROOM = [
   { prop: 'bedroom/jug', x: COMMODE.x + 0.42, y: ON_COMMODE, z: COMMODE.z, turn: 200 },
   { prop: 'bedroom/photo', x: COMMODE.x - 0.4, y: ON_COMMODE, z: COMMODE.z, turn: 75 },
   { prop: 'bedroom/brass_jug', x: COMMODE.x - 0.15, y: ON_COMMODE, z: COMMODE.z + 0.08, size: 0.6 },
+  { prop: 'chain/comb', x: COMMODE.x + 0.1, y: ON_COMMODE, z: COMMODE.z - 0.12, turn: 172, find: 'comb' },
   { prop: 'bedroom/chair', x: -1.05, z: 1.35, turn: 24 },
   { prop: 'bedroom/floor_vase', x: -2.4, z: 2.5 },
   { prop: 'bedroom/basket', x: 1.55, z: -2.45, turn: 12 },

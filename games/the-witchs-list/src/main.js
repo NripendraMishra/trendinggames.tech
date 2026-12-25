@@ -1,6 +1,7 @@
 // Puts the game together: the house, the thief, and what the player does.
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
 import { createEyes } from './eyes.js';
+import { createFindsView } from './finds-view.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
@@ -42,7 +43,7 @@ const scene = new Scene();
 scene.background = new Color(0x020203);
 
 const night = createNight(import.meta.env.DEV ? asked() : {});
-const { doors, walls, thief, candle, mistress, hiding } = night;
+const { doors, walls, thief, candle, chain, mistress, hiding } = night;
 const eyes = createEyes();
 const lights = createLights(renderer, scene);
 const sounds = createSounds();
@@ -78,20 +79,21 @@ const turns = createTurns();
 const workshop = createWorkshop(renderer, likeInTheHouse(), turns.inTurn);
 const house = createHouseView(doors, createThings(lights.letShine, turns.inTurn, workshop), lights.letShine, workshop);
 const beforeFrames = setInterval(() => turns.step(PORTION.else));
-const [held, her, nook] = await Promise.all([createHeldView(candle, lights.letShine), createMistressView(), createNookView(), openHouse()]).catch((error) => {
+const [held, her, nook] = await Promise.all([createHeldView(candle, lights.letShine, renderer), createMistressView(), createNookView(), openHouse()]).catch((error) => {
   screen.stuck();
   throw error;
 });
 scene.add(house.group, her.figure, nook.group);
+const findsView = createFindsView(night.finds, chain, house);
 warmUp();
 quality.settle(secondsAFrame);
 screen.ready();
 clearInterval(beforeFrames); // from here on the frames do it
 
-/** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches. */
+/** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked. */
 function asked() {
   const query = new URLSearchParams(location.search);
-  return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
+  return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches'], ['isUnlocked', 'unlocked']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
 }
 
 /** Brings the rooms that one sees at the start. The others come while the player reads the card, and while they walk. */
@@ -155,6 +157,31 @@ const HAPPENS = {
   door: (door) => sounds.door(door.plan, thief),
   hide: ({ kind }) => sounds.nook(kind),
   candle: sounds.candle,
+  begun() {
+    screen.list(chain.has);
+    screen.say(WORDS.begun, true);
+  },
+  opened: sounds.find,
+  found(id) {
+    const { room } = night.finds.find((one) => one.id === id);
+    held.showFound(house.named(room, id));
+    sounds.find(id);
+    screen.list(chain.has);
+    screen.say(WORDS.found[id]);
+  },
+  locked(lock) {
+    sounds.find('locked');
+    screen.say(WORDS.lockedOut[lock]);
+  },
+  unlocked() {
+    sounds.find('unlocked');
+    screen.say(WORDS.unlocked);
+  },
+  refused: (wanted) => screen.say(WORDS.refused[wanted]),
+  whisper(id) {
+    sounds.find('whisper');
+    screen.say(WORDS.whisper[id], true);
+  },
   saw: () => sounds.happen('saw'),
   caught(foundIn) {
     if (foundIn) sounds.nook(foundIn.kind);
@@ -169,7 +196,8 @@ const HAPPENS = {
   },
   over() {
     document.exitPointerLock();
-    screen.over();
+    screen.hint('');
+    screen.over(night.isOut ? WORDS.out : WORDS.over);
   },
 };
 
@@ -179,8 +207,15 @@ function distanceToHer() {
 
 function hint() {
   if (hiding.nook) return hiding.isHidden ? WORDS.comeOut : '';
-  if (night.reach) return night.reach.isShut ? WORDS.open : WORDS.shut;
+  if (night.find) return night.find.kind === 'find' ? WORDS.take : lockHint(night.find.kind === 'exit' ? 'main' : null) ?? WORDS.open;
+  if (night.reach) return (night.reach.isLocked && lockHint(night.reach.plan.lock)) || (night.reach.isShut ? WORDS.open : WORDS.shut);
   return night.nook ? WORDS.hide : candleHint();
+}
+
+/** lock: its name, or null. Returns null when there is nothing to say about it. */
+function lockHint(lock) {
+  if (!lock) return null;
+  return chain.hasKey(lock) ? WORDS.unlock : WORDS.locked;
 }
 
 function candleHint() {
@@ -205,7 +240,7 @@ function carryFire(dt, body) {
 
 /** body: whose eyes, place: the room they are in. */
 function draw(dt, body = thief, place = night.room) {
-  const isCaught = night.phase !== 'free';
+  const isCaught = night.phase !== 'free' && !night.isOut;
   eyes.step(dt, body);
   held.step(dt, body, isCaught ? 0 : Math.max(0, 1 - distanceToHer() / DREAD), hiding.share);
   nook.step(isCaught ? {} : hiding);
@@ -216,6 +251,7 @@ function draw(dt, body = thief, place = night.room) {
   seen = roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05);
   her.figure.visible = !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
   house.show(seen);
+  findsView.step();
   renderer.render(scene, eyes.camera);
   if (!isCaught) return held.draw(renderer, eyes.camera);
   her.scream(night.since);
@@ -237,4 +273,4 @@ renderer.setAnimationLoop((now) => {
   draw(dt);
 });
 
-if (import.meta.env.DEV) window.game = { night, her, mistress, hiding, input, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools
+if (import.meta.env.DEV) window.game = { night, chain, screen, her, mistress, hiding, input, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools

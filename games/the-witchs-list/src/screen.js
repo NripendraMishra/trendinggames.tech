@@ -1,10 +1,10 @@
-// The words over the picture: the card at the start and at a pause, the hint at a door, the matches, and the dark after she caught the thief.
+// The words over the picture: the card at the start and at a pause, with the witch's list, the hint at a door, the matches, and the dark after she caught the thief.
 import { WORDS } from './words.js';
 
-const READING = 6000; // milliseconds that a line stays
+const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 
 /** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count),
- * dark(isDark), say(text), over() }. */
+ * dark(isDark), say(text, isWitch), list(ids of the things and keys that they have), over(text) }. */
 export function createScreen(onPlay) {
   const card = document.getElementById('card');
   const line = card.querySelector('p');
@@ -12,10 +12,14 @@ export function createScreen(onPlay) {
   const box = document.getElementById('matches');
   const darkness = document.getElementById('dark');
   const said = document.getElementById('said');
+  const list = document.getElementById('list');
+  const keysFound = document.getElementById('keys-found');
+  const lines = Object.entries(WORDS.list).map(([id, text]) => [id, element('li', text)]);
   let isReady = false;
   let silence = 0;
   card.querySelector('h1').textContent = WORDS.title;
   document.getElementById('keys').append(...WORDS.keys.flatMap(([key, what]) => [element('dt', key), element('dd', what)]));
+  list.append(...lines.map(([, line]) => line));
   card.addEventListener('click', () => isReady && onPlay());
 
   return {
@@ -30,14 +34,20 @@ export function createScreen(onPlay) {
       if (!isPlaying) line.textContent = WORDS.goOn;
     },
     dark: (isDark) => darkness.classList.toggle('is-dark', isDark),
-    say(text) {
+    say(text, isWitch = false) {
       said.textContent = text;
+      said.classList.toggle('is-witch', isWitch);
       clearTimeout(silence);
-      silence = setTimeout(() => { said.textContent = ''; }, READING);
+      silence = setTimeout(() => { said.textContent = ''; }, Math.max(READING.least, text.length * READING.letter));
     },
-    over() {
+    list(has) {
+      for (const [id, one] of lines) one.classList.toggle('is-found', has.has(id));
+      const names = Object.entries(WORDS.keyNames).filter(([lock]) => has.has(`${lock}-key`)).map(([, name]) => name);
+      keysFound.textContent = names.length ? `${WORDS.keysFound}: ${names.join(', ')}` : '';
+    },
+    over(text) {
       card.hidden = false;
-      line.textContent = WORDS.over;
+      line.textContent = text;
     },
     hint: (text) => { if (hintLine.textContent !== text) hintLine.textContent = text; },
     matches(count) {

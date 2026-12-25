@@ -24,7 +24,7 @@ for (const [from, to] of [[START, { x: 9.9, z: 1.1 }], [{ x: 2, z: 5 }, { x: 11,
 
 /** A night in which she stands at a place and does not walk off. Returns the seconds until something happens, or null. */
 function until(what, seconds, { her, thief, prepare = () => {}, controls = STILL }) {
-  const night = createNight({}, dice(5));
+  const night = createNight({ isUnlocked: true }, dice(5));
   night.thief.standAt(thief);
   night.mistress.standAt(her, 1000);
   prepare(night);
@@ -70,7 +70,7 @@ expect(until('heard', 0.8, { her: { x: 8.2, z: 9.3, yaw: 0 }, thief: { x: 4.4, z
 
 // 5. A thief who stands there with the candle lit is lost, one who runs round the house and hides in the dark is not.
 function play(seed, wish, limit) {
-  const night = createNight({}, dice(seed));
+  const night = createNight({ isUnlocked: true }, dice(seed));
   const story = { saw: 0, lost: 0, caught: 0, first: null, met: null, seconds: 0, doors: 0 };
   let last = { x: 0, z: 0 };
   for (let t = 0; t < limit && night.phase !== 'over'; t += DT) {

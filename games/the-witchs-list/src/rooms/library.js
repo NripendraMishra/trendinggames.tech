@@ -17,7 +17,7 @@ export const LIBRARY = [
   { prop: 'store/reading_table', x: 0.35, z: 1.25, hides: 'under' },
   { prop: 'sitting-room/oil_lamp', x: 0.95, y: ON_TABLE, z: 1.05, size: 0.8 },
   { prop: 'sitting-room/books', x: -0.25, y: ON_TABLE, z: 1.07, turn: 8, size: 0.9 },
-  { prop: 'study/notebook', x: 0.35, y: ON_TABLE, z: 1.45, turn: 174, size: 1.1 },
+  { prop: 'chain/diary', x: 0.3, y: ON_TABLE, z: 1.48, turn: 12, find: 'diary' },
   { prop: 'dining/candlestick', x: 0.62, y: ON_TABLE, z: 0.95, size: 1.4 },
   { prop: 'store/ladder', x: -2.4, z: -0.55, turn: 90 },
   { prop: 'study/globe', x: -2.4, z: 0.42, turn: 30 },
