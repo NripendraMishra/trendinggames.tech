@@ -1,6 +1,6 @@
 // One night in the house: the thief, the doors, the candle and the mistress, and what they do to each other. Rules only, no picture.
 import { createCandle } from './candle.js';
-import { createChain } from './chain.js';
+import { createChain, WANTED } from './chain.js';
 import { createDoor } from './door.js';
 import { findsOfHouse } from './finds.js';
 import { createHiding } from './hiding.js';
@@ -13,7 +13,7 @@ import { createWalker, PACE, RADIUS } from './walker.js';
 
 const NOISE = { walk: 2.2, run: 9, door: 7, nook: 3, locked: 3, case: 3 }; // metres
 const HER_PLACE = { x: 9.9, z: 1.1, yaw: 0 }; // at the window of the dining room, as far from the main door as one can be, with her back to the room
-const WAITS = { first: 20, later: 14 }; // seconds she leaves the thief alone, at the start and after she caught them
+const WAITS = { first: 20, later: 14, worst: 5 }; // seconds she leaves the thief alone: at the start, after she caught them, and when all four things are gone: in 14 they would be back with the key
 const CAUGHT = 2; // seconds that the player sees her face
 export const TIMES = 3; // the third time she keeps the thief
 const PRICE = 120; // seconds of candle, each time
@@ -25,7 +25,8 @@ const PRICE = 120; // seconds of candle, each time
  * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), step(dt, controls) }.
  * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door), 'hide' (nook, on the way in or out), 'candle' (see
  * there), 'begun', 'opened' (id of a case), 'found' (id), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have),
- * 'whisper' (id of what is next), 'heard', 'saw', 'lost', 'caught' (nook, when she pulled them out of one), 'woke', 'over'.
+ * 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
+ * out of one), 'woke' (whether she took the key of the main door from them), 'over'.
  */
 export function createNight(wishes = {}, random = Math.random) {
   const doors = DOORS.map(createDoor);
@@ -46,6 +47,7 @@ export function createNight(wishes = {}, random = Math.random) {
   function begin() {
     candle.renew();
     chain.renew();
+    mistress.provoke(0);
     for (const door of doors) {
       door.renew();
       if (wishes.isUnlocked) door.unlock();
@@ -108,6 +110,13 @@ export function createNight(wishes = {}, random = Math.random) {
     if (what !== 'out') tell(what, detail);
     if (what === 'opened' || what === 'locked') mistress.hear(find, NOISE.case);
     if (what === 'out') getOut();
+    if (what === 'found' && WANTED.includes(detail)) worsen();
+  }
+
+  /** It is the number of things that angers her, not which one it was. */
+  function worsen() {
+    mistress.provoke(chain.wanted);
+    tell('worse', chain.wanted);
   }
 
   /** With all four things. What the witch does then comes with step 5. */
@@ -171,8 +180,9 @@ export function createNight(wishes = {}, random = Math.random) {
       return tell('over');
     }
     candle.shorten(PRICE);
-    wake(WAITS.later);
-    tell('woke');
+    const hasLostKey = chain.lose('main-key'); // else being caught would be the short way out: they wake up right before the main door
+    wake(chain.wanted < WANTED.length ? WAITS.later : WAITS.worst);
+    tell('woke', hasLostKey);
   }
 
   return night;

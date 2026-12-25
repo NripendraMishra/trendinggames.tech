@@ -1,5 +1,6 @@
 // Puts the game together: the house, the thief, and what the player does.
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
+import { WANTED } from './chain.js';
 import { createEyes } from './eyes.js';
 import { createFindsView } from './finds-view.js';
 import { createHeldView } from './held-view.js';
@@ -182,6 +183,10 @@ const HAPPENS = {
     sounds.find('whisper');
     screen.say(WORDS.whisper[id], true);
   },
+  worse(thefts) {
+    sounds.cry(thefts);
+    if (thefts === WANTED.length) screen.add(WORDS.worst);
+  },
   saw: () => sounds.happen('saw'),
   caught(foundIn) {
     if (foundIn) sounds.nook(foundIn.kind);
@@ -189,10 +194,11 @@ const HAPPENS = {
     screen.hint('');
     screen.say('');
   },
-  woke() {
+  woke(hasLostKey) {
     input.look(START.yaw);
     screen.dark(false);
-    screen.say(`${night.foundIn ? `${WORDS.foundIn} ` : ''}${WORDS.caught[night.times]}`);
+    screen.list(chain.has);
+    screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
   },
   over() {
     document.exitPointerLock();

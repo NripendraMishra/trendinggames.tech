@@ -1,4 +1,4 @@
-// The mistress of the house: where she goes, what she hears and sees, and when she hunts. Rules only, no picture.
+// The mistress of the house: where she goes, what she hears and sees, when she hunts, and how she grows worse with every theft. Rules only, no picture.
 import { roomsWithin } from './locks.js';
 import { DOORS, DOORWAY, roomAt, ROOMS } from './plan.js';
 import { isBetween, solid } from './solids.js';
@@ -26,6 +26,11 @@ const BORED = { after: 75, most: 0.8 }; // seconds without the thief: ever more 
 const DOOR = { opensAt: 1.15, waitsAt: 0.7, wide: 1.1, patience: 1.8 }; // metres, metres, radians, seconds: then she passes through it
 const SQUEEZES = 0.4; // metres from the target: nearer than this the wide way is good enough
 const LOOKS_AGAIN = 0.2; // seconds between two thoughts about the way, in a hunt
+const WORSE = { hears: 1, hurries: 2, shuts: 3, hunts: 4 }; // from so many thefts on she does it; what came before stays
+const KEENER = 1.4; // so much further she hears then, but not in a hunt: the bots could not shake her off any more
+const HASTE = 1.09; // so much faster she is then: 3 m/s in a hunt, a runner still gets away
+const SHUTS_AT = 1.3; // metres behind her: nearer than this the leaf would hit her
+const FEELS = 2; // seconds that the thief is out of hiding until she comes, wherever they are
 
 const SILLS = new Map(DOORS.map((plan) => [plan.id, solid(plan.x, plan.z, plan.across === 'x' ? 0.03 : DOORWAY.width / 2, plan.across === 'x' ? DOORWAY.width / 2 : 0.03)]));
 const between = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)); // -PI to PI
@@ -33,15 +38,16 @@ const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const towards = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
 
 /**
- * walls: what never moves; nooks: see nooks.js. tell(what, detail): 'heard', 'saw', 'lost', 'caught' (with the nook she pulled them
- * out of) and 'door' with the door she opens.
- * Returns { x, z, yaw, speed, certainty, mood, step(dt, thief, isLit, nook), hear(place, loud), standAt(place, seconds), hunt(place) }.
+ * walls: what never moves; nooks: see nooks.js. tell(what, detail): 'heard', 'saw', 'felt' (she comes without having seen them), 'lost',
+ * 'caught' (with the nook she pulled them out of) and 'door' with the door she opens or shuts.
+ * Returns { x, z, yaw, speed, certainty, mood, step(dt, thief, isLit, nook), hear(place, loud), standAt(place, seconds), hunt(place),
+ * provoke(thefts) }: how many of the four things are gone, 0 to 4.
  * mood: 'stands', 'roams', 'listens' (on her way to a noise), 'searches' (looks round there), 'suspects' (goes to the hiding place of
  * that room and stands before it), 'startled', 'hunts'.
  */
 export function createMistress({ walls, doors, nooks, random, tell }) {
   const [ways, narrowWays] = [createWays(walls, HER_RADIUS), createWays(walls, RADIUS)];
-  const her = { x: 0, z: 0, yaw: 0, speed: 0, certainty: 0, mood: 'stands', step, hear, standAt, hunt };
+  const her = { x: 0, z: 0, yaw: 0, speed: 0, certainty: 0, mood: 'stands', step, hear, standAt, hunt, provoke };
   let way = [];
   let target = null; // where she wants to be
   let wait = 0; // seconds that her mood still lasts
@@ -54,6 +60,16 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   let hidden = null; // the nook that the thief is in
   let knows = null; // the same, when she saw them go in
   let hasLost = false; // the thief, just now: then she suspects the hiding places
+  let thefts = 0;
+  let calm = 0; // seconds until she feels where the thief is, if she does
+  let passed = null; // the door she came through last, not in a hunt
+
+  const does = (what) => thefts >= WORSE[what];
+
+  function provoke(count) {
+    thefts = count;
+    calm = FEELS;
+  }
 
   /** The start of a night, or after she caught the thief. */
   function standAt(place, seconds) {
@@ -62,6 +78,8 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     unseen = 0;
     hidden = knows = null;
     hasLost = false;
+    passed = null;
+    calm = seconds;
     stand(seconds);
   }
 
@@ -83,15 +101,18 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   /** nook: the one that the thief is hidden in, or null. */
   function step(dt, thief, isLit, nook = null) {
     solids = [...walls, ...doors.map((door) => door.leaf())];
-    here = roomAt(her.x, her.z, here);
+    enter(roomAt(her.x, her.z, here));
     const distance = apart(her, thief);
     const seen = !nook && sees(thief, distance, isLit);
     if (nook !== hidden) notice(nook);
+    calm = nook ? FEELS : calm - dt;
     unseen = seen ? 0 : unseen + dt;
     her.certainty = Math.max(0, Math.min(1, her.certainty + (seen ? dt / sureAfter(distance, isLit) : -dt * FORGETS)));
     if (!nook && distance < CATCH && (her.mood === 'hunts' || seen) && !isBetween(her, thief, EYES.height, solids)) return tell('caught');
     if (her.mood === 'hunts') return knows ? pullOut(dt) : chase(dt, thief, seen);
     if (her.mood === 'startled') return startle(dt, thief);
+    if (does('hunts') && calm <= 0) return feel(thief);
+    if (does('shuts')) shutBehind();
     if (her.certainty === 1 || knows) {
       her.mood = 'startled';
       wait = STARTLED;
@@ -102,6 +123,27 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     else if (her.mood === 'listens' && go(dt, 'listens')) search();
     else if (her.mood === 'suspects' && go(dt, 'roams')) peer(dt, thief);
     else if (her.mood === 'stands' || her.mood === 'searches') lookRound(dt, thief);
+  }
+
+  function enter(room) {
+    if (room !== here) passed = her.mood === 'hunts' ? null : doors.find(({ plan }) => plan.rooms.includes(room?.id) && plan.rooms.includes(here?.id)) ?? null;
+    here = room;
+  }
+
+  function shutBehind() {
+    if (!passed || apart(her, passed.plan) < SHUTS_AT) return;
+    if (passed.isToOpen) {
+      passed.push(her);
+      tell('door', passed);
+    }
+    passed = null;
+  }
+
+  /** She comes, and knows only where the thief is, not what they do: who hides before she sees them, is not found. */
+  function feel(thief) {
+    wait = PULLS;
+    goTo(thief, 'hunts');
+    tell('felt');
   }
 
   /** The thief went into a nook, or came out (null). */
@@ -123,7 +165,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   /** Something was heard at a place; loud: metres it carries. */
   function hear(place, loud) {
     const distance = apart(her, place) * (isBetween(her, place, EYES.height, solids) ? WALLS : 1);
-    if (distance > loud || her.mood === 'startled') return;
+    if (distance > loud * (does('hears') && her.mood !== 'hunts' ? KEENER : 1) || her.mood === 'startled') return;
     if (her.mood === 'hunts') {
       if (unseen > 0) target = { x: place.x, z: place.z };
       return;
@@ -162,12 +204,13 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   }
 
   function chase(dt, thief, seen) {
-    if (seen || unseen < GUESSES) target = { x: thief.x, z: thief.z };
+    const isSure = seen || unseen < GUESSES || (does('hunts') && !hidden);
+    if (isSure) target = { x: thief.x, z: thief.z };
     sinceThought += dt;
     if (sinceThought > LOOKS_AGAIN) goTo(target, 'hunts');
     const isThere = go(dt, 'hunts');
     if (seen) turnTo(towards(her, thief), TURN.hunts * dt);
-    if (!isThere || seen || unseen < GUESSES) return;
+    if (!isThere || isSure) return;
     her.certainty = SUSPECTS;
     hasLost = true;
     search();
@@ -229,7 +272,8 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
       slowDown(dt);
       return false;
     }
-    her.speed += Math.max(-QUICKNESS.hunts * dt, Math.min(QUICKNESS[how] * dt, HER_PACE[how] - her.speed));
+    const pace = HER_PACE[how] * (does('hurries') ? HASTE : 1);
+    her.speed += Math.max(-QUICKNESS.hunts * dt, Math.min(QUICKNESS[how] * dt, pace - her.speed));
     const far = apart(her, way[0]);
     const share = Math.min(1, (her.speed * dt) / far);
     her.x += (way[0].x - her.x) * share;

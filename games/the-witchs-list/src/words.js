@@ -20,6 +20,8 @@ export const WORDS = {
   matches: 'Matches',
   caught: ['', 'She has thrown you back into the hall. The candle is shorter now.', 'Back in the hall. The next time she will keep you.'], // after the first and the second time
   foundIn: 'She saw where you hid.',
+  keyBack: 'And the key of the main door is gone: she has put it back into the dead hand, down in the cellar.',
+  worst: '“She knows where you are. Hide.”', // the witch, when the fourth thing is taken
   over: 'She has kept you. Click to begin a new night',
   out: 'You are out, with all four things. What the witch does with you now, comes in a later step. Click to begin a new night',
   list: { diary: 'her diary', comb: 'her comb', doll: 'her daughter’s doll', ring: 'her ring' },

@@ -1,11 +1,12 @@
-// What is heard of the mistress: her dress, her breath, the thief's own heart, a shriek when she has seen them, and her scream.
+// What is heard of the mistress: her dress, her breath, the thief's own heart, a shriek when she has seen them, her scream, and her cry after a theft.
 const LOUD = { dress: 0.75, breath: 0.6, heart: 0.75, drone: 0.05, shriek: 0.2, scream: 1 };
 const FAR = { dress: 9, breath: 3.2, heart: 7 }; // metres: from here on nothing is heard
 const WALL = { share: 0.55, pitch: 650, open: 9000 }; // behind a wall: quieter, and only the low notes
 const BEAT = { slow: 1.15, fast: 0.42 }; // seconds
 const SOFT = 0.12; // seconds
+const CRY = { after: 0.8, pitch: [0.55, 0.62, 0.7, 0.82], loud: [0.3, 0.42, 0.56, 0.75], echoes: 3, every: 0.34, fades: 0.45 }; // after: seconds; pitch, loud: after the first theft, the second...; echoes: of the empty rooms, every: seconds
 
-/** context: of the browser's sound, buffers: Map of name to sound, with dress, breath, heart and scream. Returns { step(dt, state), happen(what) }. */
+/** context: of the browser's sound, buffers: Map of name to sound, with dress, breath, heart and scream. Returns { step(dt, state), happen(what), cry(thefts) }. */
 export function createHerSounds(context, buffers) {
   const side = new StereoPannerNode(context);
   const wall = new BiquadFilterNode(context, { type: 'lowpass', frequency: WALL.open });
@@ -45,6 +46,16 @@ export function createHerSounds(context, buffers) {
     source.start();
   }
 
+  /** From wherever she is, through the whole house: slow and deep at first, angrier with every theft. */
+  function cry(thefts) {
+    const [pitch, loud] = [CRY.pitch[thefts - 1], CRY.loud[thefts - 1]];
+    for (let i = 0; i <= CRY.echoes; i++) {
+      const source = new AudioBufferSourceNode(context, { buffer: buffers.get('scream'), playbackRate: pitch });
+      source.connect(new GainNode(context, { gain: loud * CRY.fades ** i })).connect(wall);
+      source.start(context.currentTime + CRY.after + i * CRY.every);
+    }
+  }
+
   /** Strings torn upwards: she has seen the thief. */
   function shriek() {
     const now = context.currentTime;
@@ -69,7 +80,7 @@ export function createHerSounds(context, buffers) {
     once('scream', LOUD.scream);
   }
 
-  return { step, happen };
+  return { step, happen, cry };
 }
 
 /** Two deep notes that rub against each other, as long as she hunts. Returns its loudness. */

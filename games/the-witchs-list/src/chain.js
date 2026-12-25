@@ -9,7 +9,7 @@ const PATIENCE = 120; // seconds without a step forward until she whispers
 
 /**
  * Returns { has (Set of ids), next (the id of what comes now), wanted (how many of the four are found), hasKey(lock), openShare(case, 0 to 1),
- * canUse(find), use(find), step(dt, isLit), renew() }; find: see finds.js.
+ * canUse(find), use(find), lose(id), step(dt, isLit), renew() }; find: see finds.js.
  * use returns what happened: ['opened', id], ['found', id], ['locked', 'main'], ['refused', wanted] or ['out'].
  * step returns the id that she whispers about, or ''. She speaks out of the flame: no flame, no whisper.
  */
@@ -26,6 +26,7 @@ export function createChain() {
     openShare: (id) => cases.get(id) ?? 0,
     canUse,
     use,
+    lose: (id) => has.delete(id), // it lies where it was; returns whether they had it
     step,
     renew,
   };

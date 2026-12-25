@@ -19,7 +19,8 @@
       #dark { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1.6s ease-in; pointer-events: none; }
       #dark.is-dark { opacity: 1; transition: opacity 0.35s; }
       #said { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 760px); text-align: center; font-size: 23px; text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
-      #said.is-witch { font-style: italic; color: #b9d8a4; }
+      #said.is-witch, #said .is-witch { font-style: italic; color: #b9d8a4; }
+      #said p { margin: 0.5em 0 0; }
       #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.72); cursor: pointer; }
       #card[hidden] { display: none; }
       #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }

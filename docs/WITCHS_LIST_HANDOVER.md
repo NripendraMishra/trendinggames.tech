@@ -1,0 +1,166 @@
+# The Witch's List: handover (2026-12-26)
+
+Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
+This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
+
+**Next: Step 4, valuables, bag, score, and more matches in the house.** Not built. Its plan needs the owner's yes first (section 5).
+
+## 1. Where we are
+
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (9 commits) and not live. Cost so far: 0 credits.
+
+| Step | What | State |
+|---|---|---|
+| 1A | hall, sitting room, dining room, kitchen; walking, looking, doors | passed, 423e0ed |
+| 1B | candle, matches, the thief's hands | passed, f120ae2 |
+| 1C | the mistress | passed, e23d4a3 |
+| 1D | hiding; with it the owner decided to go on | passed, 0531196 |
+| 2A | library, store, cellar | passed, d6c8903 |
+| 2B | gallery, study, bedroom, child's room, attic | passed, 4829cda |
+| 2C | rooms are loaded as needed | passed, d931085 |
+| 3A | locks, keys, the four things, clues, whispers | passed, 1625efd |
+| 3B | she grows worse with every theft | passed, the commit that brought this file |
+| **4** | **valuables, bag, score; more matches in the house** | **next** |
+| 5 | the witch: 5A her look and the opening, 5B both deaths, 5C two endings | |
+| 6 | menu, save, pause, result | |
+| 7 | sounds | |
+| 8 | fear and difficulty, checked with bots | |
+| 9 | name and languages | |
+| 10 | phone | |
+| 11 | the page on the site | |
+| 12 | live, only when the owner says so | |
+
+## 2. What can be played now
+
+The whole way from the first word of the witch to the main door: clock → library key → diary → comb → desk drawer → attic key → doll (cellar key sewn in) → ring → main key → out.
+
+These parts are only stand-ins:
+
+| Now | Comes with |
+|---|---|
+| Out with all four things: only a card that says so | 5C |
+| At the main door with fewer than four: the thief is held back | 5B: the witch kills |
+| Candle burned down: only darkness | 5B: the witch kills |
+| The witch's words are text only | 5A, 7 |
+| 8 matches are all there are | 4 |
+| Nothing is saved | 6 |
+| Sounds: from She Moves in the Dark, or made by code | 7 |
+| English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
+
+## 3. How the code is laid out
+
+Rules (no picture, no DOM) are kept apart from what draws them. That is why bots can play whole nights in Node. Keep it so. The first line of every file says what it is for.
+
+- **A night:** `src/night.js` puts thief, doors, candle, chain, hiding and mistress together. `step()` returns what happened as `[name, detail]`; `HAPPENS` in `src/main.js` turns that into sound, words and picture.
+- **Rules:** `mistress.js`, `chain.js`, `finds.js`, `locks.js`, `hiding.js`, `nooks.js`, `candle.js`, `door.js`, `walker.js`, `reach.js`, `ways.js`, `sight.js`, `nearby.js`, `solids.js`, `quality.js`.
+- **The house:** `src/plan.js` holds rooms, doors and locks; walls, collisions and ways are all made from it. What stands in a room is a list in `src/rooms/<room>.js`; the fields are explained in `src/rooms/hall.js`.
+- **Words:** all in `src/words.js`.
+- No two places share the same x and z, not even on two floors (the cellar lies beside the house, only deeper). So walking, sight and ways stay flat.
+- Every thing is a file of its own, `public/models/<set>/<thing>.glb`. Its size is in `src/prop-sizes.json`, so the rules need no models.
+
+## 4. She grows worse (3B, built)
+
+By the number of the four things taken (`chain.wanted`), never by which one it is: the chain does not force the order. `mistress.provoke(thefts)` tells her; each stage keeps what came before.
+
+| Thefts | What changes | Where |
+|---|---|---|
+| 1 | hears 1.4 times as far, but not during a hunt | `KEENER` in `mistress.js` |
+| 2 | all her paces 1.09 times as fast: she hunts at 3.0 instead of 2.75 m/s (the thief runs 3.4) | `HASTE` |
+| 3 | shuts the doors behind her, except in a hunt | `shutBehind()` |
+| 4 | comes for the thief wherever they are, 2 s after they are out of hiding | `feel()`, `FEELS` |
+
+**Decided by the owner:**
+
+- After the fourth theft hiding still helps, but only for a while: she searches, stands before the place, withdraws, and comes again.
+- Caught with the key of the main door: she puts it back into the cellar. Otherwise being caught would be the short way out, since the thief wakes up beside the main door. The four things stay with the thief.
+- Her cry after every theft, angrier each time, without a line that explains it. Only at the fourth the witch says: "She knows where you are. Hide."
+
+After a catch she leaves the thief alone for 14 s, with all four things taken only for 5 s: in 14 they had the key again for nothing.
+
+**Where difficulty stands** (bots; the fine tuning is step 8):
+
+- A careful runner gets away in 83%, 79% and 73% of the hunts after 0, 1 and 3 thefts. With keener hearing during a hunt it was 0 of 14 after the first theft: do not try that again.
+- The last way, from the ring to the main door, within 300 s: who hides gets out in 64% and never dies, in about 172 s. Who only runs always dies. Giving the runner 5, 7 or 9 s before she comes did not help (0%, 0%, 5%).
+
+## 5. Step 4: what is decided and what the code gives you
+
+**Decided** (design note, section 6): valuables lie anywhere, most of them in dining room, kitchen and store; they are the score. The fuller the bag, the louder the steps. Things can be thrown away again. Valuables and matches lie in new places in every game.
+
+**What the code gives you:**
+
+- Things to take: `find` on a thing in `src/rooms`, see `src/finds.js`. These are fixed; the valuables need places that are drawn by lot in every night.
+- How loud steps are: `NOISE` in `src/night.js`. After the first theft `KEENER` comes on top.
+- Matches: `src/candle.js`, 8 at the start.
+- Bots that hide and run: `checks/wanderer.mjs`.
+
+## 6. How to run and check
+
+```
+cd games/the-witchs-list
+npx vite --port 5330 --strictPort      # http://localhost:5330/
+npm run check                          # eleven checks: rules and bots. Side by side they take about a minute
+npx vite build --outDir <temporary folder>
+```
+
+The dev server of the old session ends with it. Addresses for tests, dev server only: `?candle=60&matches=2` (a short candle, two matches), `?unlocked=1` (all doors open; this breaks the chain).
+In the page, `window.game` gives the tests everything.
+
+**Page tests** are in `~/Downloads/witchs-list-tools`, outside the repository. They start a headless Edge and need the dev server. Run them from that folder:
+
+| Script | What it does |
+|---|---|
+| `look.mjs <room> <x> <z> <yaw> <pitch>` | one picture of a room, `shots/<room>.jpg` |
+| `play-chain.mjs` | a bot plays the chain up to the main key, the mistress switched off |
+| `play-end.mjs` | the same from the cellar out of the main door, and into a new night |
+| `play-worse.mjs` | the fourth theft, the hunt after it, and being caught with the main key |
+| `cost.mjs http://localhost:5330/` | milliseconds a frame in six rooms; run it alone |
+
+- After about 50 s this headless Edge falls to exactly 1 frame a second. Older steps do it too, and the page itself is idle then. Keep page tests shorter. The owner has never reported it.
+- Headless Edge refuses the pointer lock, so the scripts fake it.
+- To compare speed, run old and new code in turns: OneDrive and other programs disturb single measurements.
+
+## 7. Models and pictures
+
+Blender 5.3: `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`. After every new set, in this order, from the game folder:
+
+```
+blender -b --factory-startup --python art/props.py -- <set> ~/Downloads/witchs-list-models
+node art/shrink_models.mjs ~/Downloads/somethings-wrong-tools/meshoptimizer
+python art/split_sets.py
+node art/measure_props.mjs
+```
+
+- The set `chain` takes a third folder: `~/Downloads/somethings-wrong-tools/before`.
+- `art/catalogue.py` lists the models from polyhaven.com (CC0). `art/made.py` and `art/made_chain.py` hold what we made. `art/pictures.py` makes pictures, the wall writing too.
+- Take things of She Moves in the Dark from `~/Downloads/somethings-wrong-tools/before` with `art/pick.py`. The files in that game's folder were made smaller for a player who never moves.
+- The skull is "Human Skull" by CDmir, CC0, https://opengameart.org/content/human-skull-0. The hands come from MPFB (CC0).
+- `shrink_models.mjs` refuses models with vertex colours: remove them in Blender.
+
+## 8. What is known, and what is not
+
+**Checked for 3B:** all eleven checks and the build; `play-worse.mjs` in the page, without errors.
+
+**Not checked:** a whole night against her by a bot, from the first clue to the exit; the sounds by ear, her cry too; an NVIDIA chip; any phone.
+The owner passed 3A and 3B without remarks. How long those games took, and where they got stuck, was not told; it would help step 8.
+
+**Good to know:**
+
+- A player who knows the way needs 99 s walking, 11% of the candle.
+- First visit: 6.8 MB instead of 26.8, 7.7 s at 10 Mbit/s (measured after 2C). The whole build is 29 MB.
+- Intel UHD at 1600x900: 8 to 24 ms a frame at the lowest sharpness (0.7).
+- For step 10: the pictures of the near rooms take 570 to 825 MB on the graphics card. Halve them on phones while loading.
+- Tried without gain, do not repeat: drawing front to back, mirroring only on metal.
+
+## 9. The owner's rules that matter most here
+
+The full list is in the global `CLAUDE.md` and in the project memory (file `witchs-list`).
+
+- Simple Hinglish in chat, short. Show UNDERSTOOD / UNCLEAR / PLAN, ask one question at a time, build one step at a time, wait for "pass".
+- Always show the list of steps: done ones struck through, the current one marked.
+- Commit a step once it has passed. Never push or go live unless told so in that message.
+- **Before any paid call: the exact cost, then wait for a yes. Every retake needs its own yes.**
+- Before code, read `~/.claude/coding_research.md`; before camera work `~/.claude/camera_research.md`. Say so, and which rules were used.
+- Phone work comes last (step 10). Until then, test on the computer only.
+- Claude in Chrome stays off; ask first.
+- Do not weaken what sets the game apart from Granny: two enemies, the bargain with the candle, a ghost that grows worse with every theft.
+- Not ours to commit: `.claude/`, the two `.xlsx` files, `docs/SHE_MOVES_REELS_PLAN.md`.

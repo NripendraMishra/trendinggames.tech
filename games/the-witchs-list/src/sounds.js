@@ -5,7 +5,7 @@ const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dr
 const DOOR_FADES = 3.5; // metres after which a door is half as loud
 const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2 };
 
-/** Returns { start(), pause(), foot(isRunning), door(place, eyes), nook(kind), find(what), candle(what), happen(what), step(dt, her) }; the last two: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning), door(place, eyes), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let her = null;
@@ -123,5 +123,5 @@ export function createSounds() {
   /** what: a thing or a case of the chain (see finds.js), 'locked', 'unlocked' or 'whisper'. */
   const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
 
-  return { start, foot, door, nook, find, candle, happen: (what) => her?.happen(what), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  return { start, foot, door, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

@@ -4,7 +4,7 @@ import { WORDS } from './words.js';
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 
 /** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count),
- * dark(isDark), say(text, isWitch), list(ids of the things and keys that they have), over(text) }. */
+ * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over(text) }. */
 export function createScreen(onPlay) {
   const card = document.getElementById('card');
   const line = card.querySelector('p');
@@ -22,6 +22,18 @@ export function createScreen(onPlay) {
   list.append(...lines.map(([, line]) => line));
   card.addEventListener('click', () => isReady && onPlay());
 
+  function say(text, isWitch = false) {
+    said.textContent = text;
+    said.classList.toggle('is-witch', isWitch);
+    keepSaid();
+  }
+
+  /** As long as one needs to read it all. */
+  function keepSaid() {
+    clearTimeout(silence);
+    silence = setTimeout(() => { said.textContent = ''; }, Math.max(READING.least, said.textContent.length * READING.letter));
+  }
+
   return {
     loading: (share) => { line.textContent = `${WORDS.loading} ${Math.round(share * 100)}%`; },
     stuck: () => { line.textContent = WORDS.stuck; },
@@ -34,11 +46,12 @@ export function createScreen(onPlay) {
       if (!isPlaying) line.textContent = WORDS.goOn;
     },
     dark: (isDark) => darkness.classList.toggle('is-dark', isDark),
-    say(text, isWitch = false) {
-      said.textContent = text;
-      said.classList.toggle('is-witch', isWitch);
-      clearTimeout(silence);
-      silence = setTimeout(() => { said.textContent = ''; }, Math.max(READING.least, text.length * READING.letter));
+    say,
+    add(text) {
+      const line = element('p', text);
+      line.className = 'is-witch';
+      said.append(line);
+      keepSaid();
     },
     list(has) {
       for (const [id, one] of lines) one.classList.toggle('is-found', has.has(id));
