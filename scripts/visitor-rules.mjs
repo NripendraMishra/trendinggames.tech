@@ -117,7 +117,11 @@ export function sortVisits(visits, hostOf) {
 function sourceOf(visit) {
   const outside = visit.requests.find(({ referrer }) => referrer !== '-' && !SITE_URL.test(referrer));
   const host = outside ? new URL(outside.referrer).hostname : '';
-  if (/itch\.(io|zone)$/.test(host) || visit.requests.some(({ url }) => url.includes('utm_source=itch'))) return 'itch.io';
+  // Apps often send no referrer, so the links placed there also name their source in the address.
+  const cameByLink = (source) => visit.requests.some(({ url }) => url.includes(`utm_source=${source}`));
+  if (/itch\.(io|zone)$/.test(host) || cameByLink('itch')) return 'itch.io';
+  // Before Google, because the YouTube app calls itself com.google.android.youtube.
+  if (/(^|\.)(youtube(\.com)?|youtu\.be)$/.test(host) || cameByLink('youtube')) return 'YouTube';
   if (/(^|\.)google\./.test(host)) return 'Google';
   return host || 'pata nahi';
 }
