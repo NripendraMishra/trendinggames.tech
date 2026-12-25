@@ -1,5 +1,5 @@
 # Makes the downloaded furniture light enough for the web and puts it into one file, every thing as an object of its own.
-# Usage: blender -b --factory-startup --python props.py -- <room> <folder of the downloaded models>, then shrink_models.mjs and measure_props.mjs
+# Usage: blender -b --factory-startup --python props.py -- <room> <folder of the downloaded models>, then shrink_models.mjs, split_sets.py and measure_props.mjs
 # (writes ../public/models/<room>-props.glb; the rooms are in catalogue.py, what no library had in made.py)
 # A thing on the floor or a table has its origin under its middle; one on a wall in the middle of its back; one on the ceiling at its top.
 # All of them look towards -y here, +z in the game.

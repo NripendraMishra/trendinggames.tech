@@ -1,24 +1,38 @@
-// The materials of walls, floors and woodwork. A picture is brought once, however many rooms use it.
-import { AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
+// The materials of walls, floors and woodwork. A picture is brought when the first room uses it, and stays.
+import { AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture, ImageBitmapLoader } from 'three';
 
 const SHARPNESS = 8; // of pictures seen from the side
+const TRY_AGAIN = 2000; // milliseconds after a picture did not come
 const BUMPY = new Set(['old_wooden_floor_02', 'floor_tiles_06', 'herringbone_parquet', 'monastery_stone_floor', 'castle_brick_07', 'old_planks_02', 'weathered_planks']); // they come with bumps and shine
 
-/** Returns { wall(picture), floor(picture), carpet(picture), wood, ceiling, brass, cloth(colour), garden, moonlight, ready }. ready: a promise. */
-export function createSurfaces() {
-  const loader = new TextureLoader();
+/** upload(texture): a promise that the graphics card has it. Returns { wall(picture), floor(picture), carpet(picture), wood, ceiling, brass, cloth(colour), garden, moonlight, ready }.
+ * ready: a promise of all the pictures that were asked for until now. */
+export function createSurfaces(upload) {
+  const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const waiting = [];
   const made = new Map();
 
   function picture(name, isColour = true) {
-    let texture;
-    waiting.push(new Promise((resolve, reject) => {
-      texture = loader.load(`./pictures/${name}.webp`, resolve, undefined, () => reject(new Error(`the picture ${name} did not come`)));
-    }));
+    const texture = new Texture();
+    texture.flipY = false; // the loader does it
     texture.wrapS = texture.wrapT = RepeatWrapping;
     texture.anisotropy = SHARPNESS;
     if (isColour) texture.colorSpace = SRGBColorSpace;
+    waiting.push(bring(name, texture));
     return texture;
+  }
+
+  async function bring(name, texture) {
+    while (!texture.image) {
+      try {
+        texture.image = await loader.loadAsync(`./pictures/${name}.webp`);
+      } catch {
+        await new Promise((resolve) => { setTimeout(resolve, TRY_AGAIN); });
+      }
+    }
+    texture.needsUpdate = true;
+    await upload(texture);
+    texture.image.close();
   }
 
   function once(name, make) {

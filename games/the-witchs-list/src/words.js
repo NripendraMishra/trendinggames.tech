@@ -2,6 +2,7 @@
 export const WORDS = {
   title: 'The Witch’s List',
   loading: 'Opening the house…',
+  wait: 'The house is still waking up…',
   stuck: 'The house did not open. Check your internet and load the page again.',
   play: 'Click to go in',
   goOn: 'Click to go on',

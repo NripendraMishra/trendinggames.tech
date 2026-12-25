@@ -1,4 +1,4 @@
-# Takes single things out of a file of She Moves in the Dark (not packed, see catalogue.py). Then shrink_models.mjs and measure_props.mjs.
+# Takes single things out of a file of She Moves in the Dark (not packed, see catalogue.py). Then shrink_models.mjs, split_sets.py and measure_props.mjs.
 # Usage: blender -b --factory-startup --python pick.py -- <room>-props.glb <name> [<name> ...]     (writes ../public/models/<room>-props.glb)
 # A door that stands ajar is shut, and what hangs behind it (UNSEEN) goes. What has more triangles than HEAVIEST gets fewer.
 import bpy, os, sys

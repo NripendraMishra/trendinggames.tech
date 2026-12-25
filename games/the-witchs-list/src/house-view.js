@@ -1,7 +1,5 @@
-// The house as one sees it: brings the files, builds the rooms and doors, and shows only what can be seen.
+// The house as one sees it: brings the rooms that the thief comes near, lets the far ones go, and shows only what can be seen.
 import { Group } from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildFrame, createDoorView } from './door-view.js';
 import { furnish } from './furniture.js';
 import { ARCHES, ROOMS } from './plan.js';
@@ -9,41 +7,98 @@ import { buildShell } from './shell.js';
 import { buildStairs } from './stairs.js';
 import { createSurfaces } from './surfaces.js';
 
-/** doors: see door.js. letShine: see lights.js. onShare(share): how much has come, 0 to 1. Returns { group, show(seen) }; seen: the ids of the rooms in sight. */
-export async function createHouseView(doors, letShine, onShare) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // packed by art/shrink_models.mjs
-  const names = [...new Set(ROOMS.flatMap(({ things }) => things.map(({ prop }) => prop.split('/')[0])))];
-  const surfaces = createSurfaces();
-  letShine(surfaces.brass);
-  let here = 0;
-  const sets = new Map(await Promise.all(names.map(async (name) => {
-    const { scene } = await loader.loadAsync(`./models/${name}-props.glb`);
-    onShare((here += 1) / names.length);
-    return [name, scene];
-  })));
+const MOST = 8; // rooms with their things in them, or more when more are needed; one that is not needed goes when another one wants its place
+const TRY_AGAIN = 2000; // milliseconds after a file did not come
 
+/** doors: see door.js, things: see things.js, letShine: see lights.js, workshop: see there.
+ * Returns { group, bring(id, onThing), step(nearby), isReady(id), show(seen) }; ids and seen: of rooms; nearby: see nearby.js. */
+export function createHouseView(doors, things, letShine, workshop) {
+  const surfaces = createSurfaces(workshop.upload);
+  letShine(surfaces.brass);
   const group = new Group();
-  const rooms = new Map(ROOMS.map((room) => {
+  const rooms = new Map(ROOMS.map((plan) => {
     const whole = new Group();
-    whole.add(room.stairs ? buildStairs(room, surfaces) : buildShell(room, surfaces), furnish(room, sets, letShine));
-    whole.position.y = room.floor ?? 0;
+    whole.position.y = plan.floor ?? 0;
     group.add(whole);
-    return [room.id, whole];
+    return [plan.id, { plan, whole, props: [...new Set(plan.things.map(({ prop }) => prop))], walls: null, furniture: null, isReady: false, isFetched: false, neededAt: 0 }];
   }));
   const doorViews = [
     ...doors.map((door) => ({ plan: door.plan, ...createDoorView(door, surfaces) })),
     ...ARCHES.map((plan) => ({ plan, group: buildFrame(plan, surfaces), show: () => {} })),
   ];
   group.add(...doorViews.map((view) => view.group));
-  await surfaces.ready;
+  let isBringing = false;
+  let time = 0; // counts the calls of step
+
+  /** onThing() is called for each thing that has come. */
+  async function bring(id, onThing = () => {}) {
+    const room = rooms.get(id);
+    const taken = room.props.map((prop) => things.take(prop));
+    try {
+      room.walls ??= buildWalls(room);
+      const [, ...models] = await Promise.all([room.walls, ...taken.map((one) => one.then((model) => { onThing(); return model; }))]);
+      room.furniture = furnish(room.plan, new Map(room.props.map((prop, i) => [prop, models[i]])));
+      room.whole.add(room.furniture);
+      room.isReady = true;
+    } catch (error) {
+      room.props.forEach(things.giveBack);
+      throw error;
+    }
+  }
+
+  /** They stay. In the distance they are enough, see nearby.js. */
+  async function buildWalls(room) {
+    const shell = room.plan.stairs ? buildStairs(room.plan, surfaces) : buildShell(room.plan, surfaces);
+    await surfaces.ready;
+    await workshop.warm(shell);
+    room.whole.add(shell);
+  }
+
+  function letGo(room) {
+    room.furniture.removeFromParent();
+    room.furniture = null;
+    room.isReady = false;
+    room.props.forEach(things.giveBack);
+  }
+
+  /** For one more. Those that were not needed for the longest time go first. */
+  function makePlace() {
+    const ready = [...rooms.values()].filter(({ isReady }) => isReady);
+    const spare = ready.filter(({ neededAt }) => neededAt < time).sort((a, b) => a.neededAt - b.neededAt);
+    spare.slice(0, Math.max(0, ready.length + 1 - MOST)).forEach(letGo);
+  }
+
+  /** Brings one room after the other: first those that are needed, then the files of all others, so that later nobody waits for the internet. */
+  async function step({ needed, later }) {
+    time += 1;
+    for (const id of needed) rooms.get(id).neededAt = time;
+    if (isBringing) return;
+    const next = needed.find((id) => !rooms.get(id).isReady);
+    const toFetch = next ? null : later.find((id) => !rooms.get(id).isFetched);
+    if (!next && !toFetch) return;
+    isBringing = true;
+    try {
+      if (next) {
+        makePlace();
+        await bring(next);
+      } else {
+        await Promise.all(rooms.get(toFetch).props.map(things.fetch));
+        rooms.get(toFetch).isFetched = true;
+      }
+    } catch (error) {
+      console.warn(error.message);
+      await new Promise((resolve) => { setTimeout(resolve, TRY_AGAIN); });
+    }
+    isBringing = false;
+  }
 
   function show(seen) {
-    for (const [id, whole] of rooms) whole.visible = seen.has(id);
+    for (const [id, { whole }] of rooms) whole.visible = seen.has(id);
     for (const view of doorViews) {
       view.group.visible = view.plan.rooms.some((id) => seen.has(id));
       view.show();
     }
   }
 
-  return { group, show };
+  return { group, bring, step, isReady: (id) => rooms.get(id).isReady, show };
 }

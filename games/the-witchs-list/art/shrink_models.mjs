@@ -1,4 +1,4 @@
-// Makes the models of public/models quick to download and to draw. After Blender (props.py); then comes measure_props.mjs.
+// Makes the models of public/models quick to download and to draw. After Blender (props.py); then come split_sets.py and measure_props.mjs.
 // 1. the parts of a thing that are of the same material become one part (a doll is drawn 7 times, not 43 times),
 // 2. triangles go that nobody can see: no surface moves by more than MOST_MOVED,
 // 3. the numbers are packed (EXT_meshopt_compression); the game unpacks them while loading.

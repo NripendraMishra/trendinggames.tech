@@ -42,6 +42,14 @@ export function createLights(renderer, scene) {
   };
 }
 
+/** Lights of the same kinds as those of the house, that shine on nothing: see workshop.js. */
+export function likeInTheHouse() {
+  const point = new PointLight();
+  point.castShadow = true;
+  point.shadow.mapSize.set(16, 16);
+  return [point, new HemisphereLight()];
+}
+
 /** Something for the metal to mirror: a dim room, a little warmer below and colder above, without anything in it that a floor could show. */
 function dimRoom(renderer) {
   const room = new Scene();

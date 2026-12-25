@@ -4,32 +4,38 @@ import { createEyes } from './eyes.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
-import { createLights } from './lights.js';
+import { createLights, likeInTheHouse } from './lights.js';
 import { createMistressView } from './mistress-view.js';
+import { roomsNearby } from './nearby.js';
 import { createNight } from './night.js';
 import { createNookView } from './nook-view.js';
 import { createQuality } from './quality.js';
-import { floorAt, roomAt, ROOMS, roomsRound, START } from './plan.js';
+import { floorAt, roomAt, roomOf, ROOMS, roomsRound, START } from './plan.js';
 import { createScreen } from './screen.js';
 import { roomsInSight } from './sight.js';
 import { gapAround, shareOfWay } from './solids.js';
 import { createSounds } from './sounds.js';
+import { createThings } from './things.js';
+import { createTurns } from './turns.js';
 import { EYES } from './walker.js';
 import { WORDS } from './words.js';
+import { createWorkshop } from './workshop.js';
 
 const LONGEST_STEP = 0.05; // seconds: a tab that slept goes on where it was
 const FRAMES_TO_TIME = 4;
-const MOST_TO_DRAW = { x: 11.5, z: 12.9, yaw: 0.35, pitch: 0, height: EYES, speed: 0, stride: 0, steps: 0 }; // the sitting room, seen from its corner
+const MOST_TO_DRAW = { x: 5.8, z: 14, yaw: 0.55, pitch: 0, height: EYES, speed: 0, stride: 0, steps: 0 }; // the hall, seen from its corner
 const FIRE = { radius: 0.09, soft: 14, wide: 1.3, dimmest: 0.12 }; // radius, metres: so near may it come to a wall; soft: how fast it draws back from one; nearer than wide to a wall it is dimmed, as eyes would do it
 const DREAD = 6; // metres: so near the flame feels her, even through a wall
 const HER_SIZE = 0.6; // metres: gown and arms
 const CAUGHT = { light: 0.12, dark: 1.45 }; // the candle's share while she screams; seconds until all is dark
+const PORTION = { playing: 4, else: 25 }; // milliseconds a frame for getting the next rooms ready
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
 
 const canvas = document.getElementById('game');
 const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.45;
+renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking takes time
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
@@ -44,6 +50,8 @@ const input = createInput(canvas, START.yaw, setPlaying);
 const screen = createScreen(input.start);
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
+let seen = new Set(); // the rooms in sight
+let nearby = null; // see nearby.js
 const quality = createQuality(resize);
 
 function setPlaying(isOn) {
@@ -66,7 +74,11 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const [house, held, her, nook] = await Promise.all([createHouseView(doors, lights.letShine, screen.loading), createHeldView(candle, lights.letShine), createMistressView(), createNookView()]).catch((error) => {
+const turns = createTurns();
+const workshop = createWorkshop(renderer, likeInTheHouse(), turns.inTurn);
+const house = createHouseView(doors, createThings(lights.letShine, turns.inTurn, workshop), lights.letShine, workshop);
+const beforeFrames = setInterval(() => turns.step(PORTION.else));
+const [held, her, nook] = await Promise.all([createHeldView(candle, lights.letShine), createMistressView(), createNookView(), openHouse()]).catch((error) => {
   screen.stuck();
   throw error;
 });
@@ -74,11 +86,20 @@ scene.add(house.group, her.figure, nook.group);
 warmUp();
 quality.settle(secondsAFrame);
 screen.ready();
+clearInterval(beforeFrames); // from here on the frames do it
 
 /** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches. */
 function asked() {
   const query = new URLSearchParams(location.search);
   return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
+}
+
+/** Brings the rooms that one sees at the start. The others come while the player reads the card, and while they walk. */
+async function openHouse() {
+  const first = [...roomsInSight(thief, night.room, doors, Math.PI)];
+  const things = new Set(first.flatMap((id) => roomOf(id).things.map(({ prop }) => prop)));
+  let here = 0;
+  await Promise.all(first.map((id) => house.bring(id, () => screen.loading(Math.min(1, (here += 1) / things.size)))));
 }
 
 /** Every material and picture once, before anyone looks: else the picture would stop at each new door. */
@@ -108,7 +129,18 @@ function secondsAFrame() {
   return (performance.now() - start) / 1000 / FRAMES_TO_TIME;
 }
 
+/** Brings what will be seen next. Who was caught wakes up in the hall. */
+function prepare() {
+  const isFree = night.phase === 'free';
+  nearby = roomsNearby(isFree ? thief : START, isFree ? night.room : roomAt(START.x, START.z), doors);
+  house.step(nearby);
+}
+
+/** The next room is in sight, but its things have not come yet: then the night stands still. */
+const isTooEarly = () => night.phase === 'free' && nearby.close.some((id) => seen.has(id) && !house.isReady(id));
+
 function play(dt) {
+  if (isTooEarly()) return screen.hint(WORDS.wait);
   for (const [what, detail] of night.step(dt, input.read())) HAPPENS[what]?.(detail);
   if (night.phase !== 'free') return;
   if (hiding.nook) input.look(thief.yaw, thief.pitch); // in there one cannot look all round
@@ -181,7 +213,7 @@ function draw(dt, body = thief, place = night.room) {
   if (isCaught) fire.strength *= CAUGHT.light;
   lights.step(dt, fire, hiding.nook !== null);
   her.step(dt, mistress, body, !candle.isLit);
-  const seen = roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05);
+  seen = roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05);
   her.figure.visible = !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
   house.show(seen);
   renderer.render(scene, eyes.camera);
@@ -196,10 +228,12 @@ renderer.setAnimationLoop((now) => {
   const seconds = (now - last) / 1000;
   const dt = Math.min(seconds, LONGEST_STEP);
   last = now;
+  prepare();
   if (isPlaying) {
     play(dt);
     quality.note(seconds);
   }
+  turns.step(isPlaying ? PORTION.playing : PORTION.else); // right before the picture, see workshop.js
   draw(dt);
 });
 
