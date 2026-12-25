@@ -9,10 +9,15 @@ const STRIDE = { walk: 0.72, run: 1.15 }; // metres a step
 const TOUCH = 0.005; // metres that do not count as standing in something
 const LONGEST_MOVE = 0.1; // metres at a time, or thin doors would be jumped over
 
-/** Returns { x, z, yaw, pitch, speed, stride, steps, step(dt, controls, solids) }. stride: 0 to 1, how far the foot is; steps: made so far. */
+/** Returns { x, z, yaw, pitch, speed, stride, steps, step(dt, controls, solids), standAt(place) }. stride: 0 to 1, how far the foot is; steps: made so far. */
 export function createWalker({ x, z, yaw }) {
-  const walker = { x, z, yaw, pitch: 0, speed: 0, stride: 0, steps: 0, step };
+  const walker = { x, z, yaw, pitch: 0, speed: 0, stride: 0, steps: 0, step, standAt };
   let [pushX, pushZ] = [0, 0]; // where the feet want to go, metres a second
+
+  function standAt(place) {
+    Object.assign(walker, { x: place.x, z: place.z, yaw: place.yaw, pitch: 0, speed: 0 });
+    [pushX, pushZ] = [0, 0];
+  }
 
   /** controls: { ahead, aside: -1 to 1, isRunning, yaw, pitch }. */
   function step(dt, controls, solids) {

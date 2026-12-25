@@ -16,11 +16,12 @@ const SWAY = { step: 0.007, turn: 0.055, most: 0.035, soft: 9 }; // the hand com
 const UPRIGHT = 0.6; // how much of looking up or down the hand makes good
 const LIGHT = { hands: 0.075, reach: 2, match: 0.4, from: new Vector3(-0.06, 0.03, 0.12) }; // match: beside the candle's 1. from: the flame, towards the eyes, or wax and hands would be black on the side one sees
 const LAST_SECONDS = 40; // then the flame gutters
+const DREAD = { flickers: 0.5, leans: 1.1 };
 const AFTER = { match: 0.45, smoke: 3 }; // seconds
 
 const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
-/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, step(dt, body), draw(renderer, camera) }. */
+/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, step(dt, body, dread), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it. */
 export async function createHeldView(candle, letShine) {
   const { scene: hands } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/hands.glb');
   const scene = new Scene();
@@ -53,7 +54,7 @@ export async function createHeldView(candle, letShine) {
   let sinceCaught = Infinity;
   let before = candle.state;
 
-  function step(dt, body) {
+  function step(dt, body, dread = 0) {
     time += dt;
     sinceOut += dt;
     sinceCaught += dt;
@@ -69,9 +70,9 @@ export async function createHeldView(candle, letShine) {
     stick.wick.getWorldPosition(wick);
     wick.y += 0.004;
 
-    const restless = 0.05 + 0.09 * Math.min(1, body.speed / PACE.run);
+    const restless = 0.05 + 0.09 * Math.min(1, body.speed / PACE.run) + DREAD.flickers * dread;
     const strength = burning * flicker(restless);
-    const lean = Math.max(-1.1, Math.min(1.1, aside)) + (sinceOut < 0.3 ? 1.2 : 0);
+    const lean = Math.max(-1.1, Math.min(1.1, aside)) + (sinceOut < 0.3 ? 1.2 : 0) + DREAD.leans * dread * Math.sin(time * 6.3) * Math.sin(time * 2.7 + 1);
     flame.mesh.position.copy(wick);
     flame.set(time, strength, lean);
     smoke.mesh.position.copy(wick);

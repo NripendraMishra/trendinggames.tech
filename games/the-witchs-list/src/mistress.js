@@ -1,0 +1,210 @@
+// The mistress of the house: where she goes, what she hears and sees, and when she hunts. Rules only, no picture.
+import { DOORS, DOORWAY, roomAt, ROOMS } from './plan.js';
+import { isBetween, solid } from './solids.js';
+import { RADIUS } from './walker.js';
+import { createWays } from './ways.js';
+
+export const HER_RADIUS = 0.34; // metres: her gown brushes past things; into a narrow corner she squeezes herself as thin as the thief
+export const HER_PACE = { roams: 0.85, listens: 1.4, hunts: 2.75 }; // metres a second: the thief walks 1.65 and runs 3.4
+export const CATCH = 0.85; // metres: so far her hands reach
+const QUICKNESS = { roams: 1.2, listens: 2, hunts: 4.5 }; // metres a second, gained in a second
+const TURN = { roams: 1.8, listens: 3, hunts: 7 }; // radians a second
+const EYES = { height: 1.45, halfWidth: 1.05, lit: 12, moving: 3.4, still: 1.5, glow: 2.4 }; // metres she sees a candle, a moving thief in the dark, a still one; glow: a candle behind her back. halfWidth: radians
+const SURE = { near: 0.4, far: 2.6 }; // seconds until she knows what she sees, at her nose and at the end of her sight
+const FORGETS = 0.3; // of her certainty a second
+const SUSPECTS = 0.25; // from this certainty on she stops and stares
+const WALLS = 1.5; // through a wall everything sounds so much further away
+const MISHEARS = 0.18; // metres a metre of distance
+const STARTLED = 0.65; // seconds she stands before she comes
+const GUESSES = 0.9; // seconds she still knows where the thief went after losing sight of them
+const STANDS = { least: 2.5, most: 6.5 }; // seconds
+const SEARCHES = { seconds: 6, turn: 1.3, speed: 1.1 };
+const BORED = { after: 75, most: 0.8 }; // seconds without the thief: ever more likely she comes to the room they are in
+const DOOR = { opensAt: 1.15, waitsAt: 0.7, wide: 1.1, patience: 1.8 }; // metres, metres, radians, seconds: then she passes through it
+const SQUEEZES = 0.4; // metres from the target: nearer than this the wide way is good enough
+const LOOKS_AGAIN = 0.2; // seconds between two thoughts about the way, in a hunt
+
+const SILLS = new Map(DOORS.map((plan) => [plan.id, solid(plan.x, plan.z, plan.across === 'x' ? 0.03 : DOORWAY.width / 2, plan.across === 'x' ? DOORWAY.width / 2 : 0.03)]));
+const between = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)); // -PI to PI
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const towards = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
+
+/**
+ * walls: what never moves. tell(what, place): 'heard', 'saw', 'lost', 'caught', and 'door' with the door she opens.
+ * Returns { x, z, yaw, speed, certainty, mood, step(dt, thief, isLit), hear(place, loud), standAt(place, seconds), hunt(place) }.
+ * mood: 'stands', 'roams', 'listens' (on her way to a noise), 'searches' (looks round there), 'startled', 'hunts'.
+ */
+export function createMistress({ walls, doors, random, tell }) {
+  const [ways, narrowWays] = [createWays(walls, HER_RADIUS), createWays(walls, RADIUS)];
+  const her = { x: 0, z: 0, yaw: 0, speed: 0, certainty: 0, mood: 'stands', step, hear, standAt, hunt };
+  let way = [];
+  let target = null; // where she wants to be
+  let wait = 0; // seconds that her mood still lasts
+  let looksFrom = 0; // the direction she started to look round from
+  let unseen = 0; // seconds since she last saw or met the thief
+  let sinceThought = 0;
+  let atDoor = 0; // seconds she has waited for one
+  let solids = walls;
+
+  /** The start of a night, or after she caught the thief. */
+  function standAt(place, seconds) {
+    Object.assign(her, { x: place.x, z: place.z, yaw: place.yaw, speed: 0, certainty: 0 });
+    unseen = 0;
+    stand(seconds);
+  }
+
+  function stand(seconds) {
+    her.mood = 'stands';
+    wait = seconds;
+    looksFrom = her.yaw;
+  }
+
+  function goTo(place, mood) {
+    her.mood = mood;
+    target = { x: place.x, z: place.z };
+    sinceThought = 0;
+    const leaves = doors.filter((door) => door.isToOpen && !door.isMoving).map((door) => door.leaf());
+    way = ways.to(her, target, leaves);
+    if (apart(way.at(-1) ?? her, target) > SQUEEZES) way = narrowWays.to(her, target, leaves);
+  }
+
+  function step(dt, thief, isLit) {
+    solids = [...walls, ...doors.map((door) => door.leaf())];
+    const distance = apart(her, thief);
+    const seen = sees(thief, distance, isLit);
+    unseen = seen ? 0 : unseen + dt;
+    her.certainty = Math.max(0, Math.min(1, her.certainty + (seen ? dt / sureAfter(distance, isLit) : -dt * FORGETS)));
+    if (distance < CATCH && (her.mood === 'hunts' || seen) && !isBetween(her, thief, EYES.height, solids)) return tell('caught');
+    if (her.mood === 'hunts') return chase(dt, thief, seen);
+    if (her.mood === 'startled') return startle(dt, thief);
+    if (her.certainty === 1) {
+      her.mood = 'startled';
+      wait = STARTLED;
+      return tell('saw');
+    }
+    if (seen && her.certainty > SUSPECTS) return stare(dt, thief);
+    if (her.mood === 'roams' && go(dt, 'roams')) stand(STANDS.least + random() * (STANDS.most - STANDS.least));
+    else if (her.mood === 'listens' && go(dt, 'listens')) search();
+    else if (her.mood === 'stands' || her.mood === 'searches') lookRound(dt, thief);
+  }
+
+  function sees(thief, distance, isLit) {
+    const isAhead = Math.abs(between(towards(her, thief) - her.yaw)) < EYES.halfWidth;
+    const inTheDark = thief.speed > 0.3 ? EYES.moving : EYES.still;
+    const reach = isLit ? (isAhead ? EYES.lit : EYES.glow) : isAhead ? inTheDark : 0;
+    return distance < reach && !isBetween(her, thief, EYES.height, solids);
+  }
+
+  const sureAfter = (distance, isLit) => SURE.near + (SURE.far - SURE.near) * Math.min(1, distance / (isLit ? EYES.lit : EYES.moving));
+
+  /** Something was heard at a place; loud: metres it carries. */
+  function hear(place, loud) {
+    const distance = apart(her, place) * (isBetween(her, place, EYES.height, solids) ? WALLS : 1);
+    if (distance > loud || her.mood === 'startled') return;
+    if (her.mood === 'hunts') {
+      if (unseen > 0) target = { x: place.x, z: place.z };
+      return;
+    }
+    if (her.mood !== 'listens') tell('heard');
+    const wrong = () => (random() * 2 - 1) * MISHEARS * distance;
+    goTo({ x: place.x + wrong(), z: place.z + wrong() }, 'listens');
+  }
+
+  function startle(dt, thief) {
+    slowDown(dt);
+    turnTo(towards(her, thief), TURN.hunts * dt);
+    if ((wait -= dt) <= 0) hunt(thief);
+  }
+
+  function stare(dt, thief) {
+    slowDown(dt);
+    turnTo(towards(her, thief), TURN.listens * dt);
+  }
+
+  /** She knows that the thief is there. */
+  function hunt(place) {
+    her.certainty = 1;
+    unseen = 0;
+    goTo(place, 'hunts');
+  }
+
+  function chase(dt, thief, seen) {
+    if (seen || unseen < GUESSES) target = { x: thief.x, z: thief.z };
+    sinceThought += dt;
+    if (sinceThought > LOOKS_AGAIN) goTo(target, 'hunts');
+    const isThere = go(dt, 'hunts');
+    if (seen) turnTo(towards(her, thief), TURN.hunts * dt);
+    if (!isThere || seen || unseen < GUESSES) return;
+    her.certainty = SUSPECTS;
+    search();
+    tell('lost');
+  }
+
+  function search() {
+    her.mood = 'searches';
+    wait = SEARCHES.seconds;
+    looksFrom = her.yaw;
+  }
+
+  function lookRound(dt, thief) {
+    slowDown(dt);
+    wait -= dt;
+    if (her.mood === 'searches') turnTo(looksFrom + SEARCHES.turn * Math.sin((SEARCHES.seconds - wait) * SEARCHES.speed), TURN.listens * dt);
+    if (wait <= 0) goTo(somewhere(thief), 'roams');
+  }
+
+  /** A free place in another room; the longer she has not met the thief, the likelier in theirs. */
+  function somewhere(thief) {
+    const here = roomAt(her.x, her.z);
+    const theirs = roomAt(thief.x, thief.z);
+    const others = ROOMS.filter((room) => room !== here);
+    const room = theirs && random() < Math.min(BORED.most, unseen / BORED.after) ? theirs : others[Math.floor(random() * others.length)];
+    for (;;) {
+      const place = { x: room.x[0] + random() * (room.x[1] - room.x[0]), z: room.z[0] + random() * (room.z[1] - room.z[0]) };
+      if (ways.isFree(place.x, place.z)) return place;
+    }
+  }
+
+  /** Along the way. Returns whether she is there. */
+  function go(dt, how) {
+    while (way.length && apart(her, way[0]) < 0.05) way.shift();
+    if (!way.length) {
+      slowDown(dt);
+      return true;
+    }
+    const door = doorAhead();
+    turnTo(towards(her, way[0]), TURN[how] * dt);
+    atDoor = door ? atDoor + dt : 0;
+    if (door && !door.isToOpen) {
+      door.push(her);
+      tell('door', door);
+    }
+    if (door && atDoor < DOOR.patience && apart(her, door.plan) < DOOR.waitsAt) {
+      slowDown(dt);
+      return false;
+    }
+    her.speed += Math.max(-QUICKNESS.hunts * dt, Math.min(QUICKNESS[how] * dt, HER_PACE[how] - her.speed));
+    const far = apart(her, way[0]);
+    const share = Math.min(1, (her.speed * dt) / far);
+    her.x += (way[0].x - her.x) * share;
+    her.z += (way[0].z - her.z) * share;
+    return false;
+  }
+
+  /** The door she is about to pass, as long as it is not open wide enough. */
+  function doorAhead() {
+    const corners = [her, ...way.slice(0, 2)];
+    return doors.find((door) => Math.abs(door.angle) < DOOR.wide && apart(her, door.plan) < DOOR.opensAt
+      && corners.slice(1).some((corner, i) => isBetween(corners[i], corner, 0, [SILLS.get(door.plan.id)])));
+  }
+
+  function slowDown(dt) {
+    her.speed = Math.max(0, her.speed - QUICKNESS.hunts * dt);
+  }
+
+  function turnTo(yaw, most) {
+    her.yaw = between(her.yaw + Math.max(-most, Math.min(most, between(yaw - her.yaw))));
+  }
+
+  return her;
+}

@@ -1,10 +1,14 @@
-// What is heard in step 1: the old house, the thief's feet, the doors, the candle. Stand-ins; the real sounds come with step 7.
-const FILES = { door: 'door', house: 'old-house', night: 'night' };
+// What is heard in step 1: the old house, the thief's feet, the doors, the candle, the mistress. Stand-ins; the real sounds come with step 7.
+import { createHerSounds } from './her-sounds.js';
+
+const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream' };
+const DOOR_FADES = 3.5; // metres after which a door is half as loud
 const LOUD = { house: 0.35, night: 0.18, door: 0.55, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12 };
 
-/** Returns { start(), pause(), foot(isRunning), door(place, eyes), candle(what) }. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning), door(place, eyes), candle(what), happen(what), step(dt, her) }; the last two: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
+  let her = null;
   const buffers = new Map();
 
   async function start() {
@@ -13,6 +17,7 @@ export function createSounds() {
     await Promise.all(Object.entries(FILES).map(async ([name, file]) => {
       buffers.set(name, await context.decodeAudioData(await (await fetch(`./sounds/${file}.mp3`)).arrayBuffer()));
     }));
+    her = createHerSounds(context, buffers);
     play('house', { loud: LOUD.house, isEndless: true });
     play('night', { loud: LOUD.night, isEndless: true });
   }
@@ -65,8 +70,9 @@ export function createSounds() {
   /** place: of the door, eyes: { x, z, yaw }. */
   function door(place, eyes) {
     const turn = Math.atan2(-(place.x - eyes.x), -(place.z - eyes.z)) - eyes.yaw;
-    play('door', { loud: LOUD.door, side: -0.6 * Math.sin(turn), pitch: 0.94 + 0.12 * Math.random() });
+    const distance = Math.hypot(place.x - eyes.x, place.z - eyes.z);
+    play('door', { loud: LOUD.door / (1 + Math.max(0, distance - 1) / DOOR_FADES), side: -0.6 * Math.sin(turn), pitch: 0.94 + 0.12 * Math.random() });
   }
 
-  return { start, foot, door, candle, pause: () => context?.suspend() };
+  return { start, foot, door, candle, happen: (what) => her?.happen(what), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

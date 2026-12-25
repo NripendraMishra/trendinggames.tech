@@ -2,6 +2,7 @@
 // every new flame costs a match. Rules only, no picture.
 const FULL = { seconds: 15 * 60, matches: 8 };
 export const STRIKE = 1.1; // seconds from the match box to the burning wick
+const LAST_BIT = 45; // seconds that shorten() never takes
 
 /** state: 'lit', 'out', 'striking' or 'gone' (burned down, for good). share: what is left of it, 1 to 0. striking: 0 to 1. */
 export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } = {}) {
@@ -15,6 +16,8 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     get isLit() { return candle.state === 'lit'; },
     use,
     step,
+    shorten,
+    renew,
   };
 
   /** Blows it out, or strikes a match. Returns what happened: 'blown', 'struck' or ''. */
@@ -28,6 +31,19 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     candle.striking = 0;
     candle.state = 'striking';
     return 'struck';
+  }
+
+  /** Takes seconds away, but leaves a last bit, and gives it back burning: a price, not an end. */
+  function shorten(less) {
+    if (candle.state === 'gone') return;
+    left = Math.min(left, Math.max(LAST_BIT, left - less));
+    candle.state = 'lit';
+  }
+
+  /** For a new night. */
+  function renew() {
+    left = seconds;
+    Object.assign(candle, { state: 'lit', matches, striking: 0 });
   }
 
   /** Returns what happened: 'caught', 'gone' or ''. */

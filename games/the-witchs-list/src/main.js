@@ -1,26 +1,27 @@
 // Puts the game together: the house, the thief, and what the player does.
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
-import { createCandle } from './candle.js';
-import { createDoor } from './door.js';
 import { createEyes } from './eyes.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
 import { createLights } from './lights.js';
+import { createMistressView } from './mistress-view.js';
+import { createNight } from './night.js';
 import { createQuality } from './quality.js';
-import { DOORS, roomAt, ROOMS, START } from './plan.js';
-import { doorInReach } from './reach.js';
+import { roomAt, ROOMS, roomsRound, START } from './plan.js';
 import { createScreen } from './screen.js';
 import { roomsInSight } from './sight.js';
-import { gapAround, shareOfWay, solidsOfHouse } from './solids.js';
+import { gapAround, shareOfWay } from './solids.js';
 import { createSounds } from './sounds.js';
-import { createWalker, PACE, RADIUS } from './walker.js';
 import { WORDS } from './words.js';
 
 const LONGEST_STEP = 0.05; // seconds: a tab that slept goes on where it was
 const FRAMES_TO_TIME = 4;
 const MOST_TO_DRAW = { x: 11.5, z: 12.9, yaw: 0.35, pitch: 0, speed: 0, stride: 0, steps: 0 }; // the sitting room, seen from its corner
 const FIRE = { radius: 0.09, soft: 14, wide: 1.3, dimmest: 0.12 }; // radius, metres: so near may it come to a wall; soft: how fast it draws back from one; nearer than wide to a wall it is dimmed, as eyes would do it
+const DREAD = 6; // metres: so near the flame feels her, even through a wall
+const HER_SIZE = 0.6; // metres: gown and arms
+const CAUGHT = { light: 0.12, dark: 1.45 }; // the candle's share while she screams; seconds until all is dark
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
 
 const canvas = document.getElementById('game');
@@ -32,16 +33,13 @@ renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
 scene.background = new Color(0x020203);
 
-const doors = DOORS.map(createDoor);
-const walls = solidsOfHouse();
-const thief = createWalker(START);
-const candle = createCandle(import.meta.env.DEV ? asked() : {});
+const night = createNight(import.meta.env.DEV ? asked() : {});
+const { doors, walls, thief, candle, mistress } = night;
 const eyes = createEyes();
 const lights = createLights(renderer, scene);
 const sounds = createSounds();
 const input = createInput(canvas, START.yaw, setPlaying);
 const screen = createScreen(input.start);
-let room = roomAt(thief.x, thief.z);
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
 const quality = createQuality(resize);
@@ -49,6 +47,11 @@ const quality = createQuality(resize);
 function setPlaying(isOn) {
   isPlaying = isOn;
   screen.setPlaying(isOn);
+  if (isOn && night.phase === 'over') {
+    night.begin();
+    input.look(START.yaw);
+    screen.dark(false);
+  }
   if (isOn) sounds.start();
   else sounds.pause();
 }
@@ -61,11 +64,11 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const [house, held] = await Promise.all([createHouseView(doors, lights.letShine, screen.loading), createHeldView(candle, lights.letShine)]).catch((error) => {
+const [house, held, her] = await Promise.all([createHouseView(doors, lights.letShine, screen.loading), createHeldView(candle, lights.letShine), createMistressView()]).catch((error) => {
   screen.stuck();
   throw error;
 });
-scene.add(house.group);
+scene.add(house.group, her.figure);
 warmUp();
 quality.settle(secondsAFrame);
 screen.ready();
@@ -85,6 +88,8 @@ function warmUp() {
   scene.traverse((part) => { part.frustumCulled = true; });
   held.scene.traverse((part) => { [part.visible, part.frustumCulled] = [true, false]; }); // for good: it is always in sight, and step() hides what is not in use
   held.draw(renderer, eyes.camera);
+  her.face.traverse((part) => { part.frustumCulled = false; });
+  her.draw(renderer, eyes.camera);
 }
 
 /** Draws a few frames right now and waits for each of them. */
@@ -102,21 +107,37 @@ function secondsAFrame() {
 }
 
 function play(dt) {
-  const steps = thief.steps;
-  thief.step(dt, input.read(), [...walls, ...doors.map((door) => door.leaf())]);
-  for (const door of doors) door.step(dt, [{ x: thief.x, z: thief.z, radius: RADIUS }]);
-  room = roomAt(thief.x, thief.z, room);
-  if (thief.steps !== steps) sounds.foot(thief.speed > (PACE.walk + PACE.run) / 2);
-
-  const door = doorInReach(thief, doors);
-  if (input.takeHand() && door) {
-    door.push(thief);
-    sounds.door(door.plan, thief);
-  }
-  sounds.candle(input.takeCandle() ? candle.use() : '');
-  sounds.candle(candle.step(dt));
+  for (const [what, detail] of night.step(dt, input.read())) HAPPENS[what]?.(detail);
+  if (night.phase !== 'free') return;
+  const { x, z, speed, mood } = mistress;
+  sounds.step(dt, { distance: distanceToHer(), turn: Math.atan2(-(x - thief.x), -(z - thief.z)) - thief.yaw, speed, isApart: night.isApart, isHunting: mood === 'hunts' || mood === 'startled' });
   screen.matches(candle.matches);
-  screen.hint(door ? (door.isShut ? WORDS.open : WORDS.shut) : candleHint());
+  screen.hint(night.reach ? (night.reach.isShut ? WORDS.open : WORDS.shut) : candleHint());
+}
+
+const HAPPENS = {
+  foot: sounds.foot,
+  door: (door) => sounds.door(door.plan, thief),
+  candle: sounds.candle,
+  saw: () => sounds.happen('saw'),
+  caught() {
+    sounds.happen('caught');
+    screen.hint('');
+    screen.say('');
+  },
+  woke() {
+    input.look(START.yaw);
+    screen.dark(false);
+    screen.say(WORDS.caught[night.times]);
+  },
+  over() {
+    document.exitPointerLock();
+    screen.over();
+  },
+};
+
+function distanceToHer() {
+  return Math.hypot(mistress.x - thief.x, mistress.z - thief.z);
 }
 
 function candleHint() {
@@ -139,14 +160,22 @@ function carryFire(dt, body) {
 }
 
 /** body: whose eyes, place: the room they are in. */
-function draw(dt, body = thief, place = room) {
+function draw(dt, body = thief, place = night.room) {
+  const isCaught = night.phase !== 'free';
   eyes.step(dt, body);
-  held.step(dt, body);
+  held.step(dt, body, isCaught ? 0 : Math.max(0, 1 - distanceToHer() / DREAD));
   carryFire(dt, body);
+  if (isCaught) fire.strength *= CAUGHT.light;
   lights.step(dt, fire);
-  house.show(roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05));
+  her.step(dt, mistress, body, !candle.isLit);
+  const seen = roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05);
+  her.figure.visible = !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
+  house.show(seen);
   renderer.render(scene, eyes.camera);
-  held.draw(renderer, eyes.camera);
+  if (!isCaught) return held.draw(renderer, eyes.camera);
+  her.scream(night.since);
+  her.draw(renderer, eyes.camera);
+  screen.dark(night.since > CAUGHT.dark);
 }
 
 let last = performance.now();
@@ -161,4 +190,4 @@ renderer.setAnimationLoop((now) => {
   draw(dt);
 });
 
-if (import.meta.env.DEV) window.game = { thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools
+if (import.meta.env.DEV) window.game = { night, her, mistress, input, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools

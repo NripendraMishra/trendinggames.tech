@@ -12,4 +12,6 @@ export const WORDS = {
   noMatches: 'No matches left',
   burnedDown: 'The candle has burned down',
   matches: 'Matches',
+  caught: ['', 'She has thrown you back into the hall. The candle is shorter now.', 'Back in the hall. The next time she will keep you.'], // after the first and the second time
+  over: 'She has kept you. Click to begin a new night',
 };

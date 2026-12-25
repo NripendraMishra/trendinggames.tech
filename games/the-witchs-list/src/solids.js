@@ -79,3 +79,24 @@ export function shareOfWay(from, to, height, radius, boxes) {
   while (share > 0.05 && !isFree(share)) share -= 0.05;
   return Math.max(0, share);
 }
+
+/** Whether something stands between two places, at a height: then neither sees the other. */
+export function isBetween(from, to, height, boxes) {
+  return boxes.some((box) => {
+    if (box.top <= height) return false;
+    const turned = ({ x, z }) => [(x - box.x) * box.cos - (z - box.z) * box.sin, (x - box.x) * box.sin + (z - box.z) * box.cos];
+    const [a, b] = [turned(from), turned(to)];
+    let [enters, leaves] = [0, 1]; // shares of the line that are inside the box
+    for (const [i, half] of [box.halfX, box.halfZ].entries()) {
+      const run = b[i] - a[i];
+      if (Math.abs(run) < 1e-9) {
+        if (Math.abs(a[i]) > half) return false;
+        continue;
+      }
+      const [one, other] = [(-half - a[i]) / run, (half - a[i]) / run];
+      enters = Math.max(enters, Math.min(one, other));
+      leaves = Math.min(leaves, Math.max(one, other));
+    }
+    return enters < leaves;
+  });
+}

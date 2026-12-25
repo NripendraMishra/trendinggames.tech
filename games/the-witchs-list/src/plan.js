@@ -50,3 +50,6 @@ export const roomOf = (id) => ROOMS.find((room) => room.id === id);
 export function roomAt(x, z, before) {
   return ROOMS.find((room) => x >= room.x[0] && x <= room.x[1] && z >= room.z[0] && z <= room.z[1]) ?? before;
 }
+
+/** All rooms that something at a place may be seen from: in a doorway it is in both. */
+export const roomsRound = (x, z, wide) => ROOMS.filter((room) => x > room.x[0] - wide && x < room.x[1] + wide && z > room.z[0] - wide && z < room.z[1] + wide);
