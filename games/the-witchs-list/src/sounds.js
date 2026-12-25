@@ -3,9 +3,9 @@ import { createHerSounds } from './her-sounds.js';
 
 const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream' };
 const DOOR_FADES = 3.5; // metres after which a door is half as loud
-const LOUD = { house: 0.35, night: 0.18, door: 0.55, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12 };
+const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12 };
 
-/** Returns { start(), pause(), foot(isRunning), door(place, eyes), candle(what), happen(what), step(dt, her) }; the last two: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning), door(place, eyes), nook(kind), candle(what), happen(what), step(dt, her) }; the last two: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let her = null;
@@ -74,5 +74,12 @@ export function createSounds() {
     play('door', { loud: LOUD.door / (1 + Math.max(0, distance - 1) / DOOR_FADES), side: -0.6 * Math.sin(turn), pitch: 0.94 + 0.12 * Math.random() });
   }
 
-  return { start, foot, door, candle, happen: (what) => her?.happen(what), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  /** Into a hiding place or out of it: a small door that creaks, or a sleeve along the boards. */
+  function nook(kind) {
+    if (!context) return;
+    if (kind === 'inside') return play('door', { loud: LOUD.cupboard, pitch: 1.5 + 0.15 * Math.random() });
+    for (const wait of [0, 0.3, 0.55]) hiss({ seconds: 0.28, pitch: 650 + 250 * Math.random(), sharp: 0.5, loud: LOUD.cloth, wait, shape: (t) => Math.sin(Math.PI * t) ** 2 * (0.6 + 0.4 * Math.random()) });
+  }
+
+  return { start, foot, door, nook, candle, happen: (what) => her?.happen(what), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

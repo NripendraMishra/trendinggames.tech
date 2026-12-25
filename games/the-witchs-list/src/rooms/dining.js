@@ -9,10 +9,10 @@ const chairs = [-0.85, 0, 0.85].flatMap((along) => [
 const plates = [-0.85, 0, 0.85].flatMap((along) => [-0.42, 0.42].map((aside) => ({ prop: 'dining/plate', x: aside, y: ON_TABLE, z: TABLE_Z + along })));
 
 export const DINING = [
-  { prop: 'dining/dining_table', x: 0, z: TABLE_Z, turn: 90 },
+  { prop: 'dining/dining_table', x: 0, z: TABLE_Z, turn: 90, hides: 'under', opens: 0 },
   ...chairs,
   { prop: 'dining/dining_chair', x: 0.1, z: TABLE_Z - 1.62, turn: 8 },
-  { prop: 'dining/dining_chair', x: -0.55, z: TABLE_Z + 1.85, turn: 155 }, // someone got up from it
+  { prop: 'dining/dining_chair', x: -0.95, z: TABLE_Z + 1.9, turn: 140 }, // someone got up from it
   ...plates,
   { prop: 'dining/candlestick', x: 0, y: ON_TABLE, z: TABLE_Z - 0.4, size: 1.4 },
   { prop: 'dining/candlestick', x: 0.03, y: ON_TABLE, z: TABLE_Z + 0.45, size: 1.4 },

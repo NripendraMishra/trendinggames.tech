@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node checks/check-quality.mjs && node checks/check-candle.mjs && node checks/check-house.mjs && node checks/check-walk.mjs && node checks/check-mistress.mjs"
+    "check": "node checks/check-quality.mjs && node checks/check-candle.mjs && node checks/check-house.mjs && node checks/check-walk.mjs && node checks/check-mistress.mjs && node checks/check-hiding.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.0"

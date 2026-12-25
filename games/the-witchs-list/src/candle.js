@@ -15,6 +15,7 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     get secondsLeft() { return left; },
     get isLit() { return candle.state === 'lit'; },
     use,
+    blowOut,
     step,
     shorten,
     renew,
@@ -22,15 +23,19 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
 
   /** Blows it out, or strikes a match. Returns what happened: 'blown', 'struck' or ''. */
   function use() {
-    if (candle.isLit) {
-      candle.state = 'out';
-      return 'blown';
-    }
+    if (candle.isLit) return blowOut();
     if (candle.state !== 'out' || candle.matches === 0) return '';
     candle.matches -= 1;
     candle.striking = 0;
     candle.state = 'striking';
     return 'struck';
+  }
+
+  /** Also a match that is still on its way to the wick. Returns 'blown', or '' when nothing burned. */
+  function blowOut() {
+    if (!candle.isLit && candle.state !== 'striking') return '';
+    candle.state = 'out';
+    return 'blown';
   }
 
   /** Takes seconds away, but leaves a last bit, and gives it back burning: a price, not an end. */

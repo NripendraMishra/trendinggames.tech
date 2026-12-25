@@ -17,11 +17,13 @@ const UPRIGHT = 0.6; // how much of looking up or down the hand makes good
 const LIGHT = { hands: 0.075, reach: 2, match: 0.4, from: new Vector3(-0.06, 0.03, 0.12) }; // match: beside the candle's 1. from: the flame, towards the eyes, or wax and hands would be black on the side one sees
 const LAST_SECONDS = 40; // then the flame gutters
 const DREAD = { flickers: 0.5, leans: 1.1 };
+const HIDDEN = 0.5; // metres the candle is taken down in a hiding place
 const AFTER = { match: 0.45, smoke: 3 }; // seconds
 
 const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
-/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, step(dt, body, dread), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it. */
+/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, step(dt, body, dread, hidden), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
+ * hidden: 0 to 1, how far the thief is in a hiding place. */
 export async function createHeldView(candle, letShine) {
   const { scene: hands } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/hands.glb');
   const scene = new Scene();
@@ -54,7 +56,7 @@ export async function createHeldView(candle, letShine) {
   let sinceCaught = Infinity;
   let before = candle.state;
 
-  function step(dt, body, dread = 0) {
+  function step(dt, body, dread = 0, hidden = 0) {
     time += dt;
     sinceOut += dt;
     sinceCaught += dt;
@@ -65,6 +67,7 @@ export async function createHeldView(candle, letShine) {
     }
     burning += ((candle.isLit ? 1 : 0) - burning) * (1 - Math.exp(-dt * (candle.isLit ? 7 : 22)));
     const aside = moveRight(dt, body);
+    right.position.y -= HIDDEN * hidden;
     stick.burn(candle.share);
     stick.group.updateWorldMatrix(true, true);
     stick.wick.getWorldPosition(wick);

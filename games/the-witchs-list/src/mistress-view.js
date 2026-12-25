@@ -8,6 +8,7 @@ import { HER_PACE } from './mistress.js';
 
 const NECK = new Vector3(0, 1.56, 0); // her head turns round it, and the veil with it
 const LEAN = 0.17; // radians, in a hunt
+const STOOPS = 0.17; // metres: before a hiding place, to look in
 const TRAIL = 0.17; // metres that the hem stays behind, at a metre a second
 const HEAD = { most: 0.95, tilt: 0.16, seconds: 11 }; // radians
 const RIM = { inTheLight: 0.05, inTheDark: 0.16 };
@@ -46,7 +47,7 @@ export async function createMistressView() {
   const figure = new Group();
   figure.add(model);
   const arms = model.getObjectByName('arms');
-  let [time, reach, lean] = [0, 0, 0];
+  let [time, reach, lean, stoop] = [0, 0, 0, 0];
   const back = new Vector3(); // how far the hem stays behind, as she sees it
 
   function step(dt, { x, z, yaw, speed, mood, certainty }, thief, isDark) {
@@ -58,6 +59,8 @@ export async function createMistressView() {
     figure.rotation.y = yaw + Math.PI; // the model looks the other way
     lean += ((mood === 'hunts' ? LEAN : 0) - lean) * soft('lean');
     model.rotation.x = lean;
+    stoop += ((mood === 'suspects' && speed < 0.1 ? STOOPS : 0) - stoop) * soft('lean');
+    model.position.y = -stoop;
 
     const turn = MathUtils.clamp(between(Math.atan2(-(thief.x - x), -(thief.z - z)) - yaw), -HEAD.most, HEAD.most);
     const looks = isAfterThem ? 1 : Math.min(1, certainty * 4);

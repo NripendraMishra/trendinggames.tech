@@ -2,6 +2,7 @@
 import { wayOut } from './solids.js';
 
 export const RADIUS = 0.27;
+export const EYES = 1.62; // metres above the floor
 export const PACE = { walk: 1.65, run: 3.4 }; // metres a second
 const SLOWER = { back: 0.7, aside: 0.85 };
 const QUICKNESS = 9; // how fast the feet follow: higher is sooner
@@ -9,13 +10,13 @@ const STRIDE = { walk: 0.72, run: 1.15 }; // metres a step
 const TOUCH = 0.005; // metres that do not count as standing in something
 const LONGEST_MOVE = 0.1; // metres at a time, or thin doors would be jumped over
 
-/** Returns { x, z, yaw, pitch, speed, stride, steps, step(dt, controls, solids), standAt(place) }. stride: 0 to 1, how far the foot is; steps: made so far. */
+/** Returns { x, z, yaw, pitch, height (of the eyes), speed, stride, steps, step(dt, controls, solids), standAt(place) }. stride: 0 to 1, how far the foot is; steps: made so far. */
 export function createWalker({ x, z, yaw }) {
-  const walker = { x, z, yaw, pitch: 0, speed: 0, stride: 0, steps: 0, step, standAt };
+  const walker = { x, z, yaw, pitch: 0, height: EYES, speed: 0, stride: 0, steps: 0, step, standAt };
   let [pushX, pushZ] = [0, 0]; // where the feet want to go, metres a second
 
   function standAt(place) {
-    Object.assign(walker, { x: place.x, z: place.z, yaw: place.yaw, pitch: 0, speed: 0 });
+    Object.assign(walker, { x: place.x, z: place.z, yaw: place.yaw, pitch: 0, height: EYES, speed: 0 });
     [pushX, pushZ] = [0, 0];
   }
 

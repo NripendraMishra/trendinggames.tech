@@ -12,7 +12,7 @@ const TURN = 0.0021; // radians a pixel
 const LARGEST_MOVE = 250; // pixels: Chrome now and then reports one huge leap of a captured mouse
 const PITCH = 1.35; // radians, up and down
 
-/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), look(yaw) }. read tells one press of hand or candle once. */
+/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), look(yaw, pitch) }. read tells one press of hand or candle once. */
 export function createInput(canvas, yaw, onChange) {
   const held = new Set();
   const look = { yaw, pitch: 0 };
@@ -47,6 +47,6 @@ export function createInput(canvas, yaw, onChange) {
   return {
     start: () => canvas.requestPointerLock()?.catch(() => {}), // just after Esc the browser refuses; the next click works
     read: () => ({ ahead: isHeld('ahead') - isHeld('back'), aside: isHeld('right') - isHeld('left'), isRunning: isHeld('run'), hand: pressed.delete('hand'), candle: pressed.delete('candle'), ...look }),
-    look: (towards) => Object.assign(look, { yaw: towards, pitch: 0 }),
+    look: (towards, up = 0) => Object.assign(look, { yaw: towards, pitch: up }),
   };
 }

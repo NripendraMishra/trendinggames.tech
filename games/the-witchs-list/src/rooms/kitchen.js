@@ -9,7 +9,7 @@ export const KITCHEN = [
   { prop: 'kitchen/brass_pot', x: -2.79, y: ON_HEARTH, z: -0.08, size: 1.15 },
   { prop: 'kitchen/stew_pot', x: -2.79, y: ON_HEARTH, z: -0.91, size: 0.72 },
   { prop: 'kitchen/knife', x: -2.32, y: 1.54, z: -0.58, turn: 90 },
-  { prop: 'kitchen/table', x: 0.55, z: 0.55, size: 0.85 },
+  { prop: 'kitchen/table', x: 0.55, z: 0.55, size: 0.85, hides: 'under', opens: 180 },
   { prop: 'kitchen/teapot', x: 0.2, y: ON_TABLE, z: 0.4, turn: 60, size: 1.3 },
   { prop: 'kitchen/cup', x: 0.1, y: ON_TABLE, z: 0.8, turn: 20, size: 1.2 },
   { prop: 'kitchen/bowl', x: 0.8, y: ON_TABLE, z: 0.35 },

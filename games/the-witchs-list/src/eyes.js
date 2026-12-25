@@ -2,7 +2,6 @@
 import { MathUtils, PerspectiveCamera } from 'three';
 import { PACE } from './walker.js';
 
-const HEIGHT = 1.62; // metres
 const VIEW = { sideways: 82, least: 50, most: 68 }; // degrees; the height of the view stays between least and most
 const STEP = { up: 0.022, aside: 0.012, tilt: 0.0022 }; // metres and radians at a run; less at a walk
 const BREATH = { up: 0.006, tilt: 0.0022, seconds: 4.2 };
@@ -24,13 +23,13 @@ export function createEyes() {
     eyes.halfWidth = Math.atan(Math.tan(MathUtils.degToRad(camera.fov / 2)) * aspect);
   }
 
-  function step(dt, { x, z, yaw, pitch, speed, stride, steps }) {
+  function step(dt, { x, z, yaw, pitch, height, speed, stride, steps }) {
     time += dt;
     sway += (Math.min(1, speed / PACE.run) - sway) * (1 - Math.exp(-SOFT * dt));
     const foot = (steps + stride) * Math.PI; // one step is half a swing from side to side
     const breath = (time * 2 * Math.PI) / BREATH.seconds;
     const aside = STEP.aside * sway * Math.sin(foot);
-    camera.position.set(x + Math.cos(yaw) * aside, HEIGHT - STEP.up * sway * Math.abs(Math.cos(foot)) + BREATH.up * Math.sin(breath), z - Math.sin(yaw) * aside);
+    camera.position.set(x + Math.cos(yaw) * aside, height - STEP.up * sway * Math.abs(Math.cos(foot)) + BREATH.up * Math.sin(breath), z - Math.sin(yaw) * aside);
     camera.rotation.set(pitch + BREATH.tilt * Math.sin(breath - 0.6), yaw, STEP.tilt * sway * Math.sin(foot));
     camera.updateMatrixWorld();
   }

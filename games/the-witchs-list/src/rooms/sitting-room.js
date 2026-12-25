@@ -10,7 +10,7 @@ export const SITTING_ROOM = [
   { prop: 'sitting-room/mantel_clock', x: -0.75, y: ON_CONSOLE, z: -3.08, size: 1.25 },
   { prop: 'sitting-room/vase', x: -1.3, y: ON_CONSOLE, z: -3.08 },
   { prop: 'sitting-room/bust', x: -0.2, y: ON_CONSOLE, z: -3.08, turn: -14 },
-  { prop: 'sitting-room/cabinet', x: 2.8, z: -0.4, turn: -90, size: 0.85 },
+  { prop: 'sitting-room/cabinet', x: 2.8, z: -0.4, turn: -90, size: 0.85, hides: 'inside' },
   { prop: 'sitting-room/horse', x: 2.8, y: ON_CABINET, z: -0.15, turn: -60, size: 2 },
   { prop: 'sitting-room/bull', x: 2.8, y: ON_CABINET, z: -0.75, turn: -60 },
   { prop: 'sitting-room/coffee_table', x: 0.15, z: -0.1, size: 0.85 },
