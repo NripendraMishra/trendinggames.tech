@@ -6,22 +6,23 @@ const KEYS = {
   right: ['KeyD', 'ArrowRight'],
   run: ['ShiftLeft', 'ShiftRight'],
   hand: ['KeyE'],
+  candle: ['KeyF'],
 };
 const TURN = 0.0021; // radians a pixel
 const LARGEST_MOVE = 250; // pixels: Chrome now and then reports one huge leap of a captured mouse
 const PITCH = 1.35; // radians, up and down
 
-/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), takeHand() }. */
+/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), takeHand(), takeCandle() }. */
 export function createInput(canvas, yaw, onChange) {
   const held = new Set();
   const look = { yaw, pitch: 0 };
   let isOn = false;
-  let isHandPressed = false; // kept until it is taken
+  const pressed = new Set(); // hand and candle: kept until they are taken
 
   function setOn(on) {
     isOn = on;
     held.clear();
-    isHandPressed = false;
+    pressed.clear();
     onChange(on);
   }
 
@@ -30,11 +31,11 @@ export function createInput(canvas, yaw, onChange) {
     if (!isOn || event.metaKey) return;
     if (Object.values(KEYS).flat().includes(event.code)) event.preventDefault(); // no page scroll
     held.add(event.code);
-    if (KEYS.hand.includes(event.code) && !event.repeat) isHandPressed = true;
+    for (const action of ['hand', 'candle']) if (KEYS[action].includes(event.code) && !event.repeat) pressed.add(action);
   });
   addEventListener('keyup', ({ code }) => held.delete(code));
   addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
-  addEventListener('mousedown', ({ button }) => { if (isOn && button === 0) isHandPressed = true; });
+  addEventListener('mousedown', ({ button }) => { if (isOn && button === 0) pressed.add('hand'); });
   addEventListener('mousemove', ({ movementX, movementY }) => {
     if (!isOn || Math.abs(movementX) > LARGEST_MOVE || Math.abs(movementY) > LARGEST_MOVE) return;
     look.yaw -= movementX * TURN;
@@ -46,11 +47,7 @@ export function createInput(canvas, yaw, onChange) {
   return {
     start: () => canvas.requestPointerLock()?.catch(() => {}), // just after Esc the browser refuses; the next click works
     read: () => ({ ahead: isHeld('ahead') - isHeld('back'), aside: isHeld('right') - isHeld('left'), isRunning: isHeld('run'), ...look }),
-    /** One press is reported once. */
-    takeHand() {
-      const wasPressed = isHandPressed;
-      isHandPressed = false;
-      return wasPressed;
-    },
+    takeHand: () => pressed.delete('hand'), // one press is reported once
+    takeCandle: () => pressed.delete('candle'),
   };
 }

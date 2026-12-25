@@ -14,6 +14,8 @@
       #aim { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgb(233 220 192 / 0.45); pointer-events: none; }
       #hint { position: fixed; left: 50%; top: 56%; transform: translateX(-50%); padding: 4px 14px; background: rgb(5 5 5 / 0.66); border-radius: 4px; pointer-events: none; }
       #hint:empty { visibility: hidden; }
+      #matches { position: fixed; left: 28px; bottom: 24px; display: flex; gap: 7px; pointer-events: none; }
+      #matches i { width: 4px; height: 34px; border-radius: 2px; background: linear-gradient(#a3301c 0 8px, #b89a68 8px); opacity: 0.75; }
       #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.72); cursor: pointer; }
       #card[hidden] { display: none; }
       #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }
@@ -28,6 +30,7 @@
     <div id="edges"></div>
     <div id="aim"></div>
     <div id="hint" role="status"></div>
+    <div id="matches" role="img"></div>
     <div id="card"><h1></h1><p></p><dl id="keys"></dl></div>
     <script type="module" src="/src/main.js"></script>
   </body>

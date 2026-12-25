@@ -13,7 +13,11 @@ assert.equal(after(1 / 40, 5000).most, SHARPNESS[0], 'a little under 60 is no re
 assert.equal(after((i) => (i % 20 ? 1 / 60 : 0.3), 5000).most, SHARPNESS[0], 'neither are hiccups');
 assert.deepEqual(after(0.05, 5000), { most: SHARPNESS.at(-1), changes: SHARPNESS.length - 1 }, 'a slow one goes down to the last, and no further');
 
-const quality = createQuality(() => {});
-quality.settle(() => 0.02 * quality.most ** 2); // 20 ms at one pixel per pixel
-assert.equal(quality.most, 1, 'before the game it is chosen by measuring');
+const chosen = (seconds) => { // of a frame at one pixel per pixel, with the doors shut
+  const quality = createQuality(() => {});
+  quality.settle(() => seconds * quality.most ** 2);
+  return quality.most;
+};
+assert.equal(chosen(0.016), 1, 'before the game it is chosen by measuring');
+assert.equal(chosen(0.02), 0.85, 'with room for a second room behind an open door');
 console.log('The picture fits the machine.');

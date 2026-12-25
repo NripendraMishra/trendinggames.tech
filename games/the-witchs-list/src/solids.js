@@ -4,9 +4,9 @@ import SIZES from './prop-sizes.json' with { type: 'json' };
 
 const LOWEST_HEAD = 1.75; // metres: under this nobody walks
 
-/** A box: its middle, halves of its sides, and how it is turned (radians, as in three.js). */
-export function solid(x, z, halfX, halfZ, turn = 0) {
-  return { x, z, halfX, halfZ, cos: Math.cos(turn), sin: Math.sin(turn) };
+/** A box: its middle, halves of its sides, how it is turned (radians, as in three.js) and how high it reaches (metres). */
+export function solid(x, z, halfX, halfZ, turn = 0, top = Infinity) {
+  return { x, z, halfX, halfZ, cos: Math.cos(turn), sin: Math.sin(turn), top };
 }
 
 /** Where a thing of a room stands in the house, as a box; null when it is not in the way. */
@@ -22,7 +22,7 @@ export function solidOfThing(room, { prop, x, y = 0, z, turn = 0, size = 1, isLo
     x: middleOf(room.x) + x + middleX * Math.cos(angle) + middleZ * Math.sin(angle),
     z: middleOf(room.z) + z - middleX * Math.sin(angle) + middleZ * Math.cos(angle),
   };
-  return solid(place.x, place.z, ((max[0] - min[0]) / 2) * size, ((max[2] - min[2]) / 2) * size, angle);
+  return solid(place.x, place.z, ((max[0] - min[0]) / 2) * size, ((max[2] - min[2]) / 2) * size, angle, y + max[1] * size);
 }
 
 export const middleOf = ([from, to]) => (from + to) / 2;
@@ -61,4 +61,21 @@ export function wayOut(box, x, z, radius) {
   if (distance > 0) return toHouse((gapAlong / distance) * (radius - distance), (gapAside / distance) * (radius - distance));
   const [deepAlong, deepAside] = [box.halfX - Math.abs(along), box.halfZ - Math.abs(aside)]; // its middle is inside: out by the nearest side
   return deepAlong < deepAside ? toHouse((Math.sign(along) || 1) * (deepAlong + radius), 0) : toHouse(0, (Math.sign(aside) || 1) * (deepAside + radius));
+}
+
+/** How far a place is from the nearest box that reaches up to it, in metres; most when nothing is nearer. */
+export function gapAround(place, height, most, boxes) {
+  return boxes.reduce((gap, box) => {
+    const out = box.top > height && wayOut(box, place.x, place.z, most);
+    return out ? Math.max(0, Math.min(gap, most - Math.hypot(out.x, out.z))) : gap;
+  }, most);
+}
+
+/** How much of the way from one place to another (level, at a height) a small thing can go before it touches a box: 1 is all of it. */
+export function shareOfWay(from, to, height, radius, boxes) {
+  const inTheWay = boxes.filter((box) => box.top > height);
+  const isFree = (share) => !inTheWay.some((box) => wayOut(box, from.x + (to.x - from.x) * share, from.z + (to.z - from.z) * share, radius));
+  let share = 1;
+  while (share > 0.05 && !isFree(share)) share -= 0.05;
+  return Math.max(0, share);
 }

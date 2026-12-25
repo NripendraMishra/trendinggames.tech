@@ -1,12 +1,12 @@
-// The light of the house: a faint blue night, and one warm light that the player carries.
-// Step 1B turns the carried light into the witch's candle.
-import { BackSide, Color, Float32BufferAttribute, HemisphereLight, Mesh, MeshBasicMaterial, PMREMGenerator, PointLight, Scene, SphereGeometry, Vector3 } from 'three';
+// The light of the house: a faint blue night, and the one warm light of the thief's candle or match.
+import { BackSide, Color, Float32BufferAttribute, HemisphereLight, Mesh, MeshBasicMaterial, PMREMGenerator, PointLight, Scene, SphereGeometry } from 'three';
 
-const CARRIED = { colour: 0xffb26b, candela: 10, reach: 16, fading: 1.45, from: new Vector3(0.26, -0.22, -0.3) }; // fading: 2 would be nature, but then the far wall of a room is black. from: the eyes, to the right hand
-const NIGHT = { sky: 0x33476f, ground: 0x0b0d14, strength: 0.95 };
+const CARRIED = { colour: 0xffb26b, candela: 10, reach: 16, fading: 1.45 }; // fading: 2 would be nature, but then the far wall of a room is black
+const NIGHT = { sky: 0x33476f, ground: 0x0b0d14, strength: 0.95, inTheDark: 7 };
+const EYES = { open: 0.7, shut: 5 }; // how fast they get used to the dark, and to the light again
 const SHINE = 0.5; // what metal and polished wood mirror
 
-/** Returns { carried, follow(camera), letShine(material) }. */
+/** Returns { carried, night, step(dt, fire), letShine(material) }. fire: { place, strength }, in the house. */
 export function createLights(renderer, scene) {
   const carried = new PointLight(CARRIED.colour, CARRIED.candela, CARRIED.reach, CARRIED.fading);
   carried.castShadow = true;
@@ -17,21 +17,26 @@ export function createLights(renderer, scene) {
   carried.shadow.normalBias = 0.03;
   carried.shadow.radius = 4;
   carried.shadow.autoUpdate = false; // see follow
-  scene.add(carried, new HemisphereLight(NIGHT.sky, NIGHT.ground, NIGHT.strength));
+  const night = new HemisphereLight(NIGHT.sky, NIGHT.ground, NIGHT.strength);
+  scene.add(carried, night);
   const mirrored = dimRoom(renderer);
   let isTurn = false;
 
   /** Every second time the light comes along and its shadows are drawn anew, both together: nobody sees it, and it saves a weak machine a sixth of its work. */
-  function follow(camera) {
+  function step(dt, { place, strength }) {
+    carried.intensity = CARRIED.candela * strength; // never switched off: another number of lights would mean new shaders, and a halt
+    const wanted = strength < 0.1 ? NIGHT.inTheDark : NIGHT.strength;
+    night.intensity += (wanted - night.intensity) * (1 - Math.exp(-dt * (wanted > night.intensity ? EYES.open : EYES.shut)));
     isTurn = !isTurn;
-    if (!isTurn) return;
-    camera.localToWorld(carried.position.copy(CARRIED.from));
+    if (!isTurn || strength < 0.01) return;
+    carried.position.copy(place);
     carried.shadow.needsUpdate = true;
   }
 
   return {
     carried,
-    follow,
+    night,
+    step,
     /** For furniture and brass. On walls and floors nobody misses it, and on a weak machine it takes a fifth of the time. */
     letShine: (material) => Object.assign(material, { envMap: mirrored, envMapIntensity: SHINE }),
   };

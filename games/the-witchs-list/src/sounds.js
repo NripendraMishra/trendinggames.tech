@@ -1,8 +1,8 @@
-// What is heard in step 1: the old house, the thief's feet, the doors. Stand-ins; the real sounds come with step 7.
+// What is heard in step 1: the old house, the thief's feet, the doors, the candle. Stand-ins; the real sounds come with step 7.
 const FILES = { door: 'door', house: 'old-house', night: 'night' };
-const LOUD = { house: 0.35, night: 0.18, door: 0.55, walk: 0.16, run: 0.42 };
+const LOUD = { house: 0.35, night: 0.18, door: 0.55, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12 };
 
-/** Returns { start(), pause(), foot(isRunning), door(place, eyes) }. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning), door(place, eyes), candle(what) }. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   const buffers = new Map();
@@ -37,12 +37,30 @@ export function createSounds() {
     knock.connect(knockGain).connect(context.destination);
     knock.start(now);
     knock.stop(now + 0.15);
-    const noise = new AudioBuffer({ length: context.sampleRate * 0.09, sampleRate: context.sampleRate });
-    noise.getChannelData(0).forEach((_, i, all) => (all[i] = (Math.random() * 2 - 1) * (1 - i / all.length) ** 3));
-    const scrape = new AudioBufferSourceNode(context, { buffer: noise });
-    scrape.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: 480 + 300 * Math.random(), Q: 0.8 })).connect(new GainNode(context, { gain: loud * 0.7 })).connect(context.destination);
-    scrape.start(now);
+    hiss({ seconds: 0.09, pitch: 480 + 300 * Math.random(), sharp: 0.8, loud: loud * 0.7, shape: (t) => (1 - t) ** 3 });
   }
+
+  /** Noise of one pitch. shape(t): how loud at each time, t from 0 to 1. */
+  function hiss({ seconds, pitch, sharp, loud, shape, wait = 0 }) {
+    const noise = new AudioBuffer({ length: context.sampleRate * seconds, sampleRate: context.sampleRate });
+    noise.getChannelData(0).forEach((_, i, all) => (all[i] = (Math.random() * 2 - 1) * shape(i / all.length)));
+    const source = new AudioBufferSourceNode(context, { buffer: noise });
+    source.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: pitch, Q: sharp })).connect(new GainNode(context, { gain: loud })).connect(context.destination);
+    source.start(context.currentTime + wait);
+  }
+
+  const CANDLE = {
+    struck() {
+      hiss({ seconds: 0.2, pitch: 3400, sharp: 0.9, loud: LOUD.strike, wait: 0.1, shape: (t) => (0.35 + 0.65 * Math.random() ** 3) * Math.sin(Math.PI * t) ** 0.6 });
+      hiss({ seconds: 0.55, pitch: 900, sharp: 0.5, loud: LOUD.flare, wait: 0.27, shape: (t) => Math.min(1, t * 9) * (1 - t) ** 2 });
+    },
+    caught: () => hiss({ seconds: 0.35, pitch: 420, sharp: 0.6, loud: LOUD.flare, shape: (t) => Math.sin(Math.PI * t) ** 2 }),
+    blown: () => hiss({ seconds: 0.38, pitch: 950, sharp: 0.45, loud: LOUD.blow, shape: (t) => Math.min(1, t * 6) * (1 - t) ** 1.5 }),
+    gone: () => hiss({ seconds: 1.1, pitch: 5200, sharp: 0.7, loud: LOUD.sizzle, shape: (t) => (1 - t) ** 2 * (0.5 + 0.5 * Math.random()) }),
+  };
+
+  /** what: as candle.js tells it. */
+  const candle = (what) => { if (context && what) CANDLE[what](); };
 
   /** place: of the door, eyes: { x, z, yaw }. */
   function door(place, eyes) {
@@ -50,5 +68,5 @@ export function createSounds() {
     play('door', { loud: LOUD.door, side: -0.6 * Math.sin(turn), pitch: 0.94 + 0.12 * Math.random() });
   }
 
-  return { start, foot, door, pause: () => context?.suspend() };
+  return { start, foot, door, candle, pause: () => context?.suspend() };
 }
