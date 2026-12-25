@@ -18,6 +18,7 @@ import { DOOR_WITH_HER } from './mistress.js';
 import { createNight, CUTS, MISTAKES } from './night.js';
 import { nightAfter, NIGHTS } from './nights.js';
 import { carePhone, isUpright, putUpTurnSign, writeTurnSign } from './phone.js';
+import { createPortal, IS_GAMEPIX } from './portal.js';
 import { createPower } from './power.js';
 import { createProgress } from './progress.js';
 import { createQuality } from './quality.js';
@@ -54,8 +55,9 @@ const progress = createProgress(() => localStorage, NIGHTS.length, CUTS);
 goOnFromItch();
 const asked = import.meta.env.DEV && new URLSearchParams(location.search).get('night');
 let at = asked ? asked - 1 : progress.next; // the place of the night in NIGHTS
+const portal = createPortal(IS_GAMEPIX ? window.GamePix : null, () => performance.now() / 1000);
 const loading = createLoading();
-const house = await createHouse(renderer, scene, NIGHTS[at].room, loading.show).catch(loading.fail);
+const house = await createHouse(renderer, scene, NIGHTS[at].room, showLoading).catch(loading.fail);
 await house.open(NIGHTS[at].room);
 
 const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
@@ -73,6 +75,11 @@ function goOnFromItch() {
   if (!best.length) return;
   best.forEach((found, place) => progress.win(place, found));
   history.replaceState(null, '', withoutArrival(location.href));
+}
+
+function showLoading(share) {
+  loading.show(share);
+  portal.loading(share);
 }
 
 function speakIn(name) {
@@ -144,12 +151,13 @@ const volume = createVolume(() => localStorage);
 const nightSounds = createSounds();
 const cardSounds = createSounds(); // apart from the night's, which stand still while the game is paused
 const volumeBar = createVolumeBar(volume, { onChange: setLoudness, onSettled: () => cardSounds.play('right') });
-const cards = createCards({ onPlay: play, onResume: resume, onMenu: goToMenu, volumeBar: volumeBar.bar, languageBar: createLanguageBar(language, changeLanguage), fullGameUrl: IS_ITCH ? () => goOnUrl(progress.best) : null });
+const cards = createCards({ onPlay: (place) => portal.beforeNight(() => play(place)), onResume: resume, onMenu: goToMenu, volumeBar: volumeBar.bar, languageBar: createLanguageBar(language, changeLanguage), fullGameUrl: IS_ITCH ? () => goOnUrl(progress.best) : null });
 let power = createPower();
 let chill = createChill();
 let night = null;
 let hearing = null; // what is heard of this night
 let isPaused = false;
+let isHeld = false; // by the portal, as while an ad is on
 let phase = null; // of the night, in the frame before
 
 /** place: of the night in NIGHTS. From any card. */
@@ -176,6 +184,7 @@ async function play(place) {
   hearing = createHearing({ night, power, room, search });
   cards.close();
   scrollTo(0, 0);
+  portal.nightStarts();
   if (isUpright()) pause();
 }
 
@@ -225,6 +234,12 @@ function resume() {
   scrollTo(0, 0);
 }
 
+/** shall: the portal may say the same twice. */
+function hold(shall) {
+  isHeld = shall;
+  letSoundsRest();
+}
+
 /** On the website a text stands under the game (scripts/info-section.mjs) and slides over it as one scrolls down. */
 const isReading = () => scrollY > COVERED;
 
@@ -232,10 +247,10 @@ function setLoudness() {
   for (const sounds of [nightSounds, cardSounds]) sounds.loudness = volume.loudness;
 }
 
-/** Nothing is heard of a night that is paused, nor of anything while the page is out of sight. */
+/** Nothing is heard of a night that is paused, nor of anything while the page is out of sight or the portal holds the game. */
 function letSoundsRest() {
-  nightSounds.rest(isPaused || document.hidden);
-  cardSounds.rest(document.hidden);
+  nightSounds.rest(isPaused || isHeld || document.hidden);
+  cardSounds.rest(isHeld || document.hidden);
 }
 
 function hear(dt) {
@@ -271,19 +286,20 @@ function follow(night, before) {
   if (night.phase !== 'won' && night.phase !== 'lost') return;
   if (night.phase === 'won') progress.win(at, night.found);
   else progress.lose(at);
+  portal.nightEnds(night.phase === 'won');
   cards.openEnd(night, at, progress);
   house.prepare(NIGHTS[nightAfter(at, night.phase)].room);
 }
 
 listenForTaps(renderer.domElement, ({ x, y, reach }) => {
-  if (night?.phase !== 'search') return;
+  if (isHeld || night?.phase !== 'search') return;
   const round = reach ? ROUND.map(([right, down]) => [x + right * reach, y + down * reach]) : [];
   const points = [[x, y], ...round].map(([right, down]) => ({ x: (right / innerWidth) * 2 - 1, y: 1 - (down / innerHeight) * 2 }));
   const name = house.room.stage.lookAt(points, eyes.camera);
   if (name) night.point(name); // a bare wall is no answer
 });
 addEventListener('keydown', (event) => {
-  if (event.repeat) return;
+  if (event.repeat || isHeld) return;
   if (event.code === 'Escape') {
     if (isPaused) resume();
     else pause();
@@ -302,6 +318,7 @@ addEventListener('scroll', () => isReading() && pause(), { passive: true });
 carePhone(pause);
 setLoudness();
 loading.end();
+portal.ready(hold);
 cardSounds.load(['menu', 'button', 'right']);
 nightSounds.load(soundsOf(NIGHTS[at].room));
 cards.openMenu(at, progress.won);
@@ -312,7 +329,7 @@ renderer.setAnimationLoop((now) => {
   quality.note((now - last) / 1000);
   const dt = Math.min((now - last) / 1000, LONGEST_STEP);
   last = now;
-  if (isPaused) return; // a black card lies over the picture
+  if (isPaused || isHeld) return; // a black card or an ad lies over the picture
   seconds += dt;
   if (night) {
     night.step(dt);
