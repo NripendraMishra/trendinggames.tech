@@ -9,7 +9,7 @@ import { roomsInSight } from '../src/sight.js';
 
 const DT = 1 / 60;
 const GRID = 0.1;
-const CELLAR = { x: -4.2, z: -6.6 };
+const PLACES = { hall: { x: 3.2, z: 9.5 }, cellar: { x: -4.2, z: -6.6 }, gallery: { x: -6.2, z: 14.8 }, attic: { x: -8.6, z: 25.4 } }; // where no door leads to, or many
 const walls = solidsOfHouse();
 const faults = [];
 
@@ -60,8 +60,8 @@ function walkRound(order, isRunning) {
     }
   };
   for (const id of order) {
-    if (id === 'cellar') {
-      go(CELLAR, 20, id);
+    if (PLACES[id]) {
+      go(PLACES[id], 20, id);
       continue;
     }
     const door = doors.find(({ plan }) => plan.id === id);
@@ -84,7 +84,8 @@ function walkRound(order, isRunning) {
   return seconds;
 }
 
-const round = ['hall-sitting', 'sitting-dining', 'dining-library', 'sitting-library', 'sitting-dining', 'dining-kitchen', 'kitchen-store', 'store-stairs', 'cellar', 'store-stairs', 'kitchen-store', 'kitchen-hall'];
+const round = ['hall-sitting', 'sitting-dining', 'dining-library', 'sitting-library', 'sitting-dining', 'dining-kitchen', 'kitchen-store', 'store-stairs', 'cellar', 'store-stairs', 'kitchen-store', 'kitchen-hall', 'hall',
+  'gallery', 'gallery-study', 'bedroom-study', 'gallery-bedroom', 'gallery-child', 'gallery-child', 'gallery', 'gallery-attic', 'attic', 'gallery-attic', 'gallery', 'hall'];
 for (const [name, order] of [['one way', round], ['the other way', [...round].reverse()]]) for (const isRunning of [false, true]) {
   try {
     console.log(`${name}, ${isRunning ? 'running' : 'walking'}: ${walkRound(order, isRunning).toFixed(0)} s`);

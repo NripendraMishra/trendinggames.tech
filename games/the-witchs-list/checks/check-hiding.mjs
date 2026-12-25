@@ -10,7 +10,7 @@ const DT = 1 / 60;
 const faults = [];
 const expect = (isSo, what) => { console.log(`${isSo ? 'ok   ' : 'WRONG'} ${what}`); if (!isSo) faults.push(what); };
 const dice = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar']; // who knows the house does not flee there
+const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar', 'childs-room', 'attic-stairs', 'attic']; // who knows the house does not flee there
 const STILL = { ahead: 0, aside: 0, isRunning: false, yaw: 0, pitch: 0 };
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const towards = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
@@ -33,7 +33,7 @@ function pass(night, seconds, controls = {}) {
 }
 
 const nooks = createNight().nooks;
-expect(ROOMS.filter(({ stairs }) => !stairs).every(({ id }) => nooks.some(({ room }) => room === id)), `a hiding place in every room but the stairs: ${nooks.map(({ room, kind }) => `${room} (${kind})`).join(', ')}`);
+expect(ROOMS.filter(({ id, stairs }) => !stairs && id !== 'gallery').every(({ id }) => nooks.some(({ room }) => room === id)), `a hiding place in every room but the stairs and the gallery: ${nooks.map(({ room, kind }) => `${room} (${kind})`).join(', ')}`);
 
 for (const { room } of nooks) {
   const far = () => (room === 'dining' ? { x: 1, z: 13, yaw: 0 } : AWAY);

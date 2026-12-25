@@ -23,4 +23,8 @@ ROOMS = {
         "ladder": ("wooden_ladder_02", 2600, 1024, STANDS, ""),
         "spade": ("rusted_spade_01", 1800, 512, STANDS, ""),
     },
+    "child": {
+        "day_bed": ("vintage_day_bed", 2715, 1024, STANDS, ""),
+        "nightstand": ("painted_wooden_nightstand", 470, 512, STANDS, ""),
+    },
 }

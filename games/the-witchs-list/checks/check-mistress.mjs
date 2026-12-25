@@ -10,7 +10,7 @@ const DT = 1 / 60;
 const faults = [];
 const expect = (isSo, what) => { console.log(`${isSo ? 'ok   ' : 'WRONG'} ${what}`); if (!isSo) faults.push(what); };
 const dice = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar']; // who knows the house does not flee there
+const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar', 'childs-room', 'attic-stairs', 'attic']; // who knows the house does not flee there
 const STILL = { ahead: 0, aside: 0, isRunning: false, yaw: 0, pitch: 0 };
 const walls = solidsOfHouse();
 const ways = createWays(walls, HER_RADIUS);

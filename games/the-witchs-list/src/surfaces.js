@@ -2,7 +2,7 @@
 import { AdditiveBlending, CanvasTexture, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 
 const SHARPNESS = 8; // of pictures seen from the side
-const BUMPY = new Set(['old_wooden_floor_02', 'floor_tiles_06', 'herringbone_parquet', 'monastery_stone_floor', 'castle_brick_07']); // they come with bumps and shine
+const BUMPY = new Set(['old_wooden_floor_02', 'floor_tiles_06', 'herringbone_parquet', 'monastery_stone_floor', 'castle_brick_07', 'old_planks_02', 'weathered_planks']); // they come with bumps and shine
 
 /** Returns { wall(picture), floor(picture), carpet(picture), wood, ceiling, brass, cloth(colour), garden, moonlight, ready }. ready: a promise. */
 export function createSurfaces() {

@@ -25,8 +25,7 @@ export async function createHouseView(doors, letShine, onShare) {
   const group = new Group();
   const rooms = new Map(ROOMS.map((room) => {
     const whole = new Group();
-    if (room.stairs) whole.add(buildStairs(room, surfaces));
-    else whole.add(buildShell(room, surfaces), furnish(room, sets, letShine));
+    whole.add(room.stairs ? buildStairs(room, surfaces) : buildShell(room, surfaces), furnish(room, sets, letShine));
     whole.position.y = room.floor ?? 0;
     group.add(whole);
     return [room.id, whole];

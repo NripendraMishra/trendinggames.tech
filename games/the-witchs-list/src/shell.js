@@ -9,6 +9,7 @@ import { middleOf } from './solids.js';
 const OUT = 0.025; // metres the wood stands out from the wall
 const PLANKS = 1.6; // metres of the ceiling in one picture
 const TRIM = 0.13; // the width of the frame round a hole
+const ROOF = { picture: 'weathered_planks', repeat: 2, tie: 2.75 }; // repeat: metres in one picture; tie: the height of the beams across
 const REVEAL = 0.22; // how deep a window sits
 const GARDEN = { away: 2.6, aside: 2.4, low: -0.9, high: 5.2 }; // the picture behind a window
 const MOON = { from: 0.45, long: 2.2, lean: 0.55, y: 0.02 }; // its light on the floor, from the wall into the room
@@ -22,13 +23,13 @@ export const SIDES = {
   west: { turn: 90, at: ({ x, z }) => [x[0], z[1]], long: ({ z }) => z[1] - z[0], along: ({ z }, at) => z[1] - at },
 };
 
-/** The doorways in one side of a room, as holes for wallPieces(). */
-export function doorwaysOf(room, side) {
+/** The doorways in one side of a room, as holes for wallPieces(). base: how high the foot of that wall lies in the house. */
+export function doorwaysOf(room, side, base = room.floor ?? 0) {
   const isLying = side === 'north' || side === 'south';
   const edge = isLying ? room.z[side === 'south' ? 1 : 0] : room.x[side === 'east' ? 1 : 0];
   return PASSAGES.filter(({ rooms, across, x, z }) => rooms.includes(room.id) && across === (isLying ? 'z' : 'x') && Math.abs((isLying ? z : x) - edge) < WALL)
-    .map(({ x, z }) => SIDES[side].along(room, isLying ? x : z))
-    .map((at) => ({ from: at - DOORWAY.width / 2, to: at + DOORWAY.width / 2, bottom: 0, top: DOORWAY.height }));
+    .map(({ x, z, floor = 0 }) => ({ at: SIDES[side].along(room, isLying ? x : z), bottom: floor - base }))
+    .map(({ at, bottom }) => ({ from: at - DOORWAY.width / 2, to: at + DOORWAY.width / 2, bottom, top: bottom + DOORWAY.height }));
 }
 
 /** What is left of a wall round its holes. holes: [{ from, to, bottom, top }], side by side. */
@@ -89,6 +90,22 @@ function moonPatch({ from, to }) {
   return geometry;
 }
 
+/** The roof of a room with eaves: two slopes that meet over its middle, the rafters under them and beams across. Returns { boards, beams }: lists of geometries. */
+function buildRoof({ x: [west, east], z: [north, south], height, eaves, look }) {
+  const [middle, half, deep] = [(west + east) / 2, (east - west) / 2, south - north];
+  const [slope, long] = [Math.atan2(height - eaves, half), Math.hypot(height - eaves, half)];
+  const at = look.beams.map((beam) => beam - deep / 2);
+  const reach = (height - ROOF.tie) / Math.tan(slope);
+  const lean = (geometry, side) => geometry.rotateZ(-side * slope).translate(middle + (side * half) / 2, (height + eaves) / 2, (north + south) / 2);
+  return {
+    boards: [-1, 1].map((side) => lean(scaled(new PlaneGeometry(long, deep), long / ROOF.repeat, deep / ROOF.repeat).rotateX(Math.PI / 2), side)),
+    beams: [
+      ...[-1, 1].map((side) => lean(boxes(at.map((z) => [-long / 2, -0.13, z - 0.05, long / 2, 0, z + 0.05])), side)),
+      boxes([[-0.06, height - 0.25, -deep / 2, 0.06, height, deep / 2], ...at.filter((_, i) => i % 2).map((z) => [-reach, ROOF.tie - 0.14, z - 0.13, reach, ROOF.tie, z - 0.05])]).translate(middle, 0, (north + south) / 2),
+    ],
+  };
+}
+
 /** room: one of ROOMS, surfaces: see surfaces.js. Returns a group, one mesh for every material. */
 export function buildShell(room, surfaces) {
   const { look, height } = room;
@@ -125,12 +142,18 @@ export function buildShell(room, surfaces) {
   const [x, z] = [middleOf(room.x), middleOf(room.z)];
   const lying = (geometry, y) => geometry.rotateX(-Math.PI / 2).translate(x, y, z);
   add(surfaces.floor(look.floor), lying(scaled(new PlaneGeometry(wide + WALL, deep + WALL), (wide + WALL) / 2, (deep + WALL) / 2), 0));
-  const ceiling = scaled(new PlaneGeometry(wide, deep), wide / PLANKS, deep / PLANKS);
-  add(look.hasPlanks ? surfaces.wood : surfaces.ceiling, ceiling.rotateX(Math.PI / 2).translate(x, height, z));
-  if (look.beams) add(surfaces.wood, boxes(look.beams.map((at) => [room.x[0], height - 0.17, room.z[0] + at - 0.09, room.x[1], height, room.z[0] + at + 0.09])));
+  if (room.eaves) {
+    const { boards, beams } = buildRoof(room);
+    for (const geometry of boards) add(surfaces.wall(ROOF.picture), geometry);
+    for (const geometry of beams) add(surfaces.wood, geometry);
+  } else {
+    const ceiling = scaled(new PlaneGeometry(wide, deep), wide / PLANKS, deep / PLANKS);
+    add(look.hasPlanks ? surfaces.wood : surfaces.ceiling, ceiling.rotateX(Math.PI / 2).translate(x, height, z));
+    if (look.beams) add(surfaces.wood, boxes(look.beams.map((at) => [room.x[0], height - 0.17, room.z[0] + at - 0.09, room.x[1], height, room.z[0] + at + 0.09])));
+  }
   if (look.carpet) {
-    const { picture, turn = 0, width, depth } = look.carpet;
-    const flat = turn ? new PlaneGeometry(depth, width) : new PlaneGeometry(width, depth);
+    const { picture, turn = 0, width, depth, times = 1 } = look.carpet;
+    const flat = scaled(turn ? new PlaneGeometry(depth, width) : new PlaneGeometry(width, depth), 1, times);
     add(surfaces.carpet(picture), flat.rotateX(-Math.PI / 2).rotateY(MathUtils.degToRad(turn)).translate(look.carpet.x, 0.012, look.carpet.z));
   }
 
