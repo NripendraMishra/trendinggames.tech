@@ -3,11 +3,11 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: Step 5A (the witch's look, the main door, the opening) is built and waits for the owner's test; it is not committed.** The plan of step 5 is passed, see section 5a.
+**Now: Step 5B (both deaths by the witch, a last card for each bad end) is built and waits for the owner's test; it is not committed.** Next is 5C, its plan is passed, see section 5a.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (11 commits) and not live. Cost so far: 0 credits.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (12 commits) and not live. Cost so far: 0 credits.
 
 | Step | What | State |
 |---|---|---|
@@ -22,8 +22,9 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 3B | she grows worse with every theft | passed, 6146294 |
 | 4A | valuables and matches, in new places every night | passed, 1c95d47 |
 | 4B | bag, noise by weight, throwing away, score | passed, 9907896 |
-| **5A** | **the witch's look (passed as a picture), the main door that opens, the opening** | **built, waits for the test** |
-| 5B, 5C | both deaths; two endings | plan passed |
+| 5A | the witch's look, the main door that opens, the opening | passed, 6aa5bf6 |
+| **5B** | **both deaths by the witch, three last cards** | **built, waits for the test** |
+| 5C | two endings | plan passed |
 | 6 | menu, save, pause, result | |
 | 7 | sounds | |
 | 8 | fear and difficulty, checked with bots | |
@@ -41,9 +42,7 @@ These parts are only stand-ins:
 | Now | Comes with |
 |---|---|
 | Out with all four things: only a card that says so | 5C |
-| At the main door with fewer than four: the thief is held back | 5B: the witch kills |
-| Candle burned down: only darkness | 5B: the witch kills |
-| The witch's words are text only | 7 |
+| The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7 |
 | The score is one line on the last card; the best one is not kept | 6 |
 | Nothing is saved | 6 |
 | Sounds: from She Moves in the Dark, or made by code | 7 |
@@ -109,7 +108,14 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 - Her model: `art/witch.py` (about 2 minutes), then `art/shrink_models.mjs`. Its parts are "head" (shape key "laugh"), "hair", "body" and "shawl"; her empty hand stays held out, which 5C can use.
 - The leaves of the door are apart only because `art/props.py` gives them materials of their own.
 
-**Plan of 5B, passed:** the candle burned down: dark, her laugh, her face, the night is over. Out with fewer than four things: she kills; the first E at the door warns, the second opens it. Each of the three deaths gets its own last card.
+**5B, built:** `night.phase` is `'dying'` while she comes, `night.scene` holds what plays by itself (the opening or a death), `night.end` says how the night ended: `'mistress'`, `'candle'`, `'list'` or `'out'`.
+
+- What happens when: `src/deaths.js`, with the same kind of tracks as the opening (`src/tracks.js`).
+- Candle burned down (10 s): blind dark, her laugh from the left and nearer from the right, two lines, then her face. The thief can look round but not walk.
+- Out with fewer than four (17 s): the first E at the main door warns, the second opens it, but only 1.5 s later, or who presses twice would be dead. The warning is forgotten in another room, or when one more thing is found. The candle lights by itself when she comes, and goes out when she takes them. Her second line depends on how many things they have.
+- Both end with her face, `src/witch-face.js`, drawn over the house like the hands and the mistress's face (`src/overlay.js`). Without her shawl: from below one looks into its open hood.
+- A death cannot be skipped. A candle that is out never brings her: the time stands still.
+- A real player can come out with 1 to 3 things: the way to the key needs only the doll.
 
 **Plan of 5C, passed:** with all four things she holds out her hand. E gives them: the thief lives, the mistress is her slave and follows her. F burns them in the candle: the mistress is free and takes the witch. Both show the score. If the candle is out, a match must be struck first; without matches only giving is left. Bots must play both deaths and both endings.
 
@@ -118,7 +124,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # fourteen checks: rules and bots. check-escape is the slow one
+npm run check                          # fifteen checks: rules and bots. check-escape is the slow one
 npx vite build --outDir <temporary folder>
 ```
 
@@ -135,6 +141,8 @@ In the page, `window.game` gives the tests everything.
 | `play-worse.mjs` | the fourth theft, the hunt after it, and being caught with the main key |
 | `play-opening.mjs <seconds ...>` or `run` | the opening as pictures `shots/o-*.jpg`, or by the clock with frame times |
 | `play-again.mjs` | pause and skip in the opening, three times caught, and the next night |
+| `play-death.mjs candle` or `list <0-3>`, then `<seconds ...>` or `run` | how the witch kills, as pictures `shots/d-*.jpg` or by the clock with frame times |
+| `play-after.mjs` | pause while she comes, and the opening after a death |
 | `play-loot.mjs` | takes every kind of valuable, pictures `shots/l-*.jpg` |
 | `play-bag.mjs` | throws things, is caught, finds the bag again, gets out; pictures `shots/b-*.jpg` |
 | `flat.mjs` | finds flat free places on the furniture |
@@ -163,10 +171,10 @@ node art/measure_props.mjs
 
 ## 8. What is known, and what is not
 
-**Checked for 5A:** all fourteen checks and the build; `play-opening.mjs`, `play-again.mjs`, `play-end.mjs` and `play-worse.mjs` in the page, without errors; the opening ran at 12 ms a frame.
+**Checked for 5B:** all fifteen checks and the build; `play-death.mjs` (both), `play-after.mjs`, `play-again.mjs`, `play-end.mjs` and `play-worse.mjs` in the page, without errors; both deaths ran at 12 ms a frame. `checks/guide.mjs` is the bot that knows the way; use it for 5C.
 
-**Not checked:** a whole night against her by a bot, from the first clue to the exit; the sounds by ear, her cry too; an NVIDIA chip; any phone.
-The owner passed 3A, 3B, 4A and 4B without remarks. How long those games took, and where they got stuck, was not told; it would help step 8.
+**Not checked:** a whole night against her by a bot, from the first clue to the exit; the sounds by ear, her cry and the witch's laugh too; an NVIDIA chip; any phone.
+The owner passed 3A, 3B, 4A, 4B and 5A without remarks. How long those games took, and where they got stuck, was not told; it would help step 8.
 
 **Good to know:**
 

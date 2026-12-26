@@ -4,7 +4,7 @@ import { WORDS } from './words.js';
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 
 /** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count), bag({ weight, worth, things }),
- * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over(text),
+ * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over({ title, text }): the last card,
  * scene(isOn): one only looks on, so all that is for playing is hidden. */
 export function createScreen(onPlay) {
   const card = document.getElementById('card');
@@ -20,7 +20,8 @@ export function createScreen(onPlay) {
   bagLine.append(element('div', ''));
   let isReady = false;
   let silence = 0;
-  card.querySelector('h1').textContent = WORDS.title;
+  const title = card.querySelector('h1');
+  title.textContent = WORDS.title;
   document.getElementById('keys').append(...WORDS.keys.flatMap(([key, what]) => [element('dt', key), element('dd', what)]));
   list.append(...lines.map(([, line]) => line));
   card.addEventListener('click', () => isReady && onPlay());
@@ -46,6 +47,8 @@ export function createScreen(onPlay) {
     },
     setPlaying(isPlaying) {
       card.hidden = isPlaying;
+      card.classList.remove('is-over');
+      title.textContent = WORDS.title;
       if (!isPlaying) line.textContent = WORDS.goOn;
     },
     dark: (isDark) => darkness.classList.toggle('is-dark', isDark),
@@ -61,9 +64,11 @@ export function createScreen(onPlay) {
       const names = Object.entries(WORDS.keyNames).filter(([lock]) => has.has(`${lock}-key`)).map(([, name]) => name);
       keysFound.textContent = names.length ? `${WORDS.keysFound}: ${names.join(', ')}` : '';
     },
-    over(text) {
+    over(end) {
       card.hidden = false;
-      line.textContent = text;
+      card.classList.add('is-over');
+      title.textContent = end.title;
+      line.replaceChildren(end.text, element('small', WORDS.again));
     },
     scene: (isOn) => document.body.classList.toggle('is-scene', isOn),
     hint: (text) => { if (hintLine.textContent !== text) hintLine.textContent = text; },

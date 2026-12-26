@@ -30,6 +30,10 @@
       #card[hidden] { display: none; }
       #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }
       #card p { margin: 0; font-size: 22px; }
+      .is-over h1 { color: #b0402c; }
+      .is-over p { max-width: 32em; text-wrap: balance; }
+      .is-over small { display: block; margin-top: 26px; font-size: 18px; opacity: 0.75; }
+      .is-over :is(#keys, #keys-found) { display: none; }
       #list { margin: 0; padding: 0; list-style: none; font-size: 21px; font-style: italic; color: #b9d8a4; }
       #list .is-found { text-decoration: line-through; opacity: 0.5; }
       #keys-found:empty { display: none; }

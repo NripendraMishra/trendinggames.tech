@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { candleBrass, createCandlestick } from './candlestick.js';
 import { createFlame } from './flame.js';
 import { MAIN_DOOR } from './plan.js';
+import { createWitchFace } from './witch-face.js';
 
 const FIST = new Vector3(-0.15, 1.06, 0.56); // round the candle, see art/witch.py
 const NECK = new Vector3(0, 1.31, 0.12);
@@ -14,10 +15,11 @@ const BREATH = { seconds: 3.4, lean: 0.009 };
 const HEAD = { turn: 0.07, tilt: 0.045, seconds: 5.3, nod: 0.05 }; // radians
 const MOUTH = { least: 0.05, most: 0.3, soft: 16 }; // of her widest laugh, while she speaks
 
-/** letShine: see lights.js. Returns { figure, fire: { place, strength } and candle (the place of her fist) in the house, step(dt, scene, camera) }; scene: see opening.js, or null when she is not there. */
+/** letShine: see lights.js. Returns { figure, fire: { place, strength } and candle (the place of her fist) in the house, step(dt, scene, camera), face (see witch-face.js) }; scene: see opening.js and deaths.js, or null when she is not there. */
 export async function createWitchView(letShine) {
   const { scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/witch.glb');
   model.traverse((part) => { part.castShadow = part.receiveShadow = part.isMesh === true; });
+  const face = createWitchFace(model.clone());
   const head = new Group();
   head.position.copy(NECK);
   for (const name of ['head', 'hair']) {
@@ -40,7 +42,7 @@ export async function createWitchView(letShine) {
   let [time, open] = [0, 0]; // open: her mouth
 
   function step(dt, scene, camera) {
-    figure.visible = scene !== null && scene.door > 0;
+    figure.visible = scene !== null && scene.door > 0 && !scene.face; // else one would see her twice
     if (!figure.visible) return;
     time += dt;
     const { away, grin, isTalking, isTaken } = scene;
@@ -70,5 +72,5 @@ export async function createWitchView(letShine) {
 
   stick.shine(1);
   stick.ember(1);
-  return { figure, fire, candle, step };
+  return { figure, fire, candle, step, face };
 }

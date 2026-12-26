@@ -1,11 +1,12 @@
-// What the thief has in their hands: the candle in the right one, and a match in the left one while they light it. It is drawn after
-// the house and over it, or it would stick in every wall one stands at. All places here are as the eyes see them: x to the right, y up, -z ahead.
-import { CylinderGeometry, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PointLight, Scene, SphereGeometry, Vector3 } from 'three';
+// What the thief has in their hands: the candle in the right one, and a match in the left one while they light it. All places here are as
+// the eyes see them: x to the right, y up, -z ahead, see overlay.js.
+import { CylinderGeometry, Group, HemisphereLight, Mesh, MeshStandardMaterial, PointLight, Scene, SphereGeometry, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { candleBrass, createCandlestick } from './candlestick.js';
 import { createFlame, createSmoke } from './flame.js';
 import { createFoundView } from './found-view.js';
+import { createOverlay } from './overlay.js';
 import { PACE } from './walker.js';
 
 const RIGHT = { place: new Vector3(0.215, -0.255, -0.52), turn: 0.5, dip: 0.12 }; // turn: the forearm comes from the side; dip: from below
@@ -29,7 +30,7 @@ const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) /
 export async function createHeldView(candle, letShine, renderer) {
   const { scene: hands } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/hands.glb');
   const scene = new Scene();
-  const eye = new PerspectiveCamera(60, 1, 0.02, 5); // draw() gives it the view of the real one
+  const { eye, draw } = createOverlay(scene);
   const night = new HemisphereLight(0x33476f, 0x0b0d14, 2.5);
   const near = new PointLight(0xffb26b, LIGHT.hands, LIGHT.reach, 1.6);
   const brass = candleBrass();
@@ -150,17 +151,6 @@ export async function createHeldView(candle, letShine, renderer) {
     matchFire.set(time + 5, strength * MATCH.fire, -0.4 * leaves);
     match.burn(smooth(STRIKE.struck, 1, share));
     return strength;
-  }
-
-  /** After the house, with its camera. */
-  function draw(renderer, camera) {
-    eye.fov = camera.fov;
-    eye.aspect = camera.aspect;
-    eye.updateProjectionMatrix();
-    renderer.autoClear = false;
-    renderer.clearDepth();
-    renderer.render(scene, eye);
-    renderer.autoClear = true;
   }
 
   return { scene, fire, showFound: found.show, step, draw };

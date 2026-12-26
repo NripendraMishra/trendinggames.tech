@@ -2,6 +2,7 @@
 import { createBag } from './bag.js';
 import { createCandle } from './candle.js';
 import { createChain, WANTED } from './chain.js';
+import { createDeath } from './deaths.js';
 import { createDoor } from './door.js';
 import { findsOfHouse } from './finds.js';
 import { flightOf } from './flight.js';
@@ -10,7 +11,7 @@ import { dropTo, IN_A_BOX, layOut, sackOf, VALUABLES } from './loot.js';
 import { createMistress, HER_RADIUS } from './mistress.js';
 import { nooksOfHouse } from './nooks.js';
 import { createOpening } from './opening.js';
-import { DOORS, roomAt, START } from './plan.js';
+import { DOORS, MAIN_DOOR, roomAt, START } from './plan.js';
 import { doorInReach, findInReach, nookInReach } from './reach.js';
 import { isBetween, solidsOfHouse } from './solids.js';
 import { createWalker, PACE, RADIUS } from './walker.js';
@@ -24,17 +25,19 @@ const WAITS = { first: 20, later: 14, worst: 5 }; // seconds she leaves the thie
 const CAUGHT = 2; // seconds that the player sees her face
 export const TIMES = 3; // the third time she keeps the thief
 const PRICE = 120; // seconds of candle, each time
+const READS = 1.5; // seconds: so long after the warning at the main door a hand does not open it, or who presses twice would be dead
 
 /**
- * wishes: see candle.js, hasOpening: every night begins with it (see opening.js), and isUnlocked: no door is locked, for tests. Returns { phase: 'opening', 'free', 'caught' or 'over', opening, since (seconds of being caught), times (caught so far), doors,
+ * wishes: see candle.js, hasOpening: every night begins with it (see opening.js), and isUnlocked: no door is locked, for tests. Returns { phase: 'opening', 'free', 'caught', 'dying' or 'over', opening, scene (what plays by itself: the opening, the witch who comes for the thief, see deaths.js, or null), since (seconds of being caught), times (caught so far), doors,
  * walls, nooks, finds, lying (valuables, matches and lost bags that one can take, see loot.js), flying (what was thrown and has not come
  * down yet: [{ thing, flight (see flight.js), since }]), bag (see bag.js), thief, candle, chain, mistress, hiding (see hiding.js), room, reach (the door in reach), nook (the hiding place in
- * reach), find (the thing in reach, one of finds or lying), isOut (over because the thief got out),
+ * reach), find (the thing in reach, one of finds or lying), end (how it ends: 'mistress' has kept the thief, the witch has them because of the 'candle' or the 'list', 'out', or '' as long as it goes on),
+ * isWarned (the witch waits outside, they have been told, and the hand would open the main door all the same),
  * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), step(dt, controls) }.
  * The score is the worth of the bag of whoever gets out.
  * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door), 'hide' (nook, on the way in or out), 'candle' (see
- * there), 'line', 'taken', 'slam' (see opening.js), 'begun' (did they hear the opening to its end?), 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have),
- * 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
+ * there), 'line', 'taken', 'slam' (see opening.js), 'begun' (did they hear the opening to its end?), 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have: the warning),
+ * 'dying' (how), what deaths.js tells but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
  * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'over'.
  */
 export function createNight(wishes = {}, random = Math.random) {
@@ -51,9 +54,10 @@ export function createNight(wishes = {}, random = Math.random) {
   let happened = [];
   const tell = (what, detail) => happened.push([what, detail]);
   const mistress = createMistress({ walls, doors, nooks, random, tell });
-  const night = { phase: 'free', opening, since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, isOut: false, foundIn: null, isApart: true, begin, step };
+  const night = { phase: 'free', opening, scene: null, since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, end: '', isWarned: false, foundIn: null, isApart: true, begin, step };
   let isNew = true;
   let hasLostBag = false; // the last time she caught them
+  let warning = null; // at the main door: { wanted: how many things they had, seconds: since then }
   begin();
 
   function begin() {
@@ -65,11 +69,11 @@ export function createNight(wishes = {}, random = Math.random) {
       door.renew();
       if (wishes.isUnlocked) door.unlock();
     }
-    Object.assign(night, { times: 0, isOut: false, lying: layOut(random), flying: [] });
+    Object.assign(night, { times: 0, end: '', lying: layOut(random), flying: [] });
     isNew = true;
     wake(WAITS.first);
     if (!wishes.hasOpening) return;
-    night.phase = 'opening';
+    Object.assign(night, { phase: 'opening', scene: opening });
     opening.renew();
     Object.assign(thief, opening.eyes);
   }
@@ -78,7 +82,8 @@ export function createNight(wishes = {}, random = Math.random) {
     hiding.reset();
     thief.standAt(START);
     mistress.standAt(HER_PLACE, seconds);
-    Object.assign(night, { phase: 'free', since: 0, room: roomAt(START.x, START.z), reach: null, nook: null, find: null, isApart: true });
+    warning = null;
+    Object.assign(night, { phase: 'free', scene: null, isWarned: false, since: 0, room: roomAt(START.x, START.z), reach: null, nook: null, find: null, isApart: true });
   }
 
   /** controls: as walker.js wants them, and { hand, candle, throw, skip }: pressed just now. */
@@ -87,6 +92,7 @@ export function createNight(wishes = {}, random = Math.random) {
     if (night.phase === 'opening') watch(dt, controls);
     else if (night.phase === 'free') live(dt, controls);
     else if (night.phase === 'caught') suffer(dt);
+    else if (night.phase === 'dying') die(dt, controls);
     return happened;
   }
 
@@ -95,7 +101,7 @@ export function createNight(wishes = {}, random = Math.random) {
     happened.push(...opening.step(dt, skip));
     Object.assign(thief, opening.eyes);
     if (!opening.isOver) return;
-    night.phase = 'free';
+    Object.assign(night, { phase: 'free', scene: null });
     start(!skip);
   }
 
@@ -116,12 +122,14 @@ export function createNight(wishes = {}, random = Math.random) {
     else if (controls.hand && night.find) use(night.find);
     else if (controls.hand && night.reach) pushDoor(night.reach);
     else if (controls.hand && night.nook) hide(night.nook);
-    if (night.phase === 'over') return;
+    if (night.phase !== 'free') return;
+    remember(dt);
     if (controls.throw && !hiding.nook) throwLast(solids);
     fly(dt);
     const whisper = chain.step(dt, candle.isLit && mistress.mood !== 'hunts' && mistress.mood !== 'startled');
     if (whisper) tell('whisper', whisper);
     for (const what of [controls.candle && !hiding.nook ? candle.use() : '', candle.step(dt)]) if (what) tell('candle', what);
+    if (candle.state === 'gone') return beTaken('candle');
     mistress.step(dt, thief, candle.state === 'lit' || candle.state === 'striking', hiding.isHidden ? hiding.nook : null);
     night.isApart = isBetween(mistress, thief, 1.45, solids);
     const caught = happened.find(([what]) => what === 'caught');
@@ -142,10 +150,46 @@ export function createNight(wishes = {}, random = Math.random) {
 
   function use(find) {
     const [what, detail] = chain.use(find);
+    if (what === 'refused') return refuse(detail);
     if (what !== 'out') tell(what, detail);
     if (what === 'opened' || what === 'locked') mistress.hear(find, NOISE.case);
     if (what === 'out') getOut();
     if (what === 'found' && WANTED.includes(detail)) worsen();
+  }
+
+  /** The key turns, but the witch is out there. The first time they are only told. */
+  function refuse(wanted) {
+    if (night.isWarned) return beTaken('list');
+    if (warning?.wanted === wanted) return;
+    warning = { wanted, seconds: 0 };
+    tell('refused', wanted);
+  }
+
+  /** The warning holds as long as they stay in the hall, and find nothing more. */
+  function remember(dt) {
+    if (!warning) return;
+    warning.seconds += dt;
+    if (night.room.id !== MAIN_DOOR.room || warning.wanted !== chain.wanted) warning = null;
+    night.isWarned = warning !== null && warning.seconds > READS;
+  }
+
+  /** The witch comes for them. how: see deaths.js. */
+  function beTaken(how) {
+    Object.assign(night, { phase: 'dying', end: how, scene: createDeath(how, thief), reach: null, nook: null, find: null });
+    tell('dying', how);
+  }
+
+  function die(dt, { yaw, pitch }) {
+    const { scene } = night;
+    for (const [what, detail] of scene.step(dt)) {
+      const burns = { flares: candle.flare, blows: candle.blowOut }[what];
+      if (!burns) tell(what, detail);
+      else if (burns()) tell('candle', what === 'flares' ? 'caught' : 'blown');
+    }
+    Object.assign(thief, scene.eyes ?? { yaw, pitch }, { speed: 0 });
+    if (!scene.isOver) return;
+    night.phase = 'over';
+    tell('over');
   }
 
   /** Valuables and matches do not anger her: only the four things were dear to her. */
@@ -197,9 +241,9 @@ export function createNight(wishes = {}, random = Math.random) {
     tell('worse', chain.wanted);
   }
 
-  /** With all four things. What the witch does then comes with step 5. */
+  /** With all four things. What the witch does then comes with step 5C. */
   function getOut() {
-    Object.assign(night, { phase: 'over', isOut: true });
+    Object.assign(night, { phase: 'over', end: 'out' });
     tell('over');
   }
 
@@ -255,7 +299,7 @@ export function createNight(wishes = {}, random = Math.random) {
     night.since += dt;
     if (night.since < CAUGHT) return;
     if (night.times === TIMES) {
-      night.phase = 'over';
+      Object.assign(night, { phase: 'over', end: 'mistress' });
       return tell('over');
     }
     candle.shorten(PRICE);

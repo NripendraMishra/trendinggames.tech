@@ -72,12 +72,12 @@ export function createHerSounds(context, buffers) {
     }
   }
 
-  /** what: as night.js tells it. */
+  /** what: 'saw' or 'caught', as night.js tells it, or 'gone': nothing is heard of her any more. */
   function happen(what) {
     if (what === 'saw') shriek();
-    if (what !== 'caught') return;
+    if (what !== 'caught' && what !== 'gone') return;
     for (const value of [dress, breath, drone]) set(value, 0);
-    once('scream', LOUD.scream);
+    if (what === 'caught') once('scream', LOUD.scream);
   }
 
   return { step, happen, cry };

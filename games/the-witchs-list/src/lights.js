@@ -2,11 +2,11 @@
 import { BackSide, Color, Float32BufferAttribute, HemisphereLight, Mesh, MeshBasicMaterial, PMREMGenerator, PointLight, Scene, SphereGeometry } from 'three';
 
 const CARRIED = { colour: 0xffb26b, candela: 10, reach: 16, fading: 1.45 }; // fading: 2 would be nature, but then the far wall of a room is black
-const NIGHT = { sky: 0x33476f, ground: 0x0b0d14, strength: 0.95, inTheDark: 7, hidden: 15 }; // hidden: who peeps through a crack sees nothing else
+const NIGHT = { sky: 0x33476f, ground: 0x0b0d14, strength: 0.95, inTheDark: 7, hidden: 15, blind: 0.3 }; // by whose eyes, without a flame. hidden: who peeps through a crack sees nothing else; blind: the witch comes
 const EYES = { open: 0.7, shut: 5 }; // how fast they get used to the dark, and to the light again
 const SHINE = 0.5; // what metal and polished wood mirror
 
-/** Returns { carried, night, step(dt, fire, isHidden), letShine(material) }. fire: { place, strength }, in the house. */
+/** Returns { carried, night, step(dt, fire, eyes), letShine(material) }. fire: { place, strength }, in the house; eyes: 'inTheDark', 'hidden' or 'blind', see NIGHT. */
 export function createLights(renderer, scene) {
   const carried = new PointLight(CARRIED.colour, CARRIED.candela, CARRIED.reach, CARRIED.fading);
   carried.castShadow = true;
@@ -23,9 +23,9 @@ export function createLights(renderer, scene) {
   let isTurn = false;
 
   /** Every second time the light comes along and its shadows are drawn anew, both together: nobody sees it, and it saves a weak machine a sixth of its work. */
-  function step(dt, { place, strength }, isHidden = false) {
+  function step(dt, { place, strength }, eyes = 'inTheDark') {
     carried.intensity = CARRIED.candela * strength; // never switched off: another number of lights would mean new shaders, and a halt
-    const wanted = strength < 0.1 ? (isHidden ? NIGHT.hidden : NIGHT.inTheDark) : NIGHT.strength;
+    const wanted = strength < 0.1 ? NIGHT[eyes] : NIGHT.strength;
     night.intensity += (wanted - night.intensity) * (1 - Math.exp(-dt * (wanted > night.intensity ? EYES.open : EYES.shut)));
     isTurn = !isTurn;
     if (!isTurn || strength < 0.01) return;

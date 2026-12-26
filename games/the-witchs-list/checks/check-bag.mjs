@@ -219,7 +219,7 @@ function freeIn(id, from) {
   night.thief.standAt({ ...place, yaw: 0 });
   pass(night, 0.05, lookAt(place, exit));
   pass(night, 0.05, { ...lookAt(place, exit), hand: true });
-  expect(night.isOut && night.bag.worth === 1000 && WORDS.out(1000).includes('1000'), 'who gets out has the worth of the bag');
+  expect(night.end === 'out' && night.bag.worth === 1000 && WORDS.ends.out.text(4, 1000).includes('1000'), 'who gets out has the worth of the bag');
   night.begin();
   expect(night.bag.worth === 0 && night.lying.length === 17 && !night.lying.some(({ kind }) => kind === 'sack'), 'a new night begins with an empty bag');
 }

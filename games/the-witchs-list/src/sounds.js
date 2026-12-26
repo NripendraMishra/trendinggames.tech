@@ -1,12 +1,13 @@
 // What is heard in step 1: the old house, the thief's feet, the doors, the candle, the mistress. Stand-ins; the real sounds come with step 7.
 import { createHerSounds } from './her-sounds.js';
 
-const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream' };
+const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream', laugh: 'witch-laugh' };
 const DOOR_FADES = 3.5; // metres after which a door is half as loud
 const HEAVIER = 0.7; // so much louder the feet are with a full bag
-const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5, slam: 2.2 };
+const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5, slam: 2.2, laugh: 0.9, bite: 0.8 };
+const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86 }; // from far away: how loud, beside right here; dull: hertz, far and here
 
-/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), mainDoor(), laugh({ near, side }), face(), bite(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let her = null;
@@ -86,6 +87,38 @@ export function createSounds() {
     hiss({ seconds: 0.09, pitch: 300, sharp: 1.2, loud: LOUD.wood, wait: 0.32, shape: (t) => (1 - t) ** 4 });
   }
 
+  /** The witch laughs. near: 0 far away in the house to 1 before the thief's face, side: -1 left to 1. */
+  function laugh({ near, side }) {
+    const buffer = buffers.get('laugh');
+    if (!buffer) return;
+    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: LAUGH.deep + 0.14 * near });
+    source.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: LAUGH.dull[0] * (LAUGH.dull[1] / LAUGH.dull[0]) ** near }))
+      .connect(new GainNode(context, { gain: LOUD.laugh * (LAUGH.far + (1 - LAUGH.far) * near ** 1.5) }))
+      .connect(new StereoPannerNode(context, { pan: side })).connect(context.destination);
+    source.start();
+  }
+
+  /** Her face comes out of the dark: a blow in the chest, and her laugh. */
+  function face() {
+    if (!context) return;
+    hiss({ seconds: 0.7, pitch: 62, sharp: 0.7, loud: LOUD.slam, shape: (t) => (1 - t) ** 4 });
+    ring([311, 329, 466, 494], 0, LOUD.metal * 1.4, 1.3);
+    laugh({ near: 1, side: 0 });
+  }
+
+  function bite() {
+    if (!context) return;
+    play('scream', { loud: LOUD.bite, pitch: 0.66 });
+    hiss({ seconds: 0.5, pitch: 70, sharp: 0.7, loud: LOUD.slam, shape: (t) => (1 - t) ** 5 });
+  }
+
+  /** The leaves of the main door swing open. */
+  function mainDoor() {
+    if (!context) return;
+    FINDS.unlocked();
+    play('door', { loud: LOUD.door, pitch: 0.55 });
+  }
+
   /** Into a hiding place or out of it: a small door that creaks, or a sleeve along the boards. */
   function nook(kind) {
     if (!context) return;
@@ -158,5 +191,5 @@ export function createSounds() {
   /** what: a thing or a case of the chain (see finds.js), 'valuable', 'matches', 'sack', 'locked', 'unlocked' or 'whisper'. */
   const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
 
-  return { start, foot, throwing, landed, door, slam, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  return { start, foot, throwing, landed, door, slam, mainDoor, laugh: (from) => { if (context) laugh(from); }, face, bite, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

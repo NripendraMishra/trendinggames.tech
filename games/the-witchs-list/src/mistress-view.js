@@ -1,10 +1,11 @@
 // The mistress as one sees her: she glides, her cloth trails, her head turns before she does, her arms rise when she hunts. And her
 // face, unveiled, when she has caught the thief: drawn after the house and over it, like the hands.
-import { Group, MathUtils, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three';
+import { Group, MathUtils, PointLight, Scene, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createDraught, hang } from './cloth.js';
 import { HER_PACE } from './mistress.js';
+import { createOverlay } from './overlay.js';
 import { floorAt } from './plan.js';
 
 const NECK = new Vector3(0, 1.56, 0); // her head turns round it, and the veil with it
@@ -80,10 +81,10 @@ export async function createMistressView() {
   return { figure, face: face.scene, step, scream: face.scream, draw: face.draw };
 }
 
-/** Her face before the thief's eyes, which are at 0, 0, 0 here and look towards -z. */
+/** Her face before the thief's eyes, see overlay.js. */
 function createFace(figure) {
   const scene = new Scene();
-  const eye = new PerspectiveCamera(60, 1, 0.02, 5); // draw() gives it the view of the real one
+  const { draw } = createOverlay(scene);
   const lamp = new PointLight(LAMP.colour, LAMP.candela, LAMP.reach, 2);
   figure.getObjectByName('veil').visible = false;
   scene.add(figure, lamp);
@@ -104,16 +105,6 @@ function createFace(figure) {
     middle.set(0, ABOVE, -distance);
     figure.position.copy(middle).sub(FACE.clone().applyEuler(figure.rotation));
     lamp.position.copy(middle).add(LAMP.at);
-  }
-
-  function draw(renderer, camera) {
-    eye.fov = camera.fov;
-    eye.aspect = camera.aspect;
-    eye.updateProjectionMatrix();
-    renderer.autoClear = false;
-    renderer.clearDepth();
-    renderer.render(scene, eye);
-    renderer.autoClear = true;
   }
 
   scream(0);

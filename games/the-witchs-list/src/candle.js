@@ -16,6 +16,7 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     get isLit() { return candle.state === 'lit'; },
     use,
     blowOut,
+    flare,
     step,
     shorten,
     gain: (more) => { candle.matches += more; },
@@ -37,6 +38,13 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     if (!candle.isLit && candle.state !== 'striking') return '';
     candle.state = 'out';
     return 'blown';
+  }
+
+  /** The witch lights it, without a match. Returns 'caught', or '' when it burned already. */
+  function flare() {
+    if (candle.isLit) return '';
+    candle.state = 'lit';
+    return 'caught';
   }
 
   /** Takes seconds away, but leaves a last bit, and gives it back burning: a price, not an end. */

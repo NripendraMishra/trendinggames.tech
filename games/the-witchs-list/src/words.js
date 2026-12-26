@@ -16,7 +16,6 @@ export const WORDS = {
   comeOut: 'E – come out',
   strike: 'F – strike a match',
   noMatches: 'No matches left',
-  burnedDown: 'The candle has burned down',
   matches: 'Matches',
   bag: (weight, worth) => `Bag ${weight.toFixed(1)} kg · worth ${worth}`,
   throwAway: 'G – throw the last thing',
@@ -25,8 +24,15 @@ export const WORDS = {
   bagLost: 'Your bag lies where she caught you.',
   keyBack: 'And the key of the main door is gone: she has put it back into the dead hand, down in the cellar.',
   worst: '“She knows where you are. Hide.”', // the witch, when the fourth thing is taken
-  over: 'She has kept you, and all you took. Click to begin a new night',
-  out: (worth) => `You are out, with all four things${worth ? `, and with a bag worth ${worth}` : ', but with an empty bag'}. What the witch does with you now, comes in a later step. Click to begin a new night`,
+  goOut: 'E – go out to her all the same',
+  again: 'Click to begin a new night',
+  // The last card, by how the night ended, see night.js. wanted: how many of the four things they had, worth: of their bag.
+  ends: {
+    mistress: { title: 'She keeps you', text: () => 'Three times she caught you. You will not leave this house again, and neither will your bag.' },
+    candle: { title: 'The candle is gone', text: () => 'It burned down before you were out. The witch came for you, as she had said.' },
+    list: { title: 'Not all four', text: (wanted) => `You went out to the witch ${['with nothing for her', 'with one thing of four', 'with two things of four', 'with three things of four'][wanted]}. Nobody has seen you since.` },
+    out: { title: 'You are out', text: (wanted, worth) => `You have all four things${worth ? `, and a bag worth ${worth}` : ', but an empty bag'}. What the witch does with you now, comes in the next step.` },
+  },
   list: { diary: 'her diary', comb: 'her comb', doll: 'her daughter’s doll', ring: 'her ring' },
   took: {
     coins: 'A handful of gold coins.',
@@ -51,6 +57,15 @@ export const WORDS = {
     '“Bring me her diary, her comb, her daughter’s doll and her ring.”',
     '“All four, before the candle has burned down. Or I shall come for you.”',
   ],
+  // When she comes for the thief, see deaths.js. A list: by how many of the four things they have.
+  threats: {
+    candle: ['“It has burned down, thief.”', '“I told you I would come.”'],
+    list: [
+      '“So soon? Show me what you have.”',
+      ['“Nothing. You burn my candle, and you bring me nothing.”', '“One thing. One! Did nobody teach you to count?”', '“Two. That is half of what I asked for.”', '“Three. Oh, you were so close, thief.”'],
+      '“Then I take you instead.”',
+    ],
+  },
   begunShort: '“The library first. Its key is in the tall clock, in the sitting room.”',
   begun: '“Bring me her diary, her comb, her daughter’s doll and her ring. The key of the library is in the tall clock, in the sitting room.”',
   // What the thief sees or reads on what they find; what the locks say without a key.
