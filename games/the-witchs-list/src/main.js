@@ -34,11 +34,12 @@ import { gapAround, shareOfWay } from './solids.js';
 import { createSounds } from './sounds.js';
 import { createTension } from './tension.js';
 import { createThings } from './things.js';
+import { createTouch } from './touch.js';
 import { createTurns } from './turns.js';
 import { createUnease } from './unease.js';
 import { EYES } from './walker.js';
 import { createWitchView } from './witch-view.js';
-import { LANGUAGES, setWords, WORDS } from './words.js';
+import { LANGUAGES, setWords, withoutKeys, WORDS } from './words.js';
 import { createWorkshop } from './workshop.js';
 import { createWritingView } from './writing-view.js';
 
@@ -80,6 +81,7 @@ const ambience = createAmbience();
 const unease = createUnease();
 const tension = createTension();
 const input = createInput(canvas, START.yaw, setPlaying);
+const touch = createTouch(input);
 const settings = createSettings(() => localStorage);
 const language = createLanguage(() => localStorage, Object.keys(LANGUAGES));
 speakAsChosen();
@@ -90,7 +92,7 @@ const languageBar = createLanguageBar(language, () => {
   cards.write();
 });
 const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, settingsBar: settingsBar.bar, languageBar });
-const screen = createScreen();
+const screen = createScreen(() => input.isTouch);
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
 let isAnew = false; // the player has asked for a new night
@@ -240,8 +242,9 @@ const isTooEarly = () => night.phase === 'free' && nearby.close.some((id) => see
 
 function play(dt) {
   if (isTooEarly()) return screen.hint(WORDS.wait);
-  for (const [what, detail] of night.step(dt, input.read())) HAPPENS[what]?.(detail);
+  for (const [what, detail] of night.step(dt, input.read(dt))) HAPPENS[what]?.(detail);
   screen.scene(night.scene !== null, night.isAsked);
+  if (input.isTouch) touch.show(partsNow(), { skip: withoutKeys(WORDS.skip), give: withoutKeys(WORDS.giveThem), burn: withoutKeys(flameAnswer()) }, hasUse());
   if (night.phase === 'opening') screen.hint(WORDS.skip);
   if (night.phase === 'bargain' || night.phase === 'ending') screen.hint(night.isAsked ? answers() : '');
   listen(dt);
@@ -367,7 +370,7 @@ const HAPPENS = {
     isRecord = !night.isDead && records.add(night.end, bag.worth);
     screen.hint('');
     fallQuiet();
-    document.exitPointerLock(); // and then the last card comes, see setPlaying
+    input.stop(); // and then the last card comes, see setPlaying
   },
 };
 
@@ -392,8 +395,23 @@ function speak(names, words, place, speaker = 'witch') {
 
 /** What the thief can do with the four things. While a match burns there is only the witch. */
 function answers() {
-  const flame = { lit: WORDS.burnThem, out: candle.matches > 0 ? WORDS.strikeFirst : WORDS.noMatches }[candle.state] ?? '';
-  return `${WORDS.giveThem}\n${flame}`;
+  return `${WORDS.giveThem}\n${flameAnswer()}`;
+}
+
+function flameAnswer() {
+  return { lit: WORDS.burnThem, out: candle.matches > 0 ? WORDS.strikeFirst : WORDS.noMatches }[candle.state] ?? '';
+}
+
+/** Is there anything that the hand would do? */
+const hasUse = () => (hiding.nook ? hiding.isHidden : Boolean(night.find ?? night.reach ?? night.nook));
+
+/** What there is for the fingers now, see touch.js. */
+function partsNow() {
+  if (night.phase === 'opening') return ['skip'];
+  if (night.isAsked) return candle.state === 'lit' || candle.state === 'out' ? ['give', 'burn'] : ['give'];
+  if (night.phase !== 'free') return [];
+  if (hiding.nook) return ['stick', 'hand'];
+  return ['stick', 'hand', 'candle', ...(bag.things.length ? ['throw'] : [])];
 }
 
 function distanceToHer() {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createLanguage } from '../src/language.js';
 import { roomOf } from '../src/plan.js';
 import SIZES from '../src/prop-sizes.json' with { type: 'json' };
-import { LANGUAGES, setWords, WORDS } from '../src/words.js';
+import { LANGUAGES, setWords, withoutKeys, WORDS } from '../src/words.js';
 
 const names = Object.keys(LANGUAGES);
 const NUMBERS = [0, 1, 2, 3]; // what a text may be given: how many things, minutes and the like
@@ -32,6 +32,15 @@ for (const [name, words] of Object.entries(LANGUAGES)) {
     assert.equal(/^“.*”$/.test(text), /^“.*”$/.test(english[place]), `${name}, ${place}: only what somebody says is in quotation marks`);
   }
   for (const [which, [who]] of Object.entries(words.bargain)) assert.equal(who, LANGUAGES.english.bargain[which][0], `${name}: who says ${which}`);
+}
+
+// On a phone: no key is left over, and what has none stays as it is.
+for (const [name, words] of Object.entries(LANGUAGES)) {
+  for (const place of ['open', 'shut', 'hide', 'take', 'locked', 'unlock', 'comeOut', 'strike', 'throwAway', 'goOut', 'skip', 'giveThem', 'burnThem', 'strikeFirst']) {
+    assert.match(words[place], /^[EFG] – ./, `${name}, ${place}: which key?`);
+    assert.match(withoutKeys(words[place]), /^\p{Lu}(?! –)/u, `${name}, ${place}: "${withoutKeys(words[place])}"`);
+  }
+  for (const place of ['noMatches', 'wait']) assert.equal(withoutKeys(words[place]), words[place]);
 }
 
 // 2. The choice.

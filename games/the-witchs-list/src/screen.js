@@ -1,13 +1,13 @@
 // The words over the picture while one plays: the hint at a door, the matches, the bag, what is said, and the dark after she caught the thief.
-import { WORDS } from './words.js';
+import { withoutKeys, WORDS } from './words.js';
 
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 const SAVED = 3000; // milliseconds
 
-/** Returns { saved(): tells for a moment that the night was, hint(text), matches(count), bag({ weight, worth, things }),
+/** isTouch(): do they play without keys? Returns { saved(): tells for a moment that the night was, hint(text), matches(count), bag({ weight, worth, things }),
  * dark(isDark), say(text, speaker): 'witch', 'mistress' or nobody, add(text): a line of the witch below what was said just now,
  * scene(isOn, isAsked): one only looks on, so all that is for playing is hidden; isAsked: but now the witch wants an answer. */
-export function createScreen() {
+export function createScreen(isTouch) {
   const hintLine = document.getElementById('hint');
   const box = document.getElementById('matches');
   const bagLine = document.getElementById('bag');
@@ -16,6 +16,7 @@ export function createScreen() {
   bagLine.append(element('div', ''));
   const savedLine = document.getElementById('saved');
   let silence = 0;
+  const fitting = (text) => (isTouch() ? withoutKeys(text) : text);
 
   function say(text, speaker = '') {
     said.textContent = text;
@@ -47,11 +48,13 @@ export function createScreen() {
       document.body.classList.toggle('is-scene', isOn);
       document.body.classList.toggle('is-asked', isAsked);
     },
-    hint: (text) => { if (hintLine.textContent !== text) hintLine.textContent = text; },
+    hint(text) {
+      if (hintLine.textContent !== fitting(text)) hintLine.textContent = fitting(text);
+    },
     bag({ weight, worth, things }) {
       const text = things.length ? WORDS.bag(weight, worth) : '';
       if (bagLine.firstChild.textContent === text) return;
-      bagLine.replaceChildren(element('div', text), ...(text ? [element('small', WORDS.throwAway)] : []));
+      bagLine.replaceChildren(element('div', text), ...(text && !isTouch() ? [element('small', WORDS.throwAway)] : []));
     },
     matches(count) {
       const told = `${WORDS.matches}: ${count}`;

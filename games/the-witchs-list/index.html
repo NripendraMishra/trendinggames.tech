@@ -69,6 +69,37 @@
       #keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; opacity: 0.8; }
       #keys dt { text-align: right; }
       #keys dd { margin: 0; text-align: left; }
+      /* For the fingers: see src/touch.js */
+      #fingers { display: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      .is-touch:has(#card[hidden]) #fingers { display: block; }
+      #fingers [hidden] { display: none; }
+      #fingers > * { position: fixed; touch-action: none; }
+      #look-part { inset: 0; }
+      #stick-part { left: 0; top: 22%; bottom: 0; width: 42%; }
+      .stick { position: absolute; left: calc(92px + env(safe-area-inset-left)); top: auto; bottom: 28px; width: 112px; height: 112px; margin: 0 0 0 -56px; border: 1px solid rgb(233 220 192 / 0.35); border-radius: 50%; background: rgb(5 5 5 / 0.25); opacity: 0.6; }
+      .is-pressed .stick { margin-top: -56px; opacity: 1; }
+      .stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgb(233 220 192 / 0.4); }
+      .stick.is-running { border-color: #c4472c; }
+      .stick.is-running i { background: rgb(196 71 44 / 0.75); }
+      #fingers button { display: grid; place-items: center; box-sizing: border-box; padding: 0; font: inherit; color: inherit; background: rgb(5 5 5 / 0.4); border: 1px solid rgb(233 220 192 / 0.35); border-radius: 50%; opacity: 0.75; }
+      #fingers svg { width: 56%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      #fingers button.is-pressed, #fingers button:active { background: rgb(74 58 34 / 0.9); }
+      #hand-part { right: calc(30px + env(safe-area-inset-right)); bottom: 34px; width: 80px; height: 80px; }
+      #fingers #hand-part.is-useful { border: 2px solid #f0c25a; color: #f0c25a; opacity: 1; }
+      #candle-part { right: calc(36px + env(safe-area-inset-right)); bottom: 134px; width: 60px; height: 60px; }
+      #throw-part { right: calc(130px + env(safe-area-inset-right)); bottom: 34px; width: 60px; height: 60px; }
+      #pause-part { right: calc(20px + env(safe-area-inset-right)); top: 16px; width: 48px; height: 48px; }
+      #fingers :is(#skip-part, #give-part, #burn-part) { bottom: 26px; padding: 12px 24px; border-radius: 4px; background: rgb(20 17 13 / 0.85); opacity: 1; }
+      #fingers #skip-part { right: calc(84px + env(safe-area-inset-right)); top: 16px; bottom: auto; height: 48px; padding: 0 22px; } /* the words are below */
+      #give-part, #burn-part { width: 38%; min-height: 58px; animation: arrives 0.8s; }
+      #give-part { left: 10%; }
+      #burn-part { right: 10%; }
+      @keyframes arrives { from { opacity: 0; pointer-events: none; } 99% { opacity: 1; pointer-events: none; } to { pointer-events: auto; } } /* no answer by a finger that was tapping there already */
+      .is-touch #matches { left: calc(24px + env(safe-area-inset-left)); top: 20px; bottom: auto; }
+      .is-touch #bag { right: calc(84px + env(safe-area-inset-right)); top: 26px; bottom: auto; }
+      .is-touch #saved { left: 50%; transform: translateX(-50%); }
+      .is-touch.is-scene #hint { display: none; } /* there are buttons for it */
+      .is-touch.is-asked #said { bottom: 110px; }
     </style>
   </head>
   <body>
@@ -81,6 +112,17 @@
     <div id="dark"></div>
     <div id="saved" role="status"></div>
     <div id="said" role="status"></div>
+    <div id="fingers">
+      <div id="look-part"></div>
+      <div id="stick-part" hidden><div class="stick"><i></i></div></div>
+      <button type="button" id="hand-part" aria-label="Hand" hidden><svg viewBox="0 0 24 24"><path d="M7 12.5V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6.5-6 6.5-3 0-4.5-1.5-6-4l-2.7-4.5a1.5 1.5 0 0 1 2.5-1.6z" /></svg></button>
+      <button type="button" id="candle-part" aria-label="Candle" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5c2 2.5 2.8 3.7 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-1.5.8-2.7 2.8-5.2zM12 10.5v2M9 13h6v8.5H9z" /></svg></button>
+      <button type="button" id="throw-part" aria-label="Throw" hidden><svg viewBox="0 0 24 24"><path d="M3.5 17C5 8.5 12 5.5 19 10.5M19.5 5v6h-6" /><circle cx="5" cy="19" r="2.2" /></svg></button>
+      <button type="button" id="pause-part" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" /></svg></button>
+      <button type="button" id="skip-part" hidden></button>
+      <button type="button" id="give-part" hidden></button>
+      <button type="button" id="burn-part" hidden></button>
+    </div>
     <div id="card"><h1></h1><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl></div></div>
     <script type="module" src="/src/main.js"></script>
   </body>
