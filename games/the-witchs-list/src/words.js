@@ -1,6 +1,4 @@
 // Every word the player reads. The other languages come with step 9.
-const bagAtTheEnd = (worth) => (worth ? `Your bag is worth ${worth}.` : 'Your bag is empty.');
-
 export const WORDS = {
   title: 'The Witch’s List',
   loading: 'Opening the house…',
@@ -34,14 +32,32 @@ export const WORDS = {
   keyBack: 'And the key of the main door is gone: she has put it back into the dead hand, down in the cellar.',
   worst: '“She knows where you are. Hide.”', // the witch, when the fourth thing is taken
   goOut: 'E – go out to her all the same',
-  // The last card, by how the night ended, see night.js. wanted: how many of the four things they had, worth: of their bag.
+  // The last card, by how the night ended, see night.js. wanted: how many of the four things they had. What else they had: see result.js.
   ends: {
     mistress: { title: 'She keeps you', text: () => 'Three times she caught you. You will not leave this house again, and neither will your bag.' },
     candle: { title: 'The candle is gone', text: () => 'It burned down before you were out. The witch came for you, as she had said.' },
     list: { title: 'Not all four', text: (wanted) => `You went out to the witch ${['with nothing for her', 'with one thing of four', 'with two things of four', 'with three things of four'][wanted]}. Nobody has seen you since.` },
-    gave: { title: 'You live', text: (wanted, worth) => `The mistress of the house belongs to the witch now, and follows her wherever she goes. ${bagAtTheEnd(worth)}` },
-    burned: { title: 'She is free', text: (wanted, worth) => `Diary, comb, doll and ring are ashes. The mistress has gone in peace, and the witch has gone with her. ${bagAtTheEnd(worth)}` },
+    gave: { title: 'You live', text: () => 'The mistress of the house belongs to the witch now, and follows her wherever she goes.' },
+    burned: { title: 'She is free', text: () => 'Diary, comb, doll and ring are ashes. The mistress has gone in peace, and the witch has gone with her.' },
   },
+  score: 'Score',
+  record: 'New record!',
+  result: {
+    list: 'From the witch’s list',
+    of: (count, all) => `${count} of ${all}`,
+    bag: 'In your bag',
+    empty: 'nothing',
+    worth: 'Worth',
+    lost: (worth) => `${worth}, all of it lost`,
+    caught: 'She caught you',
+    times: ['never', 'once', 'twice', 'three times'],
+    candle: 'Candle left',
+    time: (minutes, seconds) => (minutes ? `${minutes} min ${seconds} s` : seconds ? `${seconds} s` : 'none'),
+    best: 'Best score',
+    noBest: 'none yet: nobody got out alive',
+    endings: 'Endings found',
+  },
+  valuables: { coins: 'gold coins', pocket_watch: 'pocket watch', goblet: 'silver goblet', candlestick: 'silver candlestick', elephant: 'golden elephant', clock: 'golden clock', pearls: 'pearls', jewel_box: 'jewel box', lion: 'golden lion' },
   list: { diary: 'her diary', comb: 'her comb', doll: 'her daughter’s doll', ring: 'her ring' },
   took: {
     coins: 'A handful of gold coins.',

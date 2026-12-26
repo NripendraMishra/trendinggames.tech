@@ -17,6 +17,8 @@ import { createNight } from './night.js';
 import { createNookView } from './nook-view.js';
 import { createQuality } from './quality.js';
 import { floorAt, roomAt, roomOf, ROOMS, roomsRound, START } from './plan.js';
+import { createRecords } from './records.js';
+import { linesOf } from './result.js';
 import { createSave } from './save.js';
 import { createScreen } from './screen.js';
 import { createSettings } from './settings.js';
@@ -53,9 +55,11 @@ const scene = new Scene();
 scene.background = new Color(0x020203);
 
 const wishes = import.meta.env.DEV ? asked() : {};
-const isTrial = Object.keys(wishes).some((wish) => wish !== 'hasOpening'); // such a night is neither kept, nor does it go on with a real one
+const isTrial = Object.keys(wishes).some((wish) => wish !== 'hasOpening'); // such a night is neither kept, nor does it go on with a real one, and it counts for no record
 const night = createNight({ hasOpening: true, ...wishes });
-const save = createSave(() => (isTrial ? null : localStorage));
+const shelf = () => (isTrial ? null : localStorage);
+const save = createSave(shelf);
+const records = createRecords(shelf);
 const { opening, doors, walls, thief, candle, chain, mistress, hiding, bag } = night;
 const eyes = createEyes();
 const lights = createLights(renderer, scene);
@@ -68,6 +72,7 @@ const screen = createScreen();
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
 let isAnew = false; // the player has asked for a new night
+let isRecord = false; // the night that is over
 let hasBegun = false; // there is a night to go on with
 let seen = new Set(); // the rooms in sight
 let nearby = null; // see nearby.js
@@ -107,7 +112,7 @@ function beginNight() {
 
 function showEnd() {
   const { title, text } = WORDS.ends[night.end];
-  cards.over({ title, text: text(chain.wanted, bag.worth), isDead: night.isDead });
+  cards.over({ title, text: text(chain.wanted), isDead: night.isDead, score: bag.worth, isRecord, lines: linesOf(night, records) });
 }
 
 /** Of the night one can go on with. In the opening nothing would be lost yet, and from their death nobody goes on. */
@@ -310,6 +315,7 @@ const HAPPENS = {
     screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostBag && WORDS.bagLost, hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
   },
   over() {
+    isRecord = !night.isDead && records.add(night.end, bag.worth);
     screen.hint('');
     screen.say('');
     document.exitPointerLock(); // and then the last card comes, see setPlaying

@@ -4,16 +4,16 @@ import { WORDS } from './words.js';
 /**
  * play(): go on with the night there is, playAnew(): begin another; both are done when the player has the controls, or cannot get them.
  * tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause.
- * Returns { loading(share), stuck(), menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead }), close() }.
+ * Returns { loading(share), stuck(), menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead, score (of who got out), isRecord, lines: see result.js }), close() }.
  */
 export function createCards({ play, playAnew, tellNight, settingsBar }) {
   const card = document.getElementById('card');
   const title = card.querySelector('h1');
   const line = card.querySelector('p');
-  const [choices, list, keysFound, keys, more] = ['choices', 'list', 'keys-found', 'keys', 'more'].map((id) => document.getElementById(id));
+  const [choices, list, keysFound, keys, more, score, result] = ['choices', 'list', 'keys-found', 'keys', 'more', 'score', 'result'].map((id) => document.getElementById(id));
   const lines = Object.entries(WORDS.list).map(([id, text]) => [id, element('li', text)]);
   list.append(...lines.map(([, one]) => one));
-  keys.append(...WORDS.keys.flatMap(([key, what]) => [element('dt', key), element('dd', what)]));
+  keys.append(...pairs(WORDS.keys));
   more.append(settingsBar);
 
   /** kind: 'menu', 'question', 'pause' or 'over': the page shows by it what belongs there. buttons: [words, act] each, the main one first. */
@@ -53,6 +53,9 @@ export function createCards({ play, playAnew, tellNight, settingsBar }) {
       open('pause', WORDS.paused, '', [WORDS.goOn, () => start(play)], toMenu);
     },
     over(end) {
+      score.textContent = end.isDead ? '' : `${WORDS.score} ${end.score}`;
+      if (end.isRecord) score.append(' ', element('strong', WORDS.record));
+      result.replaceChildren(...pairs(end.lines));
       open('over', end.title, end.text, [WORDS.newNight, () => start(playAnew)], toMenu);
       card.classList.toggle('is-dead', end.isDead);
     },
@@ -66,6 +69,9 @@ function createButton(words, act) {
   button.addEventListener('click', act);
   return button;
 }
+
+/** For a list with two columns. */
+const pairs = (lines) => lines.flatMap(([left, right]) => [element('dt', left), element('dd', right)]);
 
 function element(name, text) {
   const made = document.createElement(name);

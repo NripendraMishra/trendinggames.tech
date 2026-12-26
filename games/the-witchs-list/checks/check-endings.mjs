@@ -107,7 +107,7 @@ for (const [how, { key, wants }] of Object.entries(TELLS)) {
   const isBehind = places[0].her.z < places[0].thief.z - 1;
   expect(isBehind && toThief > 0.45 && inDoorway, `she comes from behind, ${toThief.toFixed(2)} m past the thief, and through the doorway`);
   expect(toWitch > (how === 'gave' ? 0.6 : 0.2), `${toWitch.toFixed(2)} m from the witch`);
-  expect(!seen.some(({ her }) => her.speed > 2.9) && night.bag.worth > 0 && WORDS.ends[how].text(4, night.bag.worth).includes(String(night.bag.worth)) && !/\d/.test(WORDS.ends[how].text(4, 0)), 'not faster than in a hunt; the last card tells the worth of the bag, or that it is empty');
+  expect(!seen.some(({ her }) => her.speed > 2.9) && night.bag.worth > 0, 'not faster than in a hunt, and the thief keeps the bag');
   night.begin();
   expect(night.phase === 'free' && night.scene === null && night.end === '' && !night.isAsked && night.chain.wanted === 0, 'and a new night begins');
 }

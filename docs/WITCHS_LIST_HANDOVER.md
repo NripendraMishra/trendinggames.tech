@@ -3,11 +3,11 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: Step 6B (menu and pause) is built and waits for the owner's test; it is not committed.** The plan of step 6 is approved: 6A save, 6B menu and pause, 6C result, one at a time, each with its own test.
+**Now: step 6 is done; 6C (result) is passed.** Next is step 7 (sounds): show its plan and wait for the owner's yes.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (15 commits) and not live. Cost so far: 0 credits.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (17 commits) and not live. Cost so far: 0 credits.
 
 | Step | What | State |
 |---|---|---|
@@ -26,8 +26,8 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 5B | both deaths by the witch, three last cards | passed, 025471f |
 | 5C | two endings | passed, 6738382 |
 | 6A | save | passed, 3f906dc |
-| **6B** | **menu and pause** | **built, waits for the test** |
-| 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2"; New night, Menu | |
+| 6B | menu and pause | passed, 941109b |
+| 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2" | passed |
 | 7 | sounds | |
 | 8 | fear and difficulty, checked with bots | |
 | 9 | name and languages | |
@@ -44,7 +44,6 @@ These parts are only stand-ins:
 | Now | Comes with |
 |---|---|
 | The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7 |
-| The score is one line on the last card; the best one is not kept | 6C |
 | Sounds: from She Moves in the Dark, or made by code | 7 |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
@@ -153,6 +152,7 @@ In the page, `window.game` gives the tests everything.
 | `sheet.py <out.jpg> <pictures ...>` | puts pictures of `shots/` on one sheet |
 | `play-save.mjs` | takes the diary, loads the page again, goes on, is caught, loads again; new night; death. Pictures `shots/s-*.jpg` |
 | `play-menu.mjs <width> <height>` | menu, sliders, pause, the question, a mouse that the browser refuses, the last card; pictures `shots/m-*.jpg` |
+| `play-result.mjs <width> <height>` | the last card after every end, with best score and endings from visit to visit; pictures `shots/r-*.jpg` |
 | `play-after.mjs` | pause while she comes, and the opening after a death |
 | `play-loot.mjs` | takes every kind of valuable, pictures `shots/l-*.jpg` |
 | `play-bag.mjs` | throws things, is caught, finds the bag again, gets out; pictures `shots/b-*.jpg` |
@@ -191,6 +191,13 @@ node art/measure_props.mjs
 - Just after Esc the browser refuses the mouse for a good second: `input.start()` asks again for 2 s, and the card is `inert` meanwhile. A kept night is given up only when the player really has the controls.
 - Pause, then Menu, then Continue goes on right where they stood; only after the page was closed they wake in the hall. The question before New night comes only when there is something to lose: not in the opening, not after a death.
 - All sound goes through one gain, `out` in `src/sounds.js`. The sample when one lets go of the slider is an element of its own, because the rest stands still in the pause.
+
+**6C, built:** `src/records.js` keeps the best score and the endings found in localStorage; `src/result.js` makes the lines of the last card, `src/cards.js` shows them. A night counts as soon as it is over (`over` in `HAPPENS`), nights with test addresses do not count.
+
+- Only who gets out has a score: the worth of the bag. The dead read what their bag was worth and that it is lost.
+- The third time she catches the thief, the bag stays with them (before, it was dropped as after the first and second time), so that the last card can tell what was in it.
+
+**Checked for 6C:** all nineteen checks, the build, play-result at 1366x650 and 1024x520, play-ending gave run, play-death candle run, play-menu, play-bag, play-again, play-save, without errors.
 
 **Checked for 6B:** all eighteen checks, the build, and every page test, without errors; play-chain up to the key of the cellar (then Edge falls to 1 frame a second), the rest of the way with play-end. The real mouse lock in a visible browser was not tried by me.
 

@@ -7,7 +7,6 @@ import { findInReach } from '../src/reach.js';
 import { isBetween, wayOut } from '../src/solids.js';
 import { EYES, RADIUS } from '../src/walker.js';
 import { createWays } from '../src/ways.js';
-import { WORDS } from '../src/words.js';
 import { apart, dice, play, STILL, towards } from './wanderer.mjs';
 
 const DT = 1 / 60;
@@ -222,7 +221,7 @@ function freeIn(id, from) {
   pass(night, 20);
   pass(night, 0.05, { give: true });
   pass(night, 20);
-  expect(night.phase === 'over' && night.end === 'gave' && night.bag.worth === 1000 && WORDS.ends.gave.text(4, 1000).includes('1000'), 'who gets out has the worth of the bag');
+  expect(night.phase === 'over' && night.end === 'gave' && night.bag.worth === 1000, 'who gets out has the worth of the bag');
   night.begin();
   expect(night.bag.worth === 0 && night.lying.length === 17 && !night.lying.some(({ kind }) => kind === 'sack'), 'a new night begins with an empty bag');
 }

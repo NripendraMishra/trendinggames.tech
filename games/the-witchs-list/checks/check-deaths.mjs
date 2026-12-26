@@ -160,7 +160,7 @@ for (let wanted = 0; wanted < THINGS.length; wanted++) {
     wait(night, 2.1);
   }
   expect(night.phase === 'over' && night.end === 'mistress' && night.scene === null, 'the third time the mistress keeps them, without the witch');
-  const ends = ['mistress', 'candle', 'list'].flatMap((end) => [0, 1, 2, 3].map((wanted) => `${WORDS.ends[end].title} ${WORDS.ends[end].text(wanted, 0)}`));
+  const ends = ['mistress', 'candle', 'list'].flatMap((end) => [0, 1, 2, 3].map((wanted) => `${WORDS.ends[end].title} ${WORDS.ends[end].text(wanted)}`));
   expect(new Set(ends).size === 6 && !ends.some((text) => /undefined/.test(text)) && FACE.bites < FACE.dark && FACE.dark < FACE.over, 'each end has a last card of its own');
 }
 

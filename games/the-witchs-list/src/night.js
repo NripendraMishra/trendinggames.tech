@@ -174,9 +174,9 @@ export function createNight(wishes = {}, random = Math.random) {
     night.foundIn = caught[1] ?? null;
     night.phase = 'caught';
     night.times += 1;
+    if (night.times === TIMES) return tell('forget'); // and she keeps the bag with them
     loseBag();
-    if (night.times === TIMES) tell('forget');
-    else tell('keep', state()); // now, and not only when they wake up: nobody gets out of it by closing the page
+    tell('keep', state()); // now, and not only when they wake up: nobody gets out of it by closing the page
   }
 
   /** What the hand would do now: only one of the three. */

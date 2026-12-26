@@ -42,6 +42,15 @@
       #choices button:is(:hover, :focus-visible) { background: rgb(74 58 34 / 0.9); border-color: #e9dcc0; }
       #saved { position: fixed; left: 28px; top: 22px; opacity: 0; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
       .is-dead h1 { color: #b0402c; }
+      #card:not(.is-over) :is(#score, #result), #score:empty { display: none; }
+      #card.is-over { gap: min(26px, 3vh); }
+      #card.is-over h1 { font-size: min(76px, 11vw, 10.5vh); }
+      #card.is-over p { max-width: 40em; }
+      #score { font-size: 34px; line-height: 1.2; }
+      #score strong { margin-left: 0.8em; font-weight: normal; color: #f0c25a; }
+      #result { display: grid; grid-template-columns: max-content minmax(0, max-content); justify-content: center; gap: min(6px, 0.8vh) 22px; margin: 0; max-width: min(88vw, 900px); font-size: min(20px, 3.4vh); line-height: 1.35; }
+      #result dt { text-align: right; opacity: 0.7; }
+      #result dd { margin: 0; text-align: left; text-wrap: pretty; }
       #more { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 26px 44px; margin-top: 10px; }
       :is(.is-over, .is-question) #more, .is-menu #found { display: none; }
       #found { text-align: left; }
@@ -67,7 +76,7 @@
     <div id="dark"></div>
     <div id="saved" role="status"></div>
     <div id="said" role="status"></div>
-    <div id="card"><h1></h1><p></p><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl></div></div>
+    <div id="card"><h1></h1><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl></div></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
