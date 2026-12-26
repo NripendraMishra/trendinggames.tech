@@ -1,14 +1,14 @@
 // How dangerous she is after three thefts, and the last way: from the ring in the cellar out of the main door, with her after the thief all the time.
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createNight } from '../src/night.js';
 import { roomAt, ROOMS } from '../src/plan.js';
 import { RADIUS } from '../src/walker.js';
 import { createWays } from '../src/ways.js';
+import { playAll } from './side-by-side.mjs';
 import { apart, caughtOf, dice, mean, percent, play, STILL, towards } from './wanderer.mjs';
 
 const DT = 1 / 60;
 const LIMIT = 900; // seconds of a game: whoever hides is slow, and their candle stands still meanwhile
-const SIDE_BY_SIDE = 6;
 const GAMES = { careful: 30, headlong: 20 }; // with 14 of them chance alone once made 64% out of 29%
 const THINKS = 0.4; // seconds between two thoughts about the way
 const CAREFUL = { hides: 12, waits: 12, far: 9 }; // metres: nearer than this they hide from her; seconds she must be further away than far
@@ -96,17 +96,8 @@ const share = (games, is) => mean(games.map((game) => (is(game) ? 1 : 0)));
 if (isMainThread) await judge();
 else parentPort.postMessage(workerData.map(([seed, canHide]) => escape(seed, canHide)));
 
-/** Plays them on several processors at once. Returns their results in the same order. */
-async function playAll(games) {
-  const parts = Array.from({ length: SIDE_BY_SIDE }, (_, i) => games.filter((_, k) => k % SIDE_BY_SIDE === i));
-  const played = await Promise.all(parts.map((part) => new Promise((resolve, reject) => {
-    new Worker(new URL(import.meta.url), { workerData: part }).on('message', resolve).on('error', reject);
-  })));
-  return games.map((_, k) => played[k % SIDE_BY_SIDE][Math.floor(k / SIDE_BY_SIDE)]);
-}
-
 async function judge() {
-  const all = await playAll([...seeds(GAMES.careful).map((seed) => [seed, true]), ...seeds(GAMES.headlong).map((seed) => [seed, false])]);
+  const all = await playAll(import.meta.url, [...seeds(GAMES.careful).map((seed) => [seed, true]), ...seeds(GAMES.headlong).map((seed) => [seed, false])]);
   const [careful, headlong] = [all.slice(0, GAMES.careful), all.slice(GAMES.careful)];
   const out = careful.filter(({ isOut }) => isOut);
   console.log(`who hides: out ${percent(share(careful, ({ isOut }) => isOut))} (never caught ${percent(share(careful, ({ isOut, times }) => isOut && !times))}), dead ${percent(share(careful, ({ times }) => times === 3))}, after ${mean(out.map(({ seconds }) => seconds)).toFixed(0)} s`);

@@ -17,7 +17,7 @@ export function quiet(wishes = {}) {
   return night;
 }
 const ways = createWays(quiet().walls, RADIUS + 0.04);
-const lookAt = (from, find) => ({ yaw: towards(from, find), pitch: Math.atan2((find.low + find.high) / 2 - EYES, apart(from, find)) });
+export const lookAt = (from, find) => ({ yaw: towards(from, find), pitch: Math.atan2((find.low + find.high) / 2 - EYES, apart(from, find)) });
 export const findOf = (night, id) => night.finds.find((one) => one.id === id);
 
 /** Free places from which the hand gets the thing and the eyes see it. */

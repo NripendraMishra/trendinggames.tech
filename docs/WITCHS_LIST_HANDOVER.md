@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Next: the plan of step 8 (fear and difficulty), which needs its own yes. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A is done, not committed, the numbers are in section 5b; 8B waits for the owner's yes. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
@@ -31,7 +31,9 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 7A | sounds of the house, steps by floor, doors, things, noises far away | passed, abeb8b8 |
 | 7B | voices of the witch and the mistress: 34 recordings, English | passed, 5b1fab8 |
 | 7C | music of menu, hunt, deaths and endings; loudness of all | passed |
-| 8 | fear and difficulty, checked with bots | |
+| **8A** | **bots play whole nights against her; the game is unchanged** | **done, waits for the owner** |
+| 8B | difficulty | |
+| 8C | fear: ups and downs, small scares, never her sounds falsely | |
 | 9 | name and languages | |
 | 10 | phone | |
 | 11 | the page on the site | |
@@ -97,6 +99,26 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 - **Decided by the owner: when caught, the bag falls down where the thief was caught.** It lies there as one sack; one reach brings all of it back. The four things stay with the thief.
 - The screen shows weight and worth, without a currency. The score is the worth of the bag of whoever gets out.
 - Bots: with a full bag she goes to look at a noise 6.1 instead of 4.2 times in ten minutes, but catches the thief hardly more often (5.1 instead of 4.9). With 8 and 15 m it would be 6.7. Something for step 8.
+
+## 5b. Step 8: whole nights, measured before anything was changed
+
+`node checks/measure-nights.mjs [nights] [kinds]`, about a minute for 60 nights of one kind. `checks/players.mjs` is how the bots play: `newcomer` (knows nothing), `careful` (knows the rooms, looks for the things), `expert` (knows every place), `greedy` (careful, but takes everything). How they search, hide and err is a guess about people; trust the differences more than the numbers.
+
+| | newcomer | careful | expert | greedy (40 nights) |
+|---|---|---|---|---|
+| gets out | 0 of 60 | 42% | 78% | 25% |
+| candle burned down | 6 of 60 | 0 | 0 | 2 of 40 |
+| out after, minutes | - | 11.8 | 6.8 | 17.8 |
+| first caught after, minutes | 1.5 | 2.9 | 1.3 | 5.4 |
+| caught a night | 2.8 | 2.4 | 1.2 | 2.5 |
+| hunts shaken off | 25% | 74% | 85% | 68% |
+| caught within 3 s of being seen (40 nights each) | 38% | 51% | 74% | - |
+| candle left when out | - | 50% | 79% | 45% |
+
+- Newcomers who react faster, hide more and never before her eyes: still 1 of 30. She is first near after 44 s, and near (6 m, or hunting) 40% of the time; the longest calm is 67 s. So 8C needs rests rather than more of her.
+- A full bag costs time, not blood: the greedy are caught as often in 14 minutes as the careful in 9.
+- The candle threatens newcomers only, and only because being caught costs two minutes of it.
+- With all four things everything depends on how long one waits in the cellar's hiding place: bots that came out after 8 s were still there after 30 minutes, those that waited longer each time got out. Most of the dead careful and expert ones die between cellar and kitchen.
 
 ## 5a. Step 5: the witch
 

@@ -5,7 +5,7 @@ import { RADIUS } from '../src/walker.js';
 import { createWays } from '../src/ways.js';
 
 const DT = 1 / 60;
-const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar', 'childs-room', 'attic-stairs', 'attic']; // who knows the house does not flee there
+export const DEAD_ENDS = ['store', 'cellar-stairs', 'cellar', 'childs-room', 'attic-stairs', 'attic']; // who knows the house does not flee there
 export const STILL = { ahead: 0, aside: 0, isRunning: false, yaw: 0, pitch: 0 };
 export const dice = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 export const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
