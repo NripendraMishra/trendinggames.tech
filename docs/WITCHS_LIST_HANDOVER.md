@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. The name "The Witch's List" was checked on the web and kept by the owner (2026-12-27): no game or film of that name found, only a series of novels by Andrew Cairns.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Next: step 10 (phone), its plan has to be passed first. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Step 10 (phone), plan passed 2026-12-27: 10A lighter pictures and speed (PASSED 2026-12-27 and committed, not pushed), 10B fingers and buttons, 10C small screen, words, full screen: see section 5d. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
@@ -35,7 +35,7 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 8B | difficulty: milder before the thefts, a full bag louder, carpets quieter | passed, aef7884 |
 | 8C | fear: she rests after much of it; small scares in the calm | passed |
 | 9 | name (checked, kept) and languages: English, Hinglish, Spanish | passed |
-| **10** | **phone** | **next, plan first** |
+| **10** | **phone** | **10A done; 10B (fingers) is being built** |
 | 11 | the page on the site | |
 | 12 | live, only when the owner says so | |
 
@@ -155,6 +155,18 @@ Out after 8C (rests and scares, chance about 6 in 100): careful 53% (47 before),
 - The writing on the child's wall hangs there three times, `writing/<language>`; `src/writing-view.js` shows the one that is read now. A new language needs: a file in `src/words/`, a `writing(...)` line in `art/pictures.py`, its name in `art/made_chain.py` (set `writing`) and in `src/rooms/childs-room.js`.
 - `checks/check-words.mjs`: every word in every language, none left in English, the choice, the wall. The checks of the opening, the deaths and the endings test the time for reading in every language.
 - `~/Downloads/witchs-list-tools/play-words.mjs <language>`: all cards, the wall, the next visit; pictures `shots/w-*.jpg`.
+
+## 5d. Step 10: phone
+
+**10A, PASSED 2026-12-27** (the tour ran to its end on the owner's phone; its numbers were not told). On a phone or tablet (`pointer: coarse`) every picture larger than 256 pixels is halved before the graphics card gets it: `src/pictures.js`, called by `upload` in `src/workshop.js`; `PICTURES` in `src/main.js`. The files are the same for all.
+
+- Megabytes on the graphics card, menu / at most after going through every room: 783 / 1,043 whole, 231 / 300 halved. All sounds take 99 MB more. On a computer nothing changes.
+- Side by side at 844x390 one hardly sees it; the writing on the wall is as easy to read.
+- `checks/phone-tour.js`: for a real phone, without any controls. It goes through six rooms by itself and writes pictures a second, the slowest one, the sharpness; also when the browser closed the page the last time. `npx vite build --mode tour --outDir <scratch>`, then `npx vite preview --outDir <scratch> --host <Wi-Fi address> --port 5200 --strictPort`. The real build does not contain it.
+- Tools: `memory.mjs phone|computer`, `halves.mjs half|whole`, `tour.mjs`, `settle.mjs`.
+- Not handled: when a phone takes the graphics away from the page (another app in front), the pictures are gone, for their bitmaps are closed. Look at it in 10C.
+
+Plan of 10B, passed: round stick on the left (up ahead, sideways turn, down back; half is walking, full is running), the right finger looks, buttons for hand, candle, pause, and throwing only with something in the bag; the last question by buttons too. 10C: sideways and full screen, "turn your phone", words without keys in all three languages, all cards on a small screen.
 
 ## 5a. Step 5: the witch
 
@@ -304,7 +316,6 @@ The owner passed 3A, 3B, 4A, 4B, 5A and 5B without remarks. How long those games
 - A player who knows the way needs 99 s walking, 11% of the candle.
 - First visit: 6.8 MB instead of 26.8, 7.7 s at 10 Mbit/s (measured after 2C). The whole build is 29 MB.
 - Intel UHD at 1600x900: 8 to 24 ms a frame at the lowest sharpness (0.7).
-- For step 10: the pictures of the near rooms take 570 to 825 MB on the graphics card. Halve them on phones while loading.
 - Tried without gain, do not repeat: drawing front to back, mirroring only on metal.
 
 ## 9. The owner's rules that matter most here

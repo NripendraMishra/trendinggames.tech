@@ -21,6 +21,7 @@ import { roomsNearby } from './nearby.js';
 import { createNight } from './night.js';
 import { createNookView } from './nook-view.js';
 import { createQuality } from './quality.js';
+import { picturesOf } from './pictures.js';
 import { floorAt, roomAt, roomOf, ROOMS, roomsRound, START } from './plan.js';
 import { createRecords } from './records.js';
 import { linesOf } from './result.js';
@@ -51,6 +52,7 @@ const HER_SIZE = 0.6; // metres: gown and arms
 const CAUGHT = { light: 0.12, dark: 1.45 }; // the candle's share while she screams; seconds until all is dark
 const AFTER_HER_CRY = 2.4; // seconds until the witch can be heard again
 const CARD_MUSIC = { menu: 'lullaby', over: 'lullaby', dead: 'breaks' }; // see card-music.js; the pause is silent
+const PICTURES = matchMedia('(pointer: coarse)').matches ? 0.5 : 1; // a phone's browser closes a page that takes too much memory: whole pictures are more than 1,000 MB, halves about 300
 const PORTION = { playing: 4, else: 25 }; // milliseconds a frame for getting the next rooms ready
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
 
@@ -161,7 +163,7 @@ addEventListener('resize', resize);
 resize();
 
 const turns = createTurns();
-const workshop = createWorkshop(renderer, likeInTheHouse(), turns.inTurn);
+const workshop = createWorkshop(renderer, likeInTheHouse(), turns.inTurn, PICTURES);
 const things = createThings(lights.letShine, turns.inTurn, workshop);
 const house = createHouseView(doors, things, lights.letShine, workshop);
 const beforeFrames = setInterval(() => turns.step(PORTION.else));
@@ -169,6 +171,7 @@ const [held, her, witch, nook, loot] = await Promise.all([createHeldView(candle,
   cards.stuck();
   throw error;
 });
+await Promise.all([held.scene, her.figure, witch.figure].flatMap(picturesOf).map(workshop.upload)); // the things have been there already
 const gifts = createGiftsView(things);
 scene.add(house.group, her.figure, witch.figure, nook.group, loot.group, gifts.group);
 const findsView = createFindsView(night.finds, chain, house);
@@ -492,3 +495,4 @@ renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) window.game = { night, opening, witch, gifts, chain, screen, cards, settings, input, sounds, her, mistress, hiding, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools
+if (import.meta.env.MODE === 'tour') import('../checks/phone-tour.js').then(({ goRound }) => goRound({ house, thief, night, renderer, quality })); // the test on a real phone

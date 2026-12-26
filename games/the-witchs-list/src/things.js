@@ -3,6 +3,7 @@
 import { MeshStandardMaterial } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { picturesOf } from './pictures.js';
 
 // The downloaded glass has lost its see-through part.
 const GLASS = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, transparent: true, opacity: 0.1, depthWrite: false });
@@ -70,12 +71,6 @@ async function bytesOf(prop) {
   if (!answer.ok) throw new Error(`the thing ${prop} did not come: ${answer.status}`);
   return answer.arrayBuffer();
 }
-
-const picturesOf = (model) => {
-  const pictures = new Set();
-  model.traverse(({ material }) => { for (const value of Object.values(material ?? {})) if (value?.isTexture && !value.isRenderTargetTexture) pictures.add(value); });
-  return [...pictures];
-};
 
 /** The materials are not disposed of: with the last one its shader would go, and be made anew when the thing comes back. */
 function clear(model) {
