@@ -4,7 +4,8 @@ import { WORDS } from './words.js';
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 
 /** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count), bag({ weight, worth, things }),
- * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over(text) }. */
+ * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over(text),
+ * scene(isOn): one only looks on, so all that is for playing is hidden. */
 export function createScreen(onPlay) {
   const card = document.getElementById('card');
   const line = card.querySelector('p');
@@ -64,6 +65,7 @@ export function createScreen(onPlay) {
       card.hidden = false;
       line.textContent = text;
     },
+    scene: (isOn) => document.body.classList.toggle('is-scene', isOn),
     hint: (text) => { if (hintLine.textContent !== text) hintLine.textContent = text; },
     bag({ weight, worth, things }) {
       const text = things.length ? WORDS.bag(weight, worth) : '';

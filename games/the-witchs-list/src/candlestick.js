@@ -10,6 +10,8 @@ const WICK = 0.009;
 const GLOW = { deep: 0.06, colour: 0xff7a26 }; // so far down the light shines through the wax
 const DRIPS = [[0.4, 0.02, 0.0028], [1.9, 0.041, 0.0034], [3.1, 0.013, 0.003], [4.4, 0.03, 0.0026], [5.5, 0.052, 0.0032]]; // round it, how long, how thick
 
+export const candleBrass = () => new MeshStandardMaterial({ color: 0xb8863c, roughness: 0.34, metalness: 1 });
+
 /** brass: the material. Returns { group, wick (the place of the flame), burn(share), shine(strength), ember(strength) }. */
 export function createCandlestick(brass) {
   const group = new Group();

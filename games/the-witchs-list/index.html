@@ -17,6 +17,9 @@
       #matches { position: fixed; left: 28px; bottom: 24px; display: flex; gap: 7px; pointer-events: none; }
       #matches i { width: 4px; height: 34px; border-radius: 2px; background: linear-gradient(#a3301c 0 8px, #b89a68 8px); opacity: 0.75; }
       #bag { position: fixed; right: 28px; bottom: 22px; text-align: right; line-height: 1.3; text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0.85; pointer-events: none; }
+      .is-scene :is(#aim, #matches, #bag) { visibility: hidden; }
+      .is-scene #said { top: auto; bottom: 7%; }
+      .is-scene #hint { top: auto; left: auto; bottom: 22px; right: 28px; transform: none; opacity: 0.7; }
       #bag small { font-size: 14px; opacity: 0.75; }
       #dark { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1.6s ease-in; pointer-events: none; }
       #dark.is-dark { opacity: 1; transition: opacity 0.35s; }

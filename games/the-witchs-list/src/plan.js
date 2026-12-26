@@ -128,6 +128,10 @@ export const ARCHES = [
 export const PASSAGES = [...DOORS, ...ARCHES];
 export const DOORWAY = { width: 1.1, height: 2.3 };
 
+// The way out, in the south wall of the hall. The wall is open behind it, round at its top: a circle, its middle so high (arch) and so wide.
+// Nobody walks through: for walking and for her eyes the wall is whole.
+export const MAIN_DOOR = { room: 'hall', side: 'south', x: 3.2, z: 14.6, width: 1.88, arch: { height: 1.75, radius: 1.16 } };
+
 // Just inside the main door, with the back to it. yaw 0 looks north.
 export const START = { x: 3.2, z: 13.5, yaw: 0 };
 

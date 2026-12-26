@@ -43,8 +43,17 @@ export const WORDS = {
   },
   keysFound: 'Keys',
   keyNames: { library: 'library', attic: 'attic', cellar: 'cellar', main: 'main door' },
-  // What the witch says at the start; what the thief sees or reads on what they find; what the locks say without a key.
+  skip: 'E – skip',
+  // What the witch says in the main door, see opening.js, and then out of the candle: in short, or all of it to who did not hear her out.
+  opening: [
+    '“In you go, thief. Take my candle. It is all the light you will get.”',
+    '“The mistress of this house is dead. But at night she still walks in it.”',
+    '“Bring me her diary, her comb, her daughter’s doll and her ring.”',
+    '“All four, before the candle has burned down. Or I shall come for you.”',
+  ],
+  begunShort: '“The library first. Its key is in the tall clock, in the sitting room.”',
   begun: '“Bring me her diary, her comb, her daughter’s doll and her ring. The key of the library is in the tall clock, in the sitting room.”',
+  // What the thief sees or reads on what they find; what the locks say without a key.
   found: {
     'library-key': 'An old key. “Library” is scratched into it.',
     diary: 'Her diary. The last line: “Every night I comb my hair before the mirror in my bedroom.”',

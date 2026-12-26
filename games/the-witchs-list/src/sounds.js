@@ -4,9 +4,9 @@ import { createHerSounds } from './her-sounds.js';
 const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream' };
 const DOOR_FADES = 3.5; // metres after which a door is half as loud
 const HEAVIER = 0.7; // so much louder the feet are with a full bag
-const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5 };
+const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5, slam: 2.2 };
 
-/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let her = null;
@@ -74,6 +74,16 @@ export function createSounds() {
     const turn = Math.atan2(-(place.x - eyes.x), -(place.z - eyes.z)) - eyes.yaw;
     const distance = Math.hypot(place.x - eyes.x, place.z - eyes.z);
     play('door', { loud: LOUD.door / (1 + Math.max(0, distance - 1) / DOOR_FADES), side: -0.6 * Math.sin(turn), pitch: 0.94 + 0.12 * Math.random() });
+  }
+
+  /** The main door falls shut behind the thief. */
+  function slam() {
+    if (!context) return;
+    play('door', { loud: LOUD.door, pitch: 0.62 });
+    hiss({ seconds: 0.5, pitch: 75, sharp: 0.7, loud: LOUD.slam, shape: (t) => (1 - t) ** 5 });
+    hiss({ seconds: 0.16, pitch: 420, sharp: 0.6, loud: LOUD.slam * 0.4, shape: (t) => (1 - t) ** 4 });
+    ring([520, 830], 0.32, LOUD.metal, 0.12); // the bolt
+    hiss({ seconds: 0.09, pitch: 300, sharp: 1.2, loud: LOUD.wood, wait: 0.32, shape: (t) => (1 - t) ** 4 });
   }
 
   /** Into a hiding place or out of it: a small door that creaks, or a sleeve along the boards. */
@@ -148,5 +158,5 @@ export function createSounds() {
   /** what: a thing or a case of the chain (see finds.js), 'valuable', 'matches', 'sack', 'locked', 'unlocked' or 'whisper'. */
   const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
 
-  return { start, foot, throwing, landed, door, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  return { start, foot, throwing, landed, door, slam, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

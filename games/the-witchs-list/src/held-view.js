@@ -3,7 +3,7 @@
 import { CylinderGeometry, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PointLight, Scene, SphereGeometry, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createCandlestick } from './candlestick.js';
+import { candleBrass, createCandlestick } from './candlestick.js';
 import { createFlame, createSmoke } from './flame.js';
 import { createFoundView } from './found-view.js';
 import { PACE } from './walker.js';
@@ -19,19 +19,20 @@ const LIGHT = { hands: 0.075, reach: 2, match: 0.4, from: new Vector3(-0.06, 0.0
 const LAST_SECONDS = 40; // then the flame gutters
 const DREAD = { flickers: 0.5, leans: 1.1 };
 const HIDDEN = 0.5; // metres the candle is taken down in a hiding place
+const BELOW = 0.45; // metres: so far down the hand comes from when it reaches for the candle
 const AFTER = { match: 0.45, smoke: 3 }; // seconds
 
 const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
-/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, showFound(thing), step(dt, body, dread, hidden), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
- * hidden: 0 to 1, how far the thief is in a hiding place. */
+/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, showFound(thing), step(dt, body, dread, hidden, taking), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
+ * hidden: 0 to 1, how far the thief is in a hiding place. taking: null, or, while the witch gives them the candle, { hand, back: see opening.js, from (where hers is, from the eyes) }. */
 export async function createHeldView(candle, letShine, renderer) {
   const { scene: hands } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/hands.glb');
   const scene = new Scene();
   const eye = new PerspectiveCamera(60, 1, 0.02, 5); // draw() gives it the view of the real one
   const night = new HemisphereLight(0x33476f, 0x0b0d14, 2.5);
   const near = new PointLight(0xffb26b, LIGHT.hands, LIGHT.reach, 1.6);
-  const brass = new MeshStandardMaterial({ color: 0xb8863c, roughness: 0.34, metalness: 1 });
+  const brass = candleBrass();
   letShine(brass);
   const mirrored = brass.envMapIntensity;
   const stick = createCandlestick(brass);
@@ -58,7 +59,7 @@ export async function createHeldView(candle, letShine, renderer) {
   let sinceCaught = Infinity;
   let before = candle.state;
 
-  function step(dt, body, dread = 0, hidden = 0) {
+  function step(dt, body, dread = 0, hidden = 0, taking = null) {
     time += dt;
     sinceOut += dt;
     sinceCaught += dt;
@@ -70,13 +71,17 @@ export async function createHeldView(candle, letShine, renderer) {
     burning += ((candle.isLit ? 1 : 0) - burning) * (1 - Math.exp(-dt * (candle.isLit ? 7 : 22)));
     const aside = moveRight(dt, body);
     right.position.y -= HIDDEN * hidden;
+    const isMine = !taking || taking.back > 0;
+    if (taking) reachOut(taking, body.pitch);
+    right.visible = !taking || taking.hand > 0;
+    stick.group.visible = isMine;
     stick.burn(candle.share);
     stick.group.updateWorldMatrix(true, true);
     stick.wick.getWorldPosition(wick);
     wick.y += 0.004;
 
     const restless = 0.05 + 0.09 * Math.min(1, body.speed / PACE.run) + DREAD.flickers * dread;
-    const strength = burning * flicker(restless);
+    const strength = isMine ? burning * flicker(restless) : 0;
     const lean = Math.max(-1.1, Math.min(1.1, aside)) + (sinceOut < 0.3 ? 1.2 : 0) + DREAD.leans * dread * Math.sin(time * 6.3) * Math.sin(time * 2.7 + 1);
     flame.mesh.position.copy(wick);
     flame.set(time, strength, lean);
@@ -90,9 +95,16 @@ export async function createHeldView(candle, letShine, renderer) {
     fire.place.copy(strength > matchStrength * LIGHT.match ? wick : matchTip);
     fire.place.y += 0.025; // the bright part of a flame is above its wick
     found.step(dt, fire.strength);
-    near.position.copy(fire.place).add(LIGHT.from);
-    near.intensity = LIGHT.hands * fire.strength;
+    near.position.copy(isMine ? fire.place : wick).add(LIGHT.from);
+    near.intensity = LIGHT.hands * (isMine ? fire.strength : 1);
     brass.envMapIntensity = mirrored * (0.15 + 0.85 * Math.min(1, fire.strength));
+  }
+
+  /** To her candle, which stands upright, and back with it. */
+  function reachOut({ hand, back, from }, pitch) {
+    right.position.y -= BELOW * (1 - hand) * (1 - back);
+    right.position.lerp(from, smooth(0.15, 1, hand) * (1 - back));
+    right.rotation.x += -pitch * (1 - UPRIGHT) * (1 - back);
   }
 
   /** Returns how the flame is blown aside. */

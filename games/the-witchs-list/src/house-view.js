@@ -2,7 +2,8 @@
 import { Group } from 'three';
 import { buildFrame, createDoorView } from './door-view.js';
 import { furnish } from './furniture.js';
-import { ARCHES, ROOMS } from './plan.js';
+import { createMainDoorView } from './main-door-view.js';
+import { ARCHES, MAIN_DOOR, ROOMS } from './plan.js';
 import { buildShell } from './shell.js';
 import { buildStairs } from './stairs.js';
 import { createSurfaces } from './surfaces.js';
@@ -11,7 +12,8 @@ const MOST = 8; // rooms with their things in them, or more when more are needed
 const TRY_AGAIN = 2000; // milliseconds after a file did not come
 
 /** doors: see door.js, things: see things.js, letShine: see lights.js, workshop: see there.
- * Returns { group, bring(id, onThing), step(nearby), isReady(id), named(id, name), show(seen) }; ids and seen: of rooms; named: see furniture.js; nearby: see nearby.js. */
+ * Returns { group, bring(id, onThing), step(nearby), isReady(id), named(id, name), show(seen), openMainDoor(dt, share) }; ids and seen: of rooms; named: see furniture.js; nearby: see nearby.js.
+ * openMainDoor(dt, share): 1 is wide open, 0 shut. */
 export function createHouseView(doors, things, letShine, workshop) {
   const surfaces = createSurfaces(workshop.upload);
   letShine(surfaces.brass);
@@ -26,7 +28,9 @@ export function createHouseView(doors, things, letShine, workshop) {
     ...doors.map((door) => ({ plan: door.plan, ...createDoorView(door, surfaces) })),
     ...ARCHES.map((plan) => ({ plan, group: buildFrame(plan, surfaces), show: () => {} })),
   ];
-  group.add(...doorViews.map((view) => view.group));
+  const named = (id, name) => rooms.get(id).furniture?.userData.named.get(name);
+  const mainDoor = createMainDoorView(() => named(MAIN_DOOR.room, 'exit'), surfaces);
+  group.add(...doorViews.map((view) => view.group), mainDoor.group);
   let isBringing = false;
   let time = 0; // counts the calls of step
 
@@ -100,5 +104,5 @@ export function createHouseView(doors, things, letShine, workshop) {
     }
   }
 
-  return { group, bring, step, isReady: (id) => rooms.get(id).isReady, named: (id, name) => rooms.get(id).furniture?.userData.named.get(name), show };
+  return { group, bring, step, isReady: (id) => rooms.get(id).isReady, named, show, openMainDoor: mainDoor.step };
 }

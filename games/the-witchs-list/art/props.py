@@ -32,6 +32,10 @@ def bring(name, model, budget, picture, placed, part):
             o.rotation_mode, o.rotation_euler = 'XYZ', (0, 0, 0)
         if o.data.shape_keys:
             o.shape_key_clear()
+        for leaf in ("door_left", "door_right"):  # of the main door: with a material of its own a part stays apart, so that it can open
+            if leaf in o.name:
+                o.data.materials[0] = o.data.materials[0].copy()
+                o.data.materials[0].name = leaf
     bpy.context.view_layer.update()
     for o in meshes:
         o.data.transform(o.matrix_world)

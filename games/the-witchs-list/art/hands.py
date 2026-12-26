@@ -28,11 +28,11 @@ def material(name, colour, rough):
     return m
 
 
-def human():
+def human(who=MAN):
     bpy.context.preferences.use_preferences_save = False  # MPFB is switched on for this run only
     addon_utils.enable("bl_ext.blender_org.mpfb", default_set=True)
     from bl_ext.blender_org.mpfb.services.humanservice import HumanService
-    body = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=.1, macro_detail_dict=MAN)
+    body = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=.1, macro_detail_dict=who)
     rig = HumanService.add_builtin_rig(body, "game_engine", import_weights=True)
     bpy.context.view_layer.update()
     return body, rig
@@ -163,56 +163,57 @@ def settle(things, origin, ahead, up):
         o.data.update()
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-skin, cloth = material("skin", (.36, .17, .095), .6), material("sleeve", (.022, .024, .03), .93)
-body, rig = human()
-right = bend(rig, "r", GRIP)
-left = bend(rig, "l", PINCH)
-made = []
-for side, name, (places, ahead, up, palm, wrist, elbow) in (("r", "right_hand", right), ("l", "left_hand", left)):
-    things = [cut(body, wrist, elbow, name, skin), sleeve(name.replace("hand", "sleeve"), wrist, elbow, cloth)]
-    if side == "r":
-        middles = [circle([places[f"{f}_{i}"] for i in (1, 2, 3, "tip")], up) for f in FINGERS]
-        origin = sum((m for m, _ in middles), Vector()) / 4
-        print("ROOM IN THE FIST", [round(r * 100, 2) for _, r in middles], "cm from the middle to the bones")
-    else:
-        origin = (places["index_tip"] + places["thumb_tip"]) / 2
-        print("GAP OF THE PINCH", round((places["index_tip"] - places["thumb_tip"]).length * 100, 2), "cm between the bones")
-    settle(things, origin, ahead, up)
-    print(name, "wrist", [round(c, 3) for c in Matrix((ahead.cross(up), ahead, up)) @ (wrist - origin)], "elbow", [round(c, 3) for c in Matrix((ahead.cross(up), ahead, up)) @ (elbow - origin)])
-    made += things
-for o in [body, rig]:
-    bpy.data.objects.remove(o)
-for o in list(bpy.data.objects):
-    if o not in made:
+if __name__ == "__main__":  # witch.py takes the tools above
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    skin, cloth = material("skin", (.36, .17, .095), .6), material("sleeve", (.022, .024, .03), .93)
+    body, rig = human()
+    right = bend(rig, "r", GRIP)
+    left = bend(rig, "l", PINCH)
+    made = []
+    for side, name, (places, ahead, up, palm, wrist, elbow) in (("r", "right_hand", right), ("l", "left_hand", left)):
+        things = [cut(body, wrist, elbow, name, skin), sleeve(name.replace("hand", "sleeve"), wrist, elbow, cloth)]
+        if side == "r":
+            middles = [circle([places[f"{f}_{i}"] for i in (1, 2, 3, "tip")], up) for f in FINGERS]
+            origin = sum((m for m, _ in middles), Vector()) / 4
+            print("ROOM IN THE FIST", [round(r * 100, 2) for _, r in middles], "cm from the middle to the bones")
+        else:
+            origin = (places["index_tip"] + places["thumb_tip"]) / 2
+            print("GAP OF THE PINCH", round((places["index_tip"] - places["thumb_tip"]).length * 100, 2), "cm between the bones")
+        settle(things, origin, ahead, up)
+        print(name, "wrist", [round(c, 3) for c in Matrix((ahead.cross(up), ahead, up)) @ (wrist - origin)], "elbow", [round(c, 3) for c in Matrix((ahead.cross(up), ahead, up)) @ (elbow - origin)])
+        made += things
+    for o in [body, rig]:
         bpy.data.objects.remove(o)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_apply=True)
-print("MADE", round(os.path.getsize(OUT) / 1e3), "kB")
+    for o in list(bpy.data.objects):
+        if o not in made:
+            bpy.data.objects.remove(o)
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_apply=True)
+    print("MADE", round(os.path.getsize(OUT) / 1e3), "kB")
 
-if "--" in sys.argv:  # both hands, each from three sides, to look at
-    picture = sys.argv[sys.argv.index("--") + 1]
-    scene = bpy.context.scene
-    bpy.ops.mesh.primitive_cylinder_add(radius=.011, depth=.25)
-    world = scene.world = bpy.data.worlds.new("w")
-    world.use_nodes = True
-    next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.5, .5, .5, 1)
-    lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", 'POINT'))
-    lamp.data.energy, lamp.location = 5, (.1, -.4, .6)
-    scene.collection.objects.link(lamp)
-    eye = scene.camera = bpy.data.objects.new("eye", bpy.data.cameras.new("eye"))
-    eye.data.type, eye.data.ortho_scale = 'ORTHO', .3
-    scene.collection.objects.link(eye)
-    scene.render.resolution_x = scene.render.resolution_y = 500
-    scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 24
-    scene.view_settings.exposure = 1.5
-    for h in ("right", "left"):
-        for o in made:
-            o.hide_render = h not in o.name
-        for view, off in (("behind", (0, -1, .35)), ("palm", (-1, 0, 0)), ("back", (1, 0, 0)), ("ahead", (0, 1, .1))):
-            if h == "left" and view in ("palm", "back"):
-                off = (-off[0], 0, 0)
-            eye.location = Vector(off)
-            eye.rotation_euler = (-Vector(off)).to_track_quat('-Z', 'Y').to_euler()
-            scene.render.filepath = f"{picture}-{h}-{view}.png"
-            bpy.ops.render.render(write_still=True)
+    if "--" in sys.argv:  # both hands, each from three sides, to look at
+        picture = sys.argv[sys.argv.index("--") + 1]
+        scene = bpy.context.scene
+        bpy.ops.mesh.primitive_cylinder_add(radius=.011, depth=.25)
+        world = scene.world = bpy.data.worlds.new("w")
+        world.use_nodes = True
+        next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.5, .5, .5, 1)
+        lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", 'POINT'))
+        lamp.data.energy, lamp.location = 5, (.1, -.4, .6)
+        scene.collection.objects.link(lamp)
+        eye = scene.camera = bpy.data.objects.new("eye", bpy.data.cameras.new("eye"))
+        eye.data.type, eye.data.ortho_scale = 'ORTHO', .3
+        scene.collection.objects.link(eye)
+        scene.render.resolution_x = scene.render.resolution_y = 500
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = 24
+        scene.view_settings.exposure = 1.5
+        for h in ("right", "left"):
+            for o in made:
+                o.hide_render = h not in o.name
+            for view, off in (("behind", (0, -1, .35)), ("palm", (-1, 0, 0)), ("back", (1, 0, 0)), ("ahead", (0, 1, .1))):
+                if h == "left" and view in ("palm", "back"):
+                    off = (-off[0], 0, 0)
+                eye.location = Vector(off)
+                eye.rotation_euler = (-Vector(off)).to_track_quat('-Z', 'Y').to_euler()
+                scene.render.filepath = f"{picture}-{h}-{view}.png"
+                bpy.ops.render.render(write_still=True)

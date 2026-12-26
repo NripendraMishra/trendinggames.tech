@@ -3,13 +3,15 @@
 import { BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, PlaneGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxes, curtain, flats } from './boxes.js';
-import { DOORWAY, PASSAGES, WALL } from './plan.js';
+import { DOORWAY, MAIN_DOOR, PASSAGES, WALL } from './plan.js';
 import { middleOf } from './solids.js';
 
 const OUT = 0.025; // metres the wood stands out from the wall
 const PLANKS = 1.6; // metres of the ceiling in one picture
 const TRIM = 0.13; // the width of the frame round a hole
+const SLIPS = 0.08; // so far the panels go in behind the frame of the main door
 const ROOF = { picture: 'weathered_planks', repeat: 2, tie: 2.75 }; // repeat: metres in one picture; tie: the height of the beams across
+const ARCH_STEPS = 16;
 const REVEAL = 0.22; // how deep a window sits
 const GARDEN = { away: 2.6, aside: 2.4, low: -0.9, high: 5.2 }; // the picture behind a window
 const MOON = { from: 0.45, long: 2.2, lean: 0.55, y: 0.02 }; // its light on the floor, from the wall into the room
@@ -30,6 +32,15 @@ export function doorwaysOf(room, side, base = room.floor ?? 0) {
   return PASSAGES.filter(({ rooms, across, x, z }) => rooms.includes(room.id) && across === (isLying ? 'z' : 'x') && Math.abs((isLying ? z : x) - edge) < WALL)
     .map(({ x, z, floor = 0 }) => ({ at: SIDES[side].along(room, isLying ? x : z), bottom: floor - base }))
     .map(({ at, bottom }) => ({ from: at - DOORWAY.width / 2, to: at + DOORWAY.width / 2, bottom, top: bottom + DOORWAY.height }));
+}
+
+/** The main door, as the narrow holes that make up its round top. Their steps are hidden behind the frame. */
+function archIn(room, side) {
+  if (room.id !== MAIN_DOOR.room || side !== MAIN_DOOR.side) return [];
+  const { x, width, arch } = MAIN_DOOR;
+  const wide = width / ARCH_STEPS;
+  const start = SIDES[side].along(room, x) - width / 2;
+  return Array.from({ length: ARCH_STEPS }, (_, i) => ({ from: start + i * wide, to: start + (i + 1) * wide, bottom: 0, top: arch.height + Math.sqrt(arch.radius ** 2 - ((i + 0.5) * wide - width / 2) ** 2) }));
 }
 
 /** What is left of a wall round its holes. holes: [{ from, to, bottom, top }], side by side. */
@@ -121,9 +132,10 @@ export function buildShell(room, surfaces) {
       const middle = side.along(room, one.at);
       return { ...one, from: middle - one.width / 2, to: middle + one.width / 2 };
     });
-    put(surfaces.wall(look.paper), flats(wallPieces(long, height, [...windows, ...doorways]), 0, (u, v) => [u / look.repeat, v / look.repeat]));
+    put(surfaces.wall(look.paper), flats(wallPieces(long, height, [...windows, ...doorways, ...archIn(room, name)]), 0, (u, v) => [u / look.repeat, v / look.repeat]));
 
-    const wood = [...spansBeside(long, doorways).flatMap((span) => panels(span, look.panels)), ...windows.flatMap(windowWood)];
+    const mainDoor = archIn(room, name);
+    const wood = [...spansBeside(long, mainDoor.length ? [...doorways, { from: mainDoor[0].from + SLIPS, to: mainDoor.at(-1).to - SLIPS }] : doorways).flatMap((span) => panels(span, look.panels)), ...windows.flatMap(windowWood)];
     if (look.panels) wood.push([0, height - 0.13, 0, long, height, 0.1]);
     put(surfaces.wood, boxes(wood));
     for (const one of windows) {
