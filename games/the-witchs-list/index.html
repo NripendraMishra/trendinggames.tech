@@ -121,6 +121,7 @@
       @media (pointer: coarse) and (orientation: portrait) {
         #turn-phone { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; padding: 24px; text-align: center; font-size: 24px; background: #050505; }
         #turn-phone p { margin: 0; }
+        #turn-phone strong { font-size: min(44px, 11vw); font-weight: normal; line-height: 1.1; }
         #turn-phone i { width: 56px; height: 104px; border: 4px solid #b89a68; border-radius: 13px; animation: turns 2s infinite ease-in-out; }
       }
       @keyframes turns { 0%, 20% { transform: none; } 65%, 100% { transform: rotate(-90deg); } }
@@ -181,7 +182,7 @@
       <button type="button" id="burn-part" hidden></button>
     </div>
     <div id="card"><h1></h1><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl><dl id="touches"></dl></div></div>
-    <div id="turn-phone"><i></i><p></p></div>
+    <div id="turn-phone"><strong>The Witch's List</strong><i></i><p></p></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
