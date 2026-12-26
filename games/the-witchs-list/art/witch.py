@@ -129,23 +129,50 @@ def nails(name, places, mat):
     return parts
 
 
+def posed(side, pose, skin, horn):
+    """One of her hands. Returns [hand, nails], and what hands.bend tells."""
+    body, rig = hands.human(OLD)
+    bent = hands.bend(rig, side, pose)
+    shape = hands.cut(body, *bent[4:], "hand_" + side, skin)
+    for o in [body, *body.children_recursive, rig]:
+        if o.name in bpy.data.objects and o != shape:
+            bpy.data.objects.remove(o)
+    return [shape, *nails("nail", bent[0], horn)], bent
+
+
 def hand(side, held, skin, horn):
     """A fist round something upright. Returns its parts and the wrist, where they belong."""
-    body, rig = hands.human(OLD)
-    places, ahead, up, _, wrist, elbow = hands.bend(rig, side, hands.GRIP)
-    fist = hands.cut(body, wrist, elbow, "hand_" + side, skin)
-    for o in [body, *body.children_recursive, rig]:
-        if o.name in bpy.data.objects and o != fist:
-            bpy.data.objects.remove(o)
+    parts, (places, ahead, up, _, wrist, elbow) = posed(side, hands.GRIP, skin, horn)
     middle = sum((hands.circle([places[f"{f}_{i}"] for i in (1, 2, 3, "tip")], up)[0] for f in hands.FINGERS), Vector()) / 4
-    parts = [fist, *nails("nail", places, horn)]
     hands.settle(parts, middle, ahead, up)
     where = Matrix.Translation(held["at"]) @ Matrix.Rotation(math.pi + math.radians(held["turn"]), 4, 'Z')
     turned = Matrix((ahead.cross(up), ahead, up))
     for o in parts:
         o.data.transform(where)
-    around(fist)
+    around(parts[0])
     return parts, where @ (turned @ (wrist - middle)), where @ (turned @ (wrist + (elbow - wrist).normalized() * .12 - middle))
+
+
+def palm(wrist, inside, skin, horn):
+    """Her right hand, open, the palm up: for what one gives her. On the same arm as her fist."""
+    parts, (_, ahead, _, out, own_wrist, _) = posed("r", hands.OPEN, skin, horn)
+    hands.settle(parts, own_wrist, ahead, out)
+    along = wrist - inside
+    where = Matrix.Translation(wrist) @ Matrix.Rotation(math.atan2(-along.x, along.y), 4, 'Z')
+    for o in parts:
+        o.data.transform(where)
+    around(parts[0])
+    return parts
+
+
+def joined(name, parts):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    parts[0].name = name
+    return parts[0]
 
 
 def around(o):
@@ -254,7 +281,7 @@ def shawl(under, mat):
 
 
 def make(head_file=None):
-    """Returns the objects "head", "hair", "body" and "shawl": what moves by itself. head_file: a head made before, for trying things out."""
+    """Makes "head", "hair", "body" and "shawl", what moves by itself, and her right hand twice: "fist" round the candle, and "palm", open. Returns the first four. head_file: a head made before, for trying things out."""
     if head_file:
         with bpy.data.libraries.load(head_file) as (there, here):
             here.objects = ["head", "hair"]
@@ -281,14 +308,9 @@ def make(head_file=None):
     skull.data.transform(place @ Matrix.Translation((0, .088, .02)) @ Matrix.Diagonal((.098, .118, .132, 1)))
     over = shawl([gown, *sleeves, skull], red)
     bpy.data.objects.remove(skull)
-    body = [gown, *sleeves, *right, *left, stick(bark), *rope(hemp)]
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in body:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = gown
-    bpy.ops.object.join()
-    gown.name = "body"
-    return head, hair, gown, over
+    joined("fist", right)
+    joined("palm", palm(wrist_r, inside_r, skin, horn))
+    return head, hair, joined("body", [gown, *sleeves, *left, stick(bark), *rope(hemp)]), over
 
 
 if __name__ == "__main__":

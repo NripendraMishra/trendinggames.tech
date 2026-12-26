@@ -20,17 +20,19 @@
       .is-scene :is(#aim, #matches, #bag) { visibility: hidden; }
       .is-scene #said { top: auto; bottom: 7%; }
       .is-scene #hint { top: auto; left: auto; bottom: 22px; right: 28px; transform: none; opacity: 0.7; }
+      .is-asked #hint { left: 50%; right: auto; bottom: 5%; transform: translateX(-50%); padding: 10px 24px; line-height: 1.7; white-space: pre-line; opacity: 1; }
       #bag small { font-size: 14px; opacity: 0.75; }
       #dark { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1.6s ease-in; pointer-events: none; }
       #dark.is-dark { opacity: 1; transition: opacity 0.35s; }
       #said { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 760px); text-align: center; font-size: 23px; text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
       #said.is-witch, #said .is-witch { font-style: italic; color: #b9d8a4; }
+      #said.is-mistress { font-style: italic; color: #b4cdf0; letter-spacing: 0.04em; }
       #said p { margin: 0.5em 0 0; }
       #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px; text-align: center; background: rgb(3 3 4 / 0.72); cursor: pointer; }
       #card[hidden] { display: none; }
       #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }
       #card p { margin: 0; font-size: 22px; }
-      .is-over h1 { color: #b0402c; }
+      .is-dead h1 { color: #b0402c; }
       .is-over p { max-width: 32em; text-wrap: balance; }
       .is-over small { display: block; margin-top: 26px; font-size: 18px; opacity: 0.75; }
       .is-over :is(#keys, #keys-found) { display: none; }

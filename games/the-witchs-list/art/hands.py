@@ -17,6 +17,7 @@ SLEEVE = {"starts": .015, "ends": .34, "steps": 30, "round": 28}
 # degrees a joint bends, from the knuckle to the tip; thumb: where each of its bones points (ahead, up, out of the palm)
 GRIP = {"index": (58, 78, 42), "middle": (64, 82, 45), "ring": (68, 82, 45), "pinky": (70, 80, 45), "thumb": ((.68, .3, .62), (.93, -.2, .22), (.82, -.5, -.2))}
 PINCH = {"index": (32, 32, 12), "middle": (58, 66, 35), "ring": (66, 74, 40), "pinky": (68, 76, 40), "thumb": ((.4, .35, .85), (.72, .02, .7), (.8, -.4, .42))}
+OPEN = {"index": (10, 18, 12), "middle": (12, 22, 14), "ring": (17, 26, 16), "pinky": (24, 28, 18), "thumb": ((.55, .7, .45), (.8, .5, .35), (.9, .3, .3))}  # for the witch, see witch.py
 
 
 def material(name, colour, rough):

@@ -2,14 +2,14 @@
 // third time. Does each come when it should and only then, can one read what the witch says, and does the door hit nobody?
 import { FACE } from '../src/deaths.js';
 import { createNight, TIMES } from '../src/night.js';
-import { MAIN_DOOR, roomOf, START } from '../src/plan.js';
+import { roomOf, START } from '../src/plan.js';
 import { WORDS } from '../src/words.js';
 import { DT, findOf, goTo, placesFor, quiet, use } from './guide.mjs';
+import { fromLeaves } from './leaves.mjs';
 import { apart, dice, STILL, towards } from './wanderer.mjs';
 
 const READING = 15; // letters a second, not faster
 const LONGEST = { candle: 12, list: 18 }; // seconds
-const LEAF = { long: 0.96, hinge: 0.96, open: (104 * Math.PI) / 180 }; // as main-door-view.js draws them
 const HEAD = 0.25; // metres round the thief's eyes that stay free
 const THINGS = ['diary', 'comb', 'doll', 'ring'];
 const faults = [];
@@ -28,12 +28,7 @@ function watchEnd(night, controls = {}) {
   let [seconds, nearest] = [0, Infinity];
   for (; night.phase === 'dying' && seconds < 60; seconds += DT) {
     story.push(...night.step(DT, { ...STILL, yaw: 0, pitch: 0, ...controls }).map((one) => [seconds, ...one]));
-    const angle = night.scene.door * LEAF.open;
-    if (night.scene.eyes) for (let share = 0; share <= 1; share += 0.1) for (const side of [-1, 1]) {
-      const x = side * (LEAF.hinge - share * LEAF.long * Math.cos(angle));
-      const z = MAIN_DOOR.z - 0.08 - share * LEAF.long * Math.sin(angle);
-      nearest = Math.min(nearest, Math.hypot(x + MAIN_DOOR.x - night.thief.x, z - night.thief.z));
-    }
+    if (night.scene.eyes) nearest = Math.min(nearest, fromLeaves(night.thief, night.scene.door));
   }
   return { story, seconds, nearest };
 }
@@ -137,7 +132,7 @@ for (let wanted = 0; wanted < THINGS.length; wanted++) {
   for (const id of THINGS) night.chain.has.add(id);
   wait(night, 1, { yaw: Math.PI });
   use(night, exit);
-  expect(night.phase === 'over' && night.end === 'out', 'with all four she lets them out, warned or not');
+  expect(night.phase === 'bargain' && night.end === '', 'with all four she does not kill them, warned or not');
 }
 
 // 3. The whole way, run: past the diary and the comb, straight to the key.

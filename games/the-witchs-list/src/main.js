@@ -3,6 +3,7 @@ import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRender
 import { WANTED } from './chain.js';
 import { createEyes } from './eyes.js';
 import { createFindsView } from './finds-view.js';
+import { createGiftsView } from './gifts-view.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
@@ -89,17 +90,18 @@ const [held, her, witch, nook, loot] = await Promise.all([createHeldView(candle,
   screen.stuck();
   throw error;
 });
-scene.add(house.group, her.figure, witch.figure, nook.group, loot.group);
+const gifts = createGiftsView(things);
+scene.add(house.group, her.figure, witch.figure, nook.group, loot.group, gifts.group);
 const findsView = createFindsView(night.finds, chain, house);
 warmUp();
 quality.settle(secondsAFrame);
 screen.ready();
 clearInterval(beforeFrames); // from here on the frames do it
 
-/** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?opening=0: without it. */
+/** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?things=1: with all four things and the main key; ?opening=0: without it. */
 function asked() {
   const query = new URLSearchParams(location.search);
-  return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches'], ['isUnlocked', 'unlocked'], ['hasOpening', 'opening']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
+  return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches'], ['isUnlocked', 'unlocked'], ['hasAll', 'things'], ['hasOpening', 'opening']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
 }
 
 /** Brings the rooms that one sees at the start. The others come while the player reads the card, and while they walk. */
@@ -144,7 +146,7 @@ function secondsAFrame() {
 
 /** Brings what will be seen next. Who was caught wakes up in the hall. */
 function prepare() {
-  const isFree = night.phase === 'free' || night.phase === 'dying';
+  const isFree = night.phase !== 'caught' && night.phase !== 'over';
   nearby = roomsNearby(isFree ? thief : START, isFree ? night.room : roomAt(START.x, START.z), doors);
   house.step(nearby);
 }
@@ -155,8 +157,9 @@ const isTooEarly = () => night.phase === 'free' && nearby.close.some((id) => see
 function play(dt) {
   if (isTooEarly()) return screen.hint(WORDS.wait);
   for (const [what, detail] of night.step(dt, input.read())) HAPPENS[what]?.(detail);
-  screen.scene(night.scene !== null);
+  screen.scene(night.scene !== null, night.isAsked);
   if (night.phase === 'opening') screen.hint(WORDS.skip);
+  if (night.phase === 'bargain' || night.phase === 'ending') screen.hint(night.isAsked ? answers() : '');
   if (night.phase !== 'free') return;
   if (hiding.nook) input.look(thief.yaw, thief.pitch); // in there one cannot look all round
   const { x, z, speed, mood } = mistress;
@@ -171,18 +174,18 @@ const HAPPENS = {
   door: (door) => sounds.door(door.plan, thief),
   hide: ({ kind }) => sounds.nook(kind),
   candle: sounds.candle,
-  line: (which) => screen.say(WORDS.opening[which], true),
+  line: (which) => screen.say(WORDS.opening[which], 'witch'),
   taken: () => sounds.find('valuable'),
   slam: sounds.slam,
-  dying() {
-    sounds.happen('gone');
-    screen.hint('');
-    screen.say('');
+  dying: fallSilent,
+  bargain() {
+    fallSilent();
+    gifts.bring();
   },
   opens: sounds.mainDoor,
   threat(which) {
     const line = WORDS.threats[night.end][which];
-    screen.say(Array.isArray(line) ? line[chain.wanted] : line, true);
+    screen.say(Array.isArray(line) ? line[chain.wanted] : line, 'witch');
   },
   laugh: sounds.laugh,
   face() {
@@ -190,10 +193,21 @@ const HAPPENS = {
     screen.say('');
   },
   bites: sounds.bite,
+  says(which) {
+    const [speaker, line] = WORDS.bargain[which];
+    if (speaker === 'mistress') sounds.find('whisper');
+    screen.say(line, speaker);
+  },
+  asked: () => screen.say(''),
+  near: sounds.near,
+  passes: sounds.passes,
+  given: sounds.find,
+  burns: sounds.burns,
+  takes: sounds.takes,
   begun(hasHeard) {
     input.look(START.yaw);
     screen.list(chain.has);
-    screen.say(hasHeard ? WORDS.begunShort : WORDS.begun, true);
+    screen.say(hasHeard ? WORDS.begunShort : WORDS.begun, 'witch');
   },
   opened: sounds.find,
   found(id) {
@@ -221,11 +235,13 @@ const HAPPENS = {
   refused: (wanted) => screen.say(WORDS.refused[wanted]),
   whisper(id) {
     sounds.find('whisper');
-    screen.say(WORDS.whisper[id], true);
+    screen.say(WORDS.whisper[id], 'witch');
   },
   worse(thefts) {
     sounds.cry(thefts);
-    if (thefts === WANTED.length) screen.add(WORDS.worst);
+    if (thefts < WANTED.length) return;
+    screen.add(WORDS.worst);
+    gifts.bring();
   },
   saw: () => sounds.happen('saw'),
   caught(foundIn) {
@@ -245,9 +261,22 @@ const HAPPENS = {
     screen.hint('');
     screen.say('');
     const { title, text } = WORDS.ends[night.end];
-    screen.over({ title, text: text(chain.wanted, bag.worth) });
+    screen.over({ title, text: text(chain.wanted, bag.worth), isDead: night.isDead });
   },
 };
+
+/** The witch, or the mistress, has the word now. */
+function fallSilent() {
+  sounds.happen('gone');
+  screen.hint('');
+  screen.say('');
+}
+
+/** What the thief can do with the four things. While a match burns there is only the witch. */
+function answers() {
+  const flame = { lit: WORDS.burnThem, out: candle.matches > 0 ? WORDS.strikeFirst : WORDS.noMatches }[candle.state] ?? '';
+  return `${WORDS.giveThem}\n${flame}`;
+}
 
 function distanceToHer() {
   return Math.hypot(mistress.x - thief.x, mistress.z - thief.z);
@@ -300,15 +329,21 @@ function draw(dt, body = thief, place = night.room) {
   const face = shown?.face ?? null;
   eyes.step(dt, body);
   witch.step(dt, shown, eyes.camera);
-  held.step(dt, body, isCaught || shown ? 0 : Math.max(0, 1 - distanceToHer() / DREAD), hiding.share, shown === opening ? { ...shown, from: eyes.camera.worldToLocal(witch.candle.clone()) } : null);
+  held.step(dt, body, {
+    dread: shown?.dread ?? (isCaught || shown ? 0 : Math.max(0, 1 - distanceToHer() / DREAD)),
+    hidden: hiding.share,
+    blaze: shown?.blaze,
+    taking: shown === opening ? { ...shown, from: eyes.camera.worldToLocal(witch.candle.clone()) } : null,
+  });
   nook.step(isCaught ? {} : hiding);
   carryFire(dt, body);
   if (shown) shareFire(shown);
   if (isCaught) fire.strength *= CAUGHT.light;
-  lights.step(dt, fire, night.end ? 'blind' : hiding.nook ? 'hidden' : 'inTheDark');
-  her.step(dt, mistress, body, !candle.isLit);
+  lights.step(dt, fire, night.isDead ? 'blind' : hiding.nook ? 'hidden' : 'inTheDark');
+  her.step(dt, shown?.her ?? mistress, body, !candle.isLit);
+  gifts.step(shown, eyes.camera, witch.palm, eyes.camera.localToWorld(held.fire.place.clone()));
   seen = roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05);
-  her.figure.visible = !isCaught && !shown && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
+  her.figure.visible = shown ? Boolean(shown.her) : !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
   house.show(seen);
   house.openMainDoor(dt, shown?.door ?? 0);
   findsView.step();
@@ -317,9 +352,9 @@ function draw(dt, body = thief, place = night.room) {
   if (face) {
     witch.face.step(face);
     witch.face.draw(renderer, eyes.camera);
-    return screen.dark(face.isDark);
-  }
-  if (!isCaught) return held.draw(renderer, eyes.camera);
+  } else if (!isCaught) held.draw(renderer, eyes.camera);
+  if (shown) screen.dark(Boolean(shown.isDark));
+  if (!isCaught) return;
   her.scream(night.since);
   her.draw(renderer, eyes.camera);
   screen.dark(night.since > CAUGHT.dark);
@@ -339,4 +374,4 @@ renderer.setAnimationLoop((now) => {
   draw(dt);
 });
 
-if (import.meta.env.DEV) window.game = { night, opening, witch, chain, screen, her, mistress, hiding, input, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools
+if (import.meta.env.DEV) window.game = { night, opening, witch, gifts, chain, screen, her, mistress, hiding, input, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools

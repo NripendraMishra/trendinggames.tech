@@ -27,7 +27,7 @@ const LAMP = { colour: 0xcfe0ff, candela: 0.42, reach: 1.6, at: new Vector3(0.12
 
 const between = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)); // -PI to PI
 
-/** Returns { figure, face (a scene), step(dt, mistress, thief, isDark), scream(seconds), draw(renderer, camera) }. figure belongs into the house. */
+/** Returns { figure, face (a scene), step(dt, mistress, thief, isDark), scream(seconds), draw(renderer, camera) }. figure belongs into the house. mistress: see mistress.js, or in endings.js, with floor (out on the porch there is no room) and bows (radians that her head is bent). */
 export async function createMistressView() {
   const { scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/mistress.glb');
   const draught = createDraught();
@@ -52,12 +52,12 @@ export async function createMistressView() {
   let [time, reach, lean, stoop] = [0, 0, 0, 0];
   const back = new Vector3(); // how far the hem stays behind, as she sees it
 
-  function step(dt, { x, z, yaw, speed, mood, certainty }, thief, isDark) {
+  function step(dt, { x, z, yaw, speed, mood, certainty, floor = floorAt(x, z), bows = 0 }, thief, isDark) {
     time += dt;
     const soft = (what) => 1 - Math.exp(-SOFT[what] * dt);
     const distance = Math.hypot(thief.x - x, thief.z - z);
     const isAfterThem = mood === 'hunts' || mood === 'startled';
-    figure.position.set(x, floorAt(x, z), z);
+    figure.position.set(x, floor, z);
     figure.rotation.y = yaw + Math.PI; // the model looks the other way
     lean += ((mood === 'hunts' ? LEAN : 0) - lean) * soft('lean');
     model.rotation.x = lean;
@@ -66,6 +66,7 @@ export async function createMistressView() {
 
     const turn = MathUtils.clamp(between(Math.atan2(-(thief.x - x), -(thief.z - z)) - yaw), -HEAD.most, HEAD.most);
     const looks = isAfterThem ? 1 : Math.min(1, certainty * 4);
+    head.rotation.x = bows;
     head.rotation.y += (turn * looks - head.rotation.y) * soft('head');
     head.rotation.z += ((mood === 'startled' ? 2.2 : 0.5 - 0.5 * Math.cos((time * 2 * Math.PI) / HEAD.seconds)) * HEAD.tilt - head.rotation.z) * soft('head');
     reach += ((mood === 'hunts' && distance < REACH_FROM ? 1 : 0) - reach) * soft('arms');

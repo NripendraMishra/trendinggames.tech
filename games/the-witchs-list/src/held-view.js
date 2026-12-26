@@ -25,8 +25,8 @@ const AFTER = { match: 0.45, smoke: 3 }; // seconds
 
 const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
-/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, showFound(thing), step(dt, body, dread, hidden, taking), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
- * hidden: 0 to 1, how far the thief is in a hiding place. taking: null, or, while the witch gives them the candle, { hand, back: see opening.js, from (where hers is, from the eyes) }. */
+/** candle: see candle.js. Returns { fire: { place (from the eyes), strength }, showFound(thing), step(dt, body, { dread, hidden, blaze, taking }), draw(renderer, camera) }. dread: 0 to 1, she is near and the flame feels it.
+ * hidden: 0 to 1, how far the thief is in a hiding place. blaze: how much higher the flame burns because of what is in it. taking: null, or, while the witch gives them the candle, { hand, back: see opening.js, from (where hers is, from the eyes) }. */
 export async function createHeldView(candle, letShine, renderer) {
   const { scene: hands } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/hands.glb');
   const scene = new Scene();
@@ -60,7 +60,7 @@ export async function createHeldView(candle, letShine, renderer) {
   let sinceCaught = Infinity;
   let before = candle.state;
 
-  function step(dt, body, dread = 0, hidden = 0, taking = null) {
+  function step(dt, body, { dread = 0, hidden = 0, blaze = 0, taking = null }) {
     time += dt;
     sinceOut += dt;
     sinceCaught += dt;
@@ -82,7 +82,7 @@ export async function createHeldView(candle, letShine, renderer) {
     wick.y += 0.004;
 
     const restless = 0.05 + 0.09 * Math.min(1, body.speed / PACE.run) + DREAD.flickers * dread;
-    const strength = isMine ? burning * flicker(restless) : 0;
+    const strength = isMine ? burning * flicker(restless) * (1 + blaze) : 0;
     const lean = Math.max(-1.1, Math.min(1.1, aside)) + (sinceOut < 0.3 ? 1.2 : 0) + DREAD.leans * dread * Math.sin(time * 6.3) * Math.sin(time * 2.7 + 1);
     flame.mesh.position.copy(wick);
     flame.set(time, strength, lean);

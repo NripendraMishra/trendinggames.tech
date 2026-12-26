@@ -28,10 +28,10 @@ for (const isRunning of [false, true]) {
     const happened = use(night, find).map(([what, detail]) => `${what} ${detail ?? ''}`.trim());
     seconds += needed + 1;
     story.push(`${id} ${seconds.toFixed(0)} s`);
-    const wanted = { case: `opened ${id}`, find: `found ${id}`, exit: 'over' }[find.kind];
+    const wanted = { case: `opened ${id}`, find: `found ${id}`, exit: 'bargain' }[find.kind];
     if (!happened.includes(wanted)) { expect(false, `${id}: ${wanted}, but ${happened}`); break; }
   }
-  expect(night.phase === 'over' && night.end === 'out' && night.chain.wanted === WANTED.length, `${isRunning ? 'running' : 'walking'}: out with all four things. ${story.join(', ')}`);
+  expect(night.phase === 'bargain' && night.chain.wanted === WANTED.length, `${isRunning ? 'running' : 'walking'}: out with all four things. ${story.join(', ')}`);
   expect(seconds < CANDLE * 0.6, `the way alone takes ${Math.round((seconds / CANDLE) * 100)}% of the candle`);
   if (isRunning) {
     night.begin();

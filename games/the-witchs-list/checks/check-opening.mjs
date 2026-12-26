@@ -1,12 +1,12 @@
 // The opening: does everything happen in its order, has one time to read, is nobody hit by the door, and does the night begin as it should, also for who skips it?
-import { MAIN_DOOR, START } from '../src/plan.js';
+import { START } from '../src/plan.js';
 import { createNight } from '../src/night.js';
 import { WORDS } from '../src/words.js';
+import { fromLeaves } from './leaves.mjs';
 
 const DT = 1 / 60;
 const READING = 15; // letters a second, not faster
 const LONGEST = 25; // seconds
-const LEAF = { long: 0.96, hinge: 0.96, open: (104 * Math.PI) / 180 }; // as main-door-view.js draws them
 const HEAD = 0.25; // metres round the thief's eyes that stay free
 const faults = [];
 const expect = (isSo, what) => { console.log(`${isSo ? 'ok   ' : 'WRONG'} ${what}`); if (!isSo) faults.push(what); };
@@ -20,12 +20,7 @@ function watch(skipsAt = Infinity) {
     const happened = night.step(DT, { skip: seconds >= skipsAt });
     seconds += DT;
     story.push(...happened.map((one) => [seconds, ...one]));
-    const angle = night.opening.door * LEAF.open;
-    for (let share = 0; share <= 1; share += 0.1) for (const side of [-1, 1]) {
-      const x = side * (LEAF.hinge - share * LEAF.long * Math.cos(angle));
-      const z = MAIN_DOOR.z - 0.08 - share * LEAF.long * Math.sin(angle);
-      nearest = Math.min(nearest, Math.hypot(x + MAIN_DOOR.x - night.thief.x, z - night.thief.z));
-    }
+    nearest = Math.min(nearest, fromLeaves(night.thief, night.opening.door));
   }
   return { night, story, nearest, seconds };
 }

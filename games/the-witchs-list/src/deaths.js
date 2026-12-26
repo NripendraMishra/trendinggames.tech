@@ -1,6 +1,6 @@
 // How the witch comes for the thief: in the dark, when her candle has burned down, or in the main door, to who comes out with less
 // than all four things. Both end with her face. What happens when, and where everybody is; no picture and no words.
-import { START } from './plan.js';
+import { createScene } from './scene.js';
 import { valuesAt } from './tracks.js';
 
 export const FACE = { bites: 1.35, dark: 1.62, over: 3 }; // seconds after it came out of the dark
@@ -11,8 +11,7 @@ const FACE_TRACKS = {
 };
 /**
  * comes: seconds until her face. cues: [second, what, detail]: 'threat' (which of her lines, see words.js), 'laugh' ({ near: 0 far away to 1, side: -1 left to 1 }),
- * 'opens' (the main door), 'flares', 'blows' (what happens to the candle). talks: from when to when. tracks: see opening.js; there: how far the thief is
- * at the main door, from where they stood.
+ * 'opens' (the main door), 'flares', 'blows' (what happens to the candle). talks, tracks: see scene.js and opening.js.
  */
 const DEATHS = {
   candle: {
@@ -36,34 +35,15 @@ const DEATHS = {
   },
 };
 
-const turned = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
-
 /**
- * how: 'candle' or 'list', from: where the thief stands: { x, z, yaw }. Returns { seconds, isOver, door, away, grin, isTalking, isTaken and back (the candle is the thief's): see opening.js,
- * eyes (a place for the thief, or null: they may look round), face: null, or { light: 0 to 1, near: metres, mouth, seconds, isDark }, step(dt) }.
- * step returns the cues that came, as [what, detail], and at her face ['face'] and ['bites'].
+ * how: 'candle' or 'list', from: where the thief stands: { x, z, yaw }. Returns what scene.js returns, with door, away and grin (see opening.js), and
+ * face: null, or { light: 0 to 1, near: metres, mouth, seconds }, and isDark. step returns the cues that came, and at her face ['face'] and ['bites'].
  */
-export function createDeath(how, { x, z, yaw }) {
+export function createDeath(how, from) {
   const { comes, cues, talks, tracks } = DEATHS[how];
   const all = [...cues, [comes, 'face'], [comes + FACE.bites, 'bites']];
-  const death = { step, isTaken: true, back: 1 };
-  moveTo(0);
-
-  function moveTo(second) {
-    const { door, away, grin, there, nearer, pitch } = valuesAt(tracks, second);
-    Object.assign(death, {
-      seconds: second, isOver: second >= comes + FACE.over, door, away, grin,
-      isTalking: talks.some(([from, to]) => second >= from && second < to),
-      eyes: there === undefined ? null : { x: x + (START.x - x) * there, z: z + (START.z + nearer - z) * there, yaw: turned(yaw, START.yaw + Math.PI, there), pitch },
-      face: second < comes ? null : { ...valuesAt(FACE_TRACKS, second - comes), seconds: second - comes, isDark: second >= comes + FACE.dark },
-    });
-  }
-
-  function step(dt) {
-    const before = death.seconds;
-    moveTo(before + dt);
-    return all.filter(([second]) => before < second && death.seconds >= second).map(([, ...happened]) => happened);
-  }
-
-  return death;
+  return createScene({ lasts: comes + FACE.over, cues: all, talks, tracks }, from, (second) => ({
+    face: second < comes ? null : { ...valuesAt(FACE_TRACKS, second - comes), seconds: second - comes },
+    isDark: second >= comes + FACE.dark,
+  }));
 }

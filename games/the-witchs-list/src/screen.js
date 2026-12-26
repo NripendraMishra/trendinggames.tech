@@ -4,8 +4,8 @@ import { WORDS } from './words.js';
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 
 /** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count), bag({ weight, worth, things }),
- * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over({ title, text }): the last card,
- * scene(isOn): one only looks on, so all that is for playing is hidden. */
+ * dark(isDark), say(text, speaker): 'witch', 'mistress' or nobody, add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over({ title, text, isDead }): the last card,
+ * scene(isOn, isAsked): one only looks on, so all that is for playing is hidden; isAsked: but now the witch wants an answer. */
 export function createScreen(onPlay) {
   const card = document.getElementById('card');
   const line = card.querySelector('p');
@@ -26,9 +26,9 @@ export function createScreen(onPlay) {
   list.append(...lines.map(([, line]) => line));
   card.addEventListener('click', () => isReady && onPlay());
 
-  function say(text, isWitch = false) {
+  function say(text, speaker = '') {
     said.textContent = text;
-    said.classList.toggle('is-witch', isWitch);
+    said.className = speaker && `is-${speaker}`;
     keepSaid();
   }
 
@@ -47,7 +47,7 @@ export function createScreen(onPlay) {
     },
     setPlaying(isPlaying) {
       card.hidden = isPlaying;
-      card.classList.remove('is-over');
+      card.classList.remove('is-over', 'is-dead');
       title.textContent = WORDS.title;
       if (!isPlaying) line.textContent = WORDS.goOn;
     },
@@ -67,10 +67,14 @@ export function createScreen(onPlay) {
     over(end) {
       card.hidden = false;
       card.classList.add('is-over');
+      card.classList.toggle('is-dead', end.isDead);
       title.textContent = end.title;
       line.replaceChildren(end.text, element('small', WORDS.again));
     },
-    scene: (isOn) => document.body.classList.toggle('is-scene', isOn),
+    scene(isOn, isAsked) {
+      document.body.classList.toggle('is-scene', isOn);
+      document.body.classList.toggle('is-asked', isAsked);
+    },
     hint: (text) => { if (hintLine.textContent !== text) hintLine.textContent = text; },
     bag({ weight, worth, things }) {
       const text = things.length ? WORDS.bag(weight, worth) : '';

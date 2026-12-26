@@ -9,17 +9,19 @@ const KEYS = {
   candle: ['KeyF'],
   throw: ['KeyG'],
   skip: ['KeyE'],
+  give: ['KeyE'],
 };
+const PRESSED = ['hand', 'candle', 'throw', 'skip', 'give']; // not held
 const TURN = 0.0021; // radians a pixel
 const LARGEST_MOVE = 250; // pixels: Chrome now and then reports one huge leap of a captured mouse
 const PITCH = 1.35; // radians, up and down
 
-/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), look(yaw, pitch) }. read tells one press of hand, candle, throw or skip once. */
+/** onChange(isOn): the player took the controls, or let them go. Returns { start(), read(), look(yaw, pitch) }. read tells one press of hand, candle, throw, skip or give once. */
 export function createInput(canvas, yaw, onChange) {
   const held = new Set();
   const look = { yaw, pitch: 0 };
   let isOn = false;
-  const pressed = new Set(); // hand, candle, throw and skip: kept until they are taken
+  const pressed = new Set(); // kept until they are taken
 
   function setOn(on) {
     isOn = on;
@@ -33,7 +35,7 @@ export function createInput(canvas, yaw, onChange) {
     if (!isOn || event.metaKey) return;
     if (Object.values(KEYS).flat().includes(event.code)) event.preventDefault(); // no page scroll
     held.add(event.code);
-    for (const action of ['hand', 'candle', 'throw', 'skip']) if (KEYS[action].includes(event.code) && !event.repeat) pressed.add(action);
+    for (const action of PRESSED) if (KEYS[action].includes(event.code) && !event.repeat) pressed.add(action);
   });
   addEventListener('keyup', ({ code }) => held.delete(code));
   addEventListener('blur', () => held.clear()); // a key let go in another window would stay held
@@ -48,7 +50,7 @@ export function createInput(canvas, yaw, onChange) {
 
   return {
     start: () => canvas.requestPointerLock()?.catch(() => {}), // just after Esc the browser refuses; the next click works
-    read: () => ({ ahead: isHeld('ahead') - isHeld('back'), aside: isHeld('right') - isHeld('left'), isRunning: isHeld('run'), hand: pressed.delete('hand'), candle: pressed.delete('candle'), throw: pressed.delete('throw'), skip: pressed.delete('skip'), ...look }),
+    read: () => ({ ahead: isHeld('ahead') - isHeld('back'), aside: isHeld('right') - isHeld('left'), isRunning: isHeld('run'), hand: pressed.delete('hand'), candle: pressed.delete('candle'), throw: pressed.delete('throw'), skip: pressed.delete('skip'), give: pressed.delete('give'), ...look }),
     look: (towards, up = 0) => Object.assign(look, { yaw: towards, pitch: up }),
   };
 }

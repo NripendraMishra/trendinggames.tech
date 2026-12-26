@@ -8,6 +8,7 @@ import { MAIN_DOOR } from './plan.js';
 import { createWitchFace } from './witch-face.js';
 
 const FIST = new Vector3(-0.15, 1.06, 0.56); // round the candle, see art/witch.py
+const PALM = new Vector3(-0.17, 1.082, 0.52); // of her open hand
 const NECK = new Vector3(0, 1.31, 0.12);
 const LIGHT = { from: new Vector3(-0.02, 0.06, 0.2), strength: 0.25 }; // from the flame towards who looks at her: right at the wick it would burn her face white. strength: beside the thief's 1
 const WALK = { step: 0.27, up: 0.016, roll: 0.035 }; // metres and radians
@@ -15,10 +16,13 @@ const BREATH = { seconds: 3.4, lean: 0.009 };
 const HEAD = { turn: 0.07, tilt: 0.045, seconds: 5.3, nod: 0.05 }; // radians
 const MOUTH = { least: 0.05, most: 0.3, soft: 16 }; // of her widest laugh, while she speaks
 
-/** letShine: see lights.js. Returns { figure, fire: { place, strength } and candle (the place of her fist) in the house, step(dt, scene, camera), face (see witch-face.js) }; scene: see opening.js and deaths.js, or null when she is not there. */
+/** letShine: see lights.js. Returns { figure, fire: { place, strength } and candle (the place of her fist) in the house, palm (a group in
+ * her open hand, z ahead of her), step(dt, scene, camera), face (see witch-face.js) }; scene: see opening.js, deaths.js and endings.js, or null when she is not there. */
 export async function createWitchView(letShine) {
   const { scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/witch.glb');
   model.traverse((part) => { part.castShadow = part.receiveShadow = part.isMesh === true; });
+  const [fist, openHand] = [model.getObjectByName('fist'), model.getObjectByName('palm')];
+  openHand.visible = false;
   const face = createWitchFace(model.clone());
   const head = new Group();
   head.position.copy(NECK);
@@ -34,7 +38,9 @@ export async function createWitchView(letShine) {
   const stick = createCandlestick(brass);
   stick.group.position.copy(FIST);
   const flame = createFlame();
-  model.add(head, stick.group);
+  const palm = new Group();
+  palm.position.copy(PALM);
+  model.add(head, stick.group, palm);
   const figure = new Group();
   figure.add(model, flame.mesh);
   const fire = { place: new Vector3(), strength: LIGHT.strength };
@@ -42,12 +48,13 @@ export async function createWitchView(letShine) {
   let [time, open] = [0, 0]; // open: her mouth
 
   function step(dt, scene, camera) {
-    figure.visible = scene !== null && scene.door > 0 && !scene.face; // else one would see her twice
+    figure.visible = scene !== null && scene.door > 0 && !scene.isAlone && !scene.face; // with her face one would see her twice
     if (!figure.visible) return;
     time += dt;
-    const { away, grin, isTalking, isTaken } = scene;
+    const { away, turn = 0, grin, isTalking, isTaken, holdsOut = false } = scene;
+    [fist.visible, openHand.visible] = [!holdsOut, holdsOut];
     figure.position.set(MAIN_DOOR.x, 0, MAIN_DOOR.z + away);
-    figure.rotation.y = Math.PI; // she looks into the house
+    figure.rotation.y = Math.PI + turn; // she looks into the house
     const foot = (away / WALK.step) * Math.PI;
     const breath = Math.sin((time * 2 * Math.PI) / BREATH.seconds);
     model.position.y = WALK.up * Math.abs(Math.sin(foot));
@@ -72,5 +79,5 @@ export async function createWitchView(letShine) {
 
   stick.shine(1);
   stick.ember(1);
-  return { figure, fire, candle, step, face };
+  return { figure, fire, candle, palm, step, face };
 }

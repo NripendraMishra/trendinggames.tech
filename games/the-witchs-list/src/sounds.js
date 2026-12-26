@@ -4,10 +4,10 @@ import { createHerSounds } from './her-sounds.js';
 const FILES = { door: 'door', house: 'old-house', night: 'night', dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream', laugh: 'witch-laugh' };
 const DOOR_FADES = 3.5; // metres after which a door is half as loud
 const HEAVIER = 0.7; // so much louder the feet are with a full bag
-const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5, slam: 2.2, laugh: 0.9, bite: 0.8 };
+const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5, slam: 2.2, laugh: 0.9, bite: 0.8, near: 0.45, passes: 0.8, burns: 0.9, takes: 0.75 };
 const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86 }; // from far away: how loud, beside right here; dull: hertz, far and here
 
-/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), mainDoor(), laugh({ near, side }), face(), bite(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let her = null;
@@ -112,6 +112,34 @@ export function createSounds() {
     hiss({ seconds: 0.5, pitch: 70, sharp: 0.7, loud: LOUD.slam, shape: (t) => (1 - t) ** 5 });
   }
 
+  /** The mistress stands right behind the thief. */
+  function near() {
+    if (!context) return;
+    play('breath', { loud: LOUD.near, side: 0.25, pitch: 0.92 });
+    play('heart', { loud: LOUD.near });
+  }
+
+  /** She glides past them, on the side without the candle, out of the house. */
+  function passes() {
+    play('dress', { loud: LOUD.passes, side: -0.45, pitch: 0.95 });
+  }
+
+  /** One of the four things goes up in the flame. */
+  function burns(id) {
+    if (!context) return;
+    hiss({ seconds: 0.9, pitch: 320, sharp: 0.5, loud: LOUD.burns, shape: (t) => Math.min(1, t * 8) * (1 - t) ** 2 });
+    hiss({ seconds: 1.1, pitch: 3600, sharp: 0.8, loud: LOUD.burns * 0.25, shape: (t) => (1 - t) * Math.random() ** 6 }); // it crackles
+    if (id === 'ring') ring([523, 787, 1174], 0.05, LOUD.metal * 1.5, 1.6);
+  }
+
+  /** The mistress takes the witch: two screams, and then nothing. */
+  function takes() {
+    if (!context) return;
+    play('scream', { loud: LOUD.takes, pitch: 0.62 });
+    play('scream', { loud: LOUD.takes * 0.6, pitch: 0.95 });
+    hiss({ seconds: 1.4, pitch: 180, sharp: 0.5, loud: LOUD.slam * 0.5, shape: (t) => Math.sin(Math.PI * t) ** 2 }); // a gust
+  }
+
   /** The leaves of the main door swing open. */
   function mainDoor() {
     if (!context) return;
@@ -191,5 +219,5 @@ export function createSounds() {
   /** what: a thing or a case of the chain (see finds.js), 'valuable', 'matches', 'sack', 'locked', 'unlocked' or 'whisper'. */
   const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
 
-  return { start, foot, throwing, landed, door, slam, mainDoor, laugh: (from) => { if (context) laugh(from); }, face, bite, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  return { start, foot, throwing, landed, door, slam, mainDoor, laugh: (from) => { if (context) laugh(from); }, face, bite, near, passes, burns, takes, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

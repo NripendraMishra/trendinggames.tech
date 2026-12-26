@@ -1,4 +1,6 @@
 // Every word the player reads. The other languages come with step 9.
+const bagAtTheEnd = (worth) => (worth ? `Your bag is worth ${worth}.` : 'Your bag is empty.');
+
 export const WORDS = {
   title: 'The Witch’s List',
   loading: 'Opening the house…',
@@ -31,7 +33,8 @@ export const WORDS = {
     mistress: { title: 'She keeps you', text: () => 'Three times she caught you. You will not leave this house again, and neither will your bag.' },
     candle: { title: 'The candle is gone', text: () => 'It burned down before you were out. The witch came for you, as she had said.' },
     list: { title: 'Not all four', text: (wanted) => `You went out to the witch ${['with nothing for her', 'with one thing of four', 'with two things of four', 'with three things of four'][wanted]}. Nobody has seen you since.` },
-    out: { title: 'You are out', text: (wanted, worth) => `You have all four things${worth ? `, and a bag worth ${worth}` : ', but an empty bag'}. What the witch does with you now, comes in the next step.` },
+    gave: { title: 'You live', text: (wanted, worth) => `The mistress of the house belongs to the witch now, and follows her wherever she goes. ${bagAtTheEnd(worth)}` },
+    burned: { title: 'She is free', text: (wanted, worth) => `Diary, comb, doll and ring are ashes. The mistress has gone in peace, and the witch has gone with her. ${bagAtTheEnd(worth)}` },
   },
   list: { diary: 'her diary', comb: 'her comb', doll: 'her daughter’s doll', ring: 'her ring' },
   took: {
@@ -66,6 +69,23 @@ export const WORDS = {
       '“Then I take you instead.”',
     ],
   },
+  // With all four things, see endings.js: who says it, and what. The mistress speaks only here.
+  bargain: {
+    welcome: ['witch', '“All four. I knew you were a good thief.”'],
+    wants: ['witch', '“Give them to me, and my sister must obey me. For ever.”'],
+    begs: ['mistress', '“Burn them. Let me go.”'],
+    forbids: ['witch', '“Do not listen to her!”'],
+    mine: ['witch', '“Good. Now she belongs to me.”'],
+    come: ['witch', '“Come, sister.”'],
+    keep: ['witch', '“Keep the candle, thief.”'],
+    what: ['witch', '“What are you doing?”'],
+    no: ['witch', '“No! Not into the flame!”'],
+    sister: ['witch', '“Sister… no…”'],
+    go: ['mistress', '“Go home, thief.”'],
+  },
+  giveThem: 'E – give them to the witch',
+  burnThem: 'F – burn them in the candle',
+  strikeFirst: 'F – strike a match, to burn them',
   begunShort: '“The library first. Its key is in the tall clock, in the sitting room.”',
   begun: '“Bring me her diary, her comb, her daughter’s doll and her ring. The key of the library is in the tall clock, in the sitting room.”',
   // What the thief sees or reads on what they find; what the locks say without a key.
