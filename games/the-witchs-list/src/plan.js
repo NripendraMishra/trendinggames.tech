@@ -103,20 +103,21 @@ export const ROOMS = [
 
 // x, z: the middle of the doorway. across: the way one walks through it. hinge: -1 at its west or north end, 1 at the other one.
 // lock: locked until the thief has the key of that name; the two doors of the library have the same.
+// creak: 'old' or 'heavy', if it does not sound like the others.
 export const DOORS = [
   { id: 'hall-sitting', rooms: ['hall', 'sitting-room'], x: 6.5, z: 11.6, across: 'x', hinge: 1 },
   { id: 'sitting-dining', rooms: ['sitting-room', 'dining'], x: 11.5, z: 7.1, across: 'z', hinge: -1 },
-  { id: 'dining-kitchen', rooms: ['dining', 'kitchen'], x: 6.5, z: 2.2, across: 'x', hinge: -1 },
+  { id: 'dining-kitchen', rooms: ['dining', 'kitchen'], x: 6.5, z: 2.2, across: 'x', hinge: -1, creak: 'old' },
   { id: 'kitchen-hall', rooms: ['kitchen', 'hall'], x: 1.6, z: 7.1, across: 'z', hinge: 1 },
   { id: 'sitting-library', rooms: ['sitting-room', 'library'], x: 13.3, z: 9.7, across: 'x', hinge: 1, lock: 'library' },
   { id: 'dining-library', rooms: ['dining', 'library'], x: 13.3, z: 4.65, across: 'x', hinge: -1, lock: 'library' },
-  { id: 'kitchen-store', rooms: ['kitchen', 'store'], x: -0.1, z: 5.5, across: 'x', hinge: -1 },
-  { id: 'store-stairs', rooms: ['store', 'cellar-stairs'], x: -3.15, z: 2.3, across: 'z', hinge: -1, lock: 'cellar' },
+  { id: 'kitchen-store', rooms: ['kitchen', 'store'], x: -0.1, z: 5.5, across: 'x', hinge: -1, creak: 'old' },
+  { id: 'store-stairs', rooms: ['store', 'cellar-stairs'], x: -3.15, z: 2.3, across: 'z', hinge: -1, lock: 'cellar', creak: 'heavy' },
   { id: 'gallery-study', rooms: ['gallery', 'study'], x: -3, z: 13.3, across: 'z', hinge: 1, floor: UP },
   { id: 'gallery-bedroom', rooms: ['gallery', 'bedroom'], x: -8, z: 13.3, across: 'z', hinge: -1, floor: UP },
-  { id: 'bedroom-study', rooms: ['bedroom', 'study'], x: -6.5, z: 9.6, across: 'x', hinge: -1, floor: UP },
-  { id: 'gallery-child', rooms: ['gallery', 'childs-room'], x: -4.6, z: 16.1, across: 'z', hinge: -1, floor: UP },
-  { id: 'gallery-attic', rooms: ['gallery', 'attic-stairs'], x: -8.55, z: 16.1, across: 'z', hinge: -1, floor: UP, lock: 'attic' },
+  { id: 'bedroom-study', rooms: ['bedroom', 'study'], x: -6.5, z: 9.6, across: 'x', hinge: -1, floor: UP, creak: 'old' },
+  { id: 'gallery-child', rooms: ['gallery', 'childs-room'], x: -4.6, z: 16.1, across: 'z', hinge: -1, floor: UP, creak: 'old' },
+  { id: 'gallery-attic', rooms: ['gallery', 'attic-stairs'], x: -8.55, z: 16.1, across: 'z', hinge: -1, floor: UP, lock: 'attic', creak: 'heavy' },
 ];
 /** Doorways that never had a door. */
 export const ARCHES = [

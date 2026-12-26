@@ -19,7 +19,7 @@ export const DINING = [
   { prop: 'dining/candlestick', x: 0.03, y: ON_CLOTH, z: TABLE_Z + 0.45, size: 1.4 },
   { prop: 'dining/sideboard', x: 2.93, z: -0.55, turn: -90 },
   { prop: 'sitting-room/console', x: 0, z: -3.2 },
-  { prop: 'sitting-room/mantel_clock', x: 0, y: 0.949, z: -3.2, size: 1.25 },
+  { prop: 'sitting-room/mantel_clock', x: 0, y: 0.949, z: -3.2, size: 1.25, ticks: 'small-clock' },
   { prop: 'kitchen/brass_pot', x: -0.5, y: 0.949, z: -3.2, size: 0.9 },
   { prop: 'sitting-room/painting_tall', x: -3.27, y: 2.0, z: 1.1, turn: 90, size: 1.3 },
   { prop: 'sitting-room/painting_wide', x: -0.9, y: 2.0, z: 3.48, turn: 180, size: 1.8 },

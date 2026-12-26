@@ -1,6 +1,7 @@
 // What stands in the hall. prop: its set and name in public/models (<set>-props.glb). x, z: from the middle of the room, to the
 // east and to the south; y: height, metres. turn: degrees, 0 looks south, 90 east, 180 north, -90 west. tip: degrees, before that, to its left side. size: 1 as it is.
 // isLow: not in the way although it stands on the floor. hides: one can hide 'inside' it, 'under' it, or 'underBed'; opens: on which side (as turn), if not its front.
+// ticks: the sound that always comes from it, see ambience.js.
 // Of the chain of clues (see chain.js): find: the name under which the thief takes it. case: the name of something one opens; moves: how, { z: metres to the
 // front } or { turn: degrees }. within: the case that it lies in, and moves with. isExit: the way out.
 const ON_TABLE = 0.761;

@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: step 6 is done; 6C (result) is passed.** Next is step 7 (sounds): show its plan and wait for the owner's yes.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) is built and waits for the owner's test, above all by ear; it is not committed.** After it 7B (voices): tell the exact cost and what is left, and wait for a yes, before the samples and again before the full run.
 
 ## 1. Where we are
 
@@ -27,8 +27,10 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 5C | two endings | passed, 6738382 |
 | 6A | save | passed, 3f906dc |
 | 6B | menu and pause | passed, 941109b |
-| 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2" | passed |
-| 7 | sounds | |
+| 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2" | passed, 2ee9cee |
+| **7A** | **sounds of the house, steps by floor, doors, things, noises far away** | **built, waits for the test** |
+| 7B | voices of the witch and the mistress: 34 lines, 1,497 letters in English, ElevenLabs, only after a yes to the cost; else text only | |
+| 7C | menu, hunt, deaths, endings; loudness of all | |
 | 8 | fear and difficulty, checked with bots | |
 | 9 | name and languages | |
 | 10 | phone | |
@@ -43,8 +45,8 @@ These parts are only stand-ins:
 
 | Now | Comes with |
 |---|---|
-| The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7 |
-| Sounds: from She Moves in the Dark, or made by code | 7 |
+| The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7B |
+| Sounds of the hunt, the deaths and the endings: from She Moves in the Dark, or made by code; the menu is silent | 7C |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
 ## 3. How the code is laid out
@@ -130,7 +132,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # eighteen checks: rules and bots. check-escape is the slow one
+npm run check                          # twenty checks: rules and bots. check-escape is the slow one
 npx vite build --outDir <temporary folder>
 ```
 
@@ -196,6 +198,16 @@ node art/measure_props.mjs
 
 - Only who gets out has a score: the worth of the bag. The dead read what their bag was worth and that it is lost.
 - The third time she catches the thief, the bag stays with them (before, it was dropped as after the first and second time), so that the last card can tell what was in it.
+
+**7A, built:** `art/sounds.py` makes the files, all equally loud, out of three folders of raw recordings (`~/Downloads/witchs-list-sounds`): Kenney's RPG sounds and Fantozzi's footsteps, both CC0, and raw ones of She Moves in the Dark, which must stay out of the repository.
+
+- Rules: `src/hearing.js` lets a sound go through the house from door to door, and come out of the last doorway; a shut door counts as 4 m more. So one can follow the tall clock to the first key. `src/distances.js` is shared with `nearby.js`. `src/floors.js`: wood, stone, carpet. `src/ambience.js`: what always sounds, and where (things with `ticks`, the drip into the bucket in the cellar, the wind in the attic). `src/unease.js`: a noise a few rooms away every 35 to 85 s, never while the mistress is nearer than 10 m or hunts, and never one like hers.
+- What plays them: `src/studio.js` (recording, hiss, ring, and the echo, stronger in rooms with a stone floor), `src/foley.js` (feet, doors, things), `src/place-sounds.js` (the house), `src/her-sounds.js`, `src/sounds.js` (puts it together; candle and witch).
+- `night.step()` also tells `fellShut`: a door is heard when it is pushed and when it has closed. `creak` in `plan.js`: 'old' or 'heavy' doors.
+- The floor changes only what one hears: she hears a step on a carpet as far as one on wood. Whether a carpet should be safer is a question for step 8.
+- `~/Downloads/witchs-list-tools/hear.mjs <folder> [part of a name]` plays every sound into a wav file and tells how loud it is; the list is in `hear-calls.mjs`. `play-sounds.mjs` walks through the house and measures what the loudspeaker gets.
+
+**Checked for 7A:** all twenty checks (new: check-hearing), the build, and play-sounds, play-bag, play-opening, play-death list run, play-ending burned run, play-save, play-after, play-menu, play-worse, play-again, without errors; play-chain up to the upper floor (then Edge falls to 1 frame a second, as before). How it sounds to an ear: only the owner can tell.
 
 **Checked for 6C:** all nineteen checks, the build, play-result at 1366x650 and 1024x520, play-ending gave run, play-death candle run, play-menu, play-bag, play-again, play-save, without errors.
 

@@ -39,7 +39,7 @@ const DEADLY = ['mistress', 'candle', 'list']; // ends
  * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), resume(state): goes on with a night that was kept, step(dt, controls) }.
  * state: { has, opened, unlocked (names of locks), candle: { secondsLeft, matches }, times, lying, bag }, all of it plain.
  * The score is the worth of the bag of whoever gets out.
- * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door), 'hide' (nook, on the way in or out), 'candle' (see
+ * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door, just pushed), 'fellShut' (door), 'hide' (nook, on the way in or out), 'candle' (see
  * there), 'line', 'taken', 'slam' (see opening.js), 'begun' (did they hear the opening to its end?), 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have: the warning),
  * 'dying' (how), 'bargain', 'asked' (now they may answer), what deaths.js and endings.js tell but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
  * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'resumed' (id of what is next), 'keep' (state: from here one can go on another day), 'forget' (there is nothing to go on with any more), 'over'.
@@ -151,7 +151,11 @@ export function createNight(wishes = {}, random = Math.random) {
     const solids = [...walls, ...doors.map((door) => door.leaf())];
     if (hiding.nook) stayHidden(dt, controls);
     else walk(dt, controls, solids);
-    for (const door of doors) door.step(dt, [{ x: thief.x, z: thief.z, radius: RADIUS }, { x: mistress.x, z: mistress.z, radius: HER_RADIUS - 0.04 }]);
+    const bodies = [{ x: thief.x, z: thief.z, radius: RADIUS }, { x: mistress.x, z: mistress.z, radius: HER_RADIUS - 0.04 }];
+    for (const door of doors.filter(({ isMoving }) => isMoving)) {
+      door.step(dt, bodies);
+      if (door.isShut) tell('fellShut', door);
+    }
     night.room = roomAt(thief.x, thief.z, night.room);
     lookFor();
     if (controls.hand && night.lying.includes(night.find)) take(night.find);

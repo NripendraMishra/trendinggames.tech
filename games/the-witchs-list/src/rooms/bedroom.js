@@ -10,7 +10,7 @@ export const BEDROOM = [
   { prop: 'bedroom/nightstand', x: BED.x - 1.1, z: -2.56 },
   { prop: 'bedroom/lantern', x: BED.x - 1.1, y: ON_NIGHTSTAND, z: -2.56, size: 1.2 },
   { prop: 'bedroom/nightstand', x: BED.x + 1.1, z: -2.56 },
-  { prop: 'bedroom/alarm_clock', x: BED.x + 1.05, y: ON_NIGHTSTAND, z: -2.5, turn: -12, size: 1.3 },
+  { prop: 'bedroom/alarm_clock', x: BED.x + 1.05, y: ON_NIGHTSTAND, z: -2.5, turn: -12, size: 1.3, ticks: 'small-clock' },
   { prop: 'bedroom/palace', x: BED.x, y: 2.15, z: -2.78, size: 1.2 },
   { prop: 'bedroom/wardrobe', x: 2.32, z: 0.85, turn: -90, hides: 'inside' },
   { prop: 'bedroom/suitcases', x: 2.35, y: ON_WARDROBE, z: 0.85, turn: -90, size: 0.72 },

@@ -1,10 +1,13 @@
 // Puts the game together: the house, the thief, and what the player does.
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
+import { createAmbience } from './ambience.js';
 import { createCards } from './cards.js';
 import { WANTED } from './chain.js';
 import { createEyes } from './eyes.js';
 import { createFindsView } from './finds-view.js';
+import { isStone, underfoot } from './floors.js';
 import { createGiftsView } from './gifts-view.js';
+import { hearingOf } from './hearing.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
@@ -28,6 +31,7 @@ import { gapAround, shareOfWay } from './solids.js';
 import { createSounds } from './sounds.js';
 import { createThings } from './things.js';
 import { createTurns } from './turns.js';
+import { createUnease } from './unease.js';
 import { EYES } from './walker.js';
 import { createWitchView } from './witch-view.js';
 import { WORDS } from './words.js';
@@ -64,6 +68,8 @@ const { opening, doors, walls, thief, candle, chain, mistress, hiding, bag } = n
 const eyes = createEyes();
 const lights = createLights(renderer, scene);
 const sounds = createSounds();
+const ambience = createAmbience();
+const unease = createUnease();
 const input = createInput(canvas, START.yaw, setPlaying);
 const settings = createSettings(() => localStorage);
 const settingsBar = createSettingsBar(settings, { onChange: applySettings, onSettled: (name) => { if (name === 'sound') sounds.sample(); } });
@@ -213,6 +219,7 @@ function play(dt) {
   screen.scene(night.scene !== null, night.isAsked);
   if (night.phase === 'opening') screen.hint(WORDS.skip);
   if (night.phase === 'bargain' || night.phase === 'ending') screen.hint(night.isAsked ? answers() : '');
+  listen(dt);
   if (night.phase !== 'free') return;
   if (hiding.nook) input.look(thief.yaw, thief.pitch); // in there one cannot look all round
   const { x, z, speed, mood } = mistress;
@@ -222,13 +229,25 @@ function play(dt) {
   screen.hint(hint());
 }
 
+/** The house round the thief: it is always heard, but it stirs only while they are free to be afraid of it. */
+function listen(dt) {
+  ambience.step(dt, thief, doors);
+  sounds.around(ambience.heard, { hasWindows: night.room.windows.length > 0, isBare: isStone(night.room) });
+  if (night.phase !== 'free') return;
+  const noise = unease.step(dt, thief, doors, distanceToHer(), mistress.mood === 'hunts' || mistress.mood === 'startled');
+  if (noise) sounds.noise(noise);
+}
+
+const floorHere = ({ x, z } = thief) => underfoot(x, z, roomAt(x, z, night.room));
+
 const HAPPENS = {
-  foot: (isRunning) => sounds.foot(isRunning, bag.fullness),
-  door: (door) => sounds.door(door.plan, thief),
+  foot: (isRunning) => sounds.foot(isRunning, bag.fullness, floorHere()),
+  door: (door) => sounds.door(door, hearingOf(door.plan, thief, doors)),
+  fellShut: (door) => sounds.fellShut(door, hearingOf(door.plan, thief, doors)),
   hide: ({ kind }) => sounds.nook(kind),
   candle: sounds.candle,
   line: (which) => screen.say(WORDS.opening[which], 'witch'),
-  taken: () => sounds.find('valuable'),
+  taken: () => sounds.took({ what: 'candlestick' }),
   slam: sounds.slam,
   dying: fallSilent,
   bargain() {
@@ -278,11 +297,11 @@ const HAPPENS = {
   },
   took(thing) {
     held.showFound(loot.modelOf(thing));
-    sounds.find(thing.kind);
+    sounds.took(thing);
     screen.say(WORDS.took[thing.what]);
   },
   threw: () => sounds.throwing(),
-  landed: (thing) => sounds.landed(VALUABLES[thing.what].size, Math.hypot(thing.x - thief.x, thing.z - thief.z)),
+  landed: (thing) => sounds.landed(thing, VALUABLES[thing.what].size, hearingOf(thing, thief, doors), floorHere(thing)),
   locked(lock) {
     sounds.find('locked');
     screen.say(WORDS.lockedOut[lock]);

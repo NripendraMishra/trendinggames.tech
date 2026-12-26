@@ -5,7 +5,7 @@ const ON_CABINET = 2.007;
 const CLOCK = { x: -2.55, z: -3.16 };
 
 export const SITTING_ROOM = [
-  { prop: 'chain/clock', ...CLOCK },
+  { prop: 'chain/clock', ...CLOCK, ticks: 'tall-clock' },
   { prop: 'chain/clock_door', x: CLOCK.x + 0.178, z: CLOCK.z + 0.112, case: 'clock', moves: { turn: 115 } },
   { prop: 'chain/key', x: CLOCK.x - 0.085, y: 1.166, z: CLOCK.z - 0.03, turn: -90, tip: -90, find: 'library-key', within: 'clock' },
   { prop: 'sitting-room/console', x: -0.75, z: -3.08 },

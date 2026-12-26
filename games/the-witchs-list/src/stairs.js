@@ -1,6 +1,7 @@
 // A flight of stairs between two walls: a landing, steps, a landing, and a ceiling that follows them down.
 import { BufferGeometry, Float32BufferAttribute, MathUtils, PlaneGeometry } from 'three';
 import { boxes, flats } from './boxes.js';
+import { RUNNER } from './floors.js';
 import { WALL } from './plan.js';
 import { doorwaysOf, meshesOf, scaled, SIDES, wallPieces } from './shell.js';
 import { middleOf } from './solids.js';
@@ -8,7 +9,7 @@ import { middleOf } from './solids.js';
 const RISE = 0.2; // metres a step, about
 const THICK = 0.4; // of a step, so that nobody looks under it
 const FLOOR = 2; // metres in one picture
-const CARPET = { wide: 0.8, long: 2.1, over: 0.012 }; // metres; long: of one picture, over: the steps
+const CARPET = { wide: RUNNER, long: 2.1, over: 0.012 }; // metres; long: of one picture, over: the steps
 const RAIL = { height: 0.92, out: 0.05, wide: 0.05, thick: 0.065 };
 
 /** A strip of cloth over the steps. path: [y, z] from its top to its foot. */
