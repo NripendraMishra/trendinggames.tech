@@ -16,7 +16,6 @@ export function createScreen() {
   bagLine.append(element('div', ''));
   const savedLine = document.getElementById('saved');
   let silence = 0;
-  savedLine.textContent = WORDS.saved;
 
   function say(text, speaker = '') {
     said.textContent = text;
@@ -32,6 +31,7 @@ export function createScreen() {
 
   return {
     saved() {
+      savedLine.textContent = WORDS.saved;
       savedLine.getAnimations().forEach((one) => one.cancel());
       savedLine.animate([{ opacity: 0 }, { opacity: 0.85, offset: 0.1 }, { opacity: 0.85, offset: 0.7 }, { opacity: 0 }], SAVED);
     },
@@ -54,9 +54,10 @@ export function createScreen() {
       bagLine.replaceChildren(element('div', text), ...(text ? [element('small', WORDS.throwAway)] : []));
     },
     matches(count) {
-      if (box.childElementCount === count) return;
+      const told = `${WORDS.matches}: ${count}`;
+      if (box.getAttribute('aria-label') === told) return;
       box.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));
-      box.setAttribute('aria-label', `${WORDS.matches}: ${count}`);
+      box.setAttribute('aria-label', told);
     },
   };
 }

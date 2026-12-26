@@ -263,15 +263,15 @@ def skull_lying():
     return skull
 
 
-def writing():
-    """By a child on the wallpaper. The origin is the middle of its back."""
+def writing(language):
+    """By a child on the wallpaper, see pictures.py. The origin is the middle of its back."""
     chalk, x, z = material("writing", rough=1), .62, .31
     image = chalk.node_tree.nodes.new('ShaderNodeTexImage')
-    image.image = bpy.data.images.load(picture("writing"))
+    image.image = bpy.data.images.load(picture("writing_" + language))
     shader = next(n for n in chalk.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     chalk.node_tree.links.new(image.outputs['Color'], shader.inputs['Base Color'])
     chalk.node_tree.links.new(image.outputs['Alpha'], shader.inputs['Alpha'])
-    quads("writing", [[(-x, -.004, -z), (x, -.004, -z), (x, -.004, z), (-x, -.004, z)]], chalk, lambda p: ((p[0] + x) / 2 / x, (p[2] + z) / 2 / z))
+    quads(language, [[(-x, -.004, -z), (x, -.004, -z), (x, -.004, z), (-x, -.004, z)]], chalk, lambda p: ((p[0] + x) / 2 / x, (p[2] + z) / 2 / z))
 
 
-MADE = {"chain": [key, diary, comb, ring, doll, clock, coffin, writing]}
+MADE = {"chain": [key, diary, comb, ring, doll, clock, coffin], "writing": [lambda name=name: writing(name) for name in ("english", "hinglish", "spanish")]}

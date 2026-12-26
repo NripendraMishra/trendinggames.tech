@@ -1,13 +1,13 @@
 # The Witch's List: handover (2026-12-26)
 
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
-This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
+This file holds what is built, how to work on it, and what is still open. The name "The Witch's List" was checked on the web and kept by the owner (2026-12-27): no game or film of that name found, only a series of novels by Andrew Cairns.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Next: step 9 (name and languages), plan first. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Next: step 10 (phone), its plan has to be passed first. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (23 commits) and not live. Cost so far: 1,742 credits, all for the voices.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (24 commits) and not live. Cost so far: 1,742 credits, all for the voices.
 
 | Step | What | State |
 |---|---|---|
@@ -34,8 +34,8 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 8A | bots play whole nights against her; the game is unchanged | passed, 5f9d7c6 |
 | 8B | difficulty: milder before the thefts, a full bag louder, carpets quieter | passed, aef7884 |
 | 8C | fear: she rests after much of it; small scares in the calm | passed |
-| 9 | name and languages | |
-| 10 | phone | |
+| 9 | name (checked, kept) and languages: English, Hinglish, Spanish | passed |
+| **10** | **phone** | **next, plan first** |
 | 11 | the page on the site | |
 | 12 | live, only when the owner says so | |
 
@@ -48,7 +48,6 @@ These parts are only stand-ins:
 | Now | Comes with |
 |---|---|
 | The witch's laugh is a girl's from Pixabay, made old by `art/witch_laugh.py`, not of the voice that speaks. The owner passed 7B without minding it | only if the owner asks (costs credits) |
-| English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
 ## 3. How the code is laid out
 
@@ -148,6 +147,15 @@ After a catch she leaves the thief alone for 30 s, less with every theft (see 5b
 
 Out after 8C (rests and scares, chance about 6 in 100): careful 53% (47 before), expert 90% (87), newcomer 0 of 40; newcomers are first caught after 3.4 min (2.9).
 
+## 5c. Step 9: languages
+
+- `src/words/english.js`, `hinglish.js`, `spanish.js`: the same places in the same order; `src/words.js` exports `WORDS`, which `setWords(name)` changes for everybody who imports it. What is on the screen already must be written again: `speakAsChosen()` and the bar's `onChange` in `src/main.js`.
+- English for everybody at first (owner). The choice is kept (`the-witchs-list:language`, `src/language.js`). The three buttons (`src/language-bar.js`) stand on the menu only, not on the pause, and not while the house opens.
+- The witch says "tu" to the thief in Hinglish, everybody else "tum". The Spanish is Latin American, ours, and no Spaniard has read it yet.
+- The writing on the child's wall hangs there three times, `writing/<language>`; `src/writing-view.js` shows the one that is read now. A new language needs: a file in `src/words/`, a `writing(...)` line in `art/pictures.py`, its name in `art/made_chain.py` (set `writing`) and in `src/rooms/childs-room.js`.
+- `checks/check-words.mjs`: every word in every language, none left in English, the choice, the wall. The checks of the opening, the deaths and the endings test the time for reading in every language.
+- `~/Downloads/witchs-list-tools/play-words.mjs <language>`: all cards, the wall, the next visit; pictures `shots/w-*.jpg`.
+
 ## 5a. Step 5: the witch
 
 **5A, built:** every night begins with a scene of 21 s in the open main door: she comes nearer, the thief takes her candle, she says four lines, the door falls shut, the eyes turn to the hall. E skips it (a click does not); who skips gets the whole list in one line.
@@ -181,7 +189,7 @@ Out after 8C (rests and scares, chance about 6 in 100): careful 53% (47 before),
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # twenty-three checks: rules and bots. check-hiding and check-mistress take 3 to 4 minutes each, so run them side by side
+npm run check                          # twenty-four checks: rules and bots. check-hiding and check-mistress take 3 to 4 minutes each, so run them side by side
 npx vite build --outDir <temporary folder>
 ```
 

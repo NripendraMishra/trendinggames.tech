@@ -3,7 +3,7 @@
 import { FACE } from '../src/deaths.js';
 import { createNight, TIMES } from '../src/night.js';
 import { roomOf, START } from '../src/plan.js';
-import { WORDS } from '../src/words.js';
+import { LANGUAGES, WORDS } from '../src/words.js';
 import { DT, findOf, goTo, placesFor, quiet, use } from './guide.mjs';
 import { fromLeaves } from './leaves.mjs';
 import { apart, dice, STILL, towards } from './wanderer.mjs';
@@ -34,10 +34,10 @@ function watchEnd(night, controls = {}) {
 }
 const names = (story) => story.map(([, what, detail]) => (what === 'candle' ? detail : what)).join(' ');
 
-/** Which of her lines there is too little time for: until the next one, or her face. */
+/** Which of her lines there is too little time for, in any language: until the next one, or her face. */
 function hurried(story, how, wanted) {
   const heard = story.filter(([, what]) => what === 'threat' || what === 'face');
-  return WORDS.threats[how].filter((line, i) => (Array.isArray(line) ? line[wanted] : line).length / READING > heard[i + 1][0] - heard[i][0]);
+  return Object.values(LANGUAGES).flatMap(({ threats }) => threats[how].map((line) => (Array.isArray(line) ? line[wanted] : line)).filter((line, i) => line.length / READING > heard[i + 1][0] - heard[i][0]));
 }
 
 // 1. The candle.

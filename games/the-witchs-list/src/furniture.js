@@ -5,7 +5,7 @@ import { middleOf } from './solids.js';
 const SMALL = 0.13; // metres: a thing this small throws no shadow that anyone would miss
 
 /** models: Map of a prop ("kitchen/table") to its model, see things.js. Returns a group in its place in the house; in its userData.named are
- * the things that one can take or open, by their names, and the main door as 'exit'; each knows in its own userData where it was put: { at, turn }. */
+ * the things that one can take or open, by their names, the main door as 'exit', and what is written in a language by that; each knows in its own userData where it was put: { at, turn }. */
 export function furnish(room, models) {
   const furniture = new Group();
   furniture.position.set(middleOf(room.x), 0, middleOf(room.z));
@@ -18,7 +18,7 @@ export function furnish(room, models) {
     thing.traverse((part) => {
       if (part.isMesh) part.castShadow &&= part.geometry.boundingSphere.radius * size > SMALL;
     });
-    const name = more.find ?? more.case ?? (more.isExit && 'exit');
+    const name = more.find ?? more.case ?? more.language ?? (more.isExit && 'exit');
     if (name) named.set(name, thing);
     thing.userData = { at: thing.position.clone(), turn: thing.rotation.y };
     furniture.add(thing);

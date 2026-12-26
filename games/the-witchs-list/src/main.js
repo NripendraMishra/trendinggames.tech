@@ -11,6 +11,8 @@ import { hearingOf } from './hearing.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
+import { createLanguage } from './language.js';
+import { createLanguageBar } from './language-bar.js';
 import { createLights, likeInTheHouse } from './lights.js';
 import { createLootView } from './loot-view.js';
 import { VALUABLES } from './loot.js';
@@ -35,8 +37,9 @@ import { createTurns } from './turns.js';
 import { createUnease } from './unease.js';
 import { EYES } from './walker.js';
 import { createWitchView } from './witch-view.js';
-import { WORDS } from './words.js';
+import { LANGUAGES, setWords, WORDS } from './words.js';
 import { createWorkshop } from './workshop.js';
+import { createWritingView } from './writing-view.js';
 
 const LONGEST_STEP = 0.05; // seconds: a tab that slept goes on where it was
 const FRAMES_TO_TIME = 4;
@@ -76,8 +79,15 @@ const unease = createUnease();
 const tension = createTension();
 const input = createInput(canvas, START.yaw, setPlaying);
 const settings = createSettings(() => localStorage);
+const language = createLanguage(() => localStorage, Object.keys(LANGUAGES));
+speakAsChosen();
 const settingsBar = createSettingsBar(settings, { onChange: applySettings, onSettled: (name) => { if (name === 'sound') sounds.sample(); } });
-const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, settingsBar });
+const languageBar = createLanguageBar(language, () => {
+  speakAsChosen();
+  settingsBar.write();
+  cards.write();
+});
+const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, settingsBar: settingsBar.bar, languageBar });
 const screen = createScreen();
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
@@ -91,6 +101,11 @@ const kept = save.kept();
 if (kept) night.resume(kept);
 hasBegun = kept !== null;
 applySettings();
+
+function speakAsChosen() {
+  setWords(language.name);
+  document.documentElement.lang = WORDS.code;
+}
 
 /** Nothing is lost before the player really has the controls. */
 function start(anew) {
@@ -157,6 +172,7 @@ const [held, her, witch, nook, loot] = await Promise.all([createHeldView(candle,
 const gifts = createGiftsView(things);
 scene.add(house.group, her.figure, witch.figure, nook.group, loot.group, gifts.group);
 const findsView = createFindsView(night.finds, chain, house);
+const writingView = createWritingView(house, language);
 warmUp();
 quality.settle(secondsAFrame);
 cards.menu();
@@ -447,6 +463,7 @@ function draw(dt, body = thief, place = night.room) {
   house.show(seen);
   house.openMainDoor(dt, shown?.door ?? 0);
   findsView.step();
+  writingView.step();
   loot.step(dt, night, eyes.camera.position, candle.isLit ? fire.strength : 0, (id) => seen.has(id) && house.isReady(id));
   renderer.render(scene, eyes.camera);
   if (face) {

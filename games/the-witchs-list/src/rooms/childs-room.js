@@ -11,6 +11,6 @@ export const CHILDS_ROOM = [
   { prop: 'study/side_bookcase', x: -1.45, z: -2.2 },
   { prop: 'bedroom/elephant', x: 2.15, y: 0.96, z: 0.35, turn: -60, size: 1.7 },
   { prop: 'kitchen/stool', x: 2.05, z: 1.95, turn: 20, size: 0.8 },
-  { prop: 'chain/writing', x: 2.35, y: 1.42, z: -1.0, turn: -90, size: 1.05 },
+  ...['english', 'hinglish', 'spanish'].map((language) => ({ prop: `writing/${language}`, language, x: 2.35, y: 1.42, z: -1.0, turn: -90, size: 1.05 })), // see writing-view.js
   { prop: 'bedroom/cat', x: -2.05, z: 2.1, turn: 140 },
 ];

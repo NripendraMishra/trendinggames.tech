@@ -185,7 +185,7 @@ def cobweb(size=512):
     save("cobweb", Image.fromarray((np.dstack([np.full((size, size, 3), .8), alpha]) * 255).astype(np.uint8)), 80)
 
 
-def writing(lines, size=(1024, 512)):
+def writing(language, lines, size=(1024, 512)):
     """What the child wrote on her wall with charcoal, line by line."""
     chance, big = random.Random(5), (size[0] * 2, size[1] * 2)
     page = Image.new("L", big, 0)
@@ -208,7 +208,7 @@ def writing(lines, size=(1024, 512)):
     a[[0, -1], :] = a[:, [0, -1]] = 0
     colour = np.empty((size[1], size[0], 3))
     colour[:] = (.05, .035, .035)
-    save("writing", Image.fromarray((np.dstack([colour, a]) * 255).astype(np.uint8)), 80)
+    save("writing_" + language, Image.fromarray((np.dstack([colour, a]) * 255).astype(np.uint8)), 80)
 
 
 surfaces(sys.argv[1])
@@ -218,5 +218,7 @@ runner()
 drawings()
 sacking()
 cobweb()
-writing(["MY DOLL IS", "LOCKED UP ABOVE", "THE KEY IS IN", "FATHER'S DESK"])
+writing("english", ["MY DOLL IS", "LOCKED UP ABOVE", "THE KEY IS IN", "FATHER'S DESK"])
+writing("hinglish", ["MERI GUDIYA", "OOPAR BAND HAI", "CHAABI PAPA KI", "MEZ MEIN HAI"])
+writing("spanish", ["MI MUÑECA ESTÁ", "ENCERRADA ARRIBA", "LA LLAVE ESTÁ EN", "LA MESA DE PAPÁ"])
 print({name: os.path.getsize(os.path.join(OUT, name)) >> 10 for name in sorted(os.listdir(OUT))})

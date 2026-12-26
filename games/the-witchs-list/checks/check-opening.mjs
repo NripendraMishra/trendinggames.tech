@@ -1,7 +1,7 @@
 // The opening: does everything happen in its order, has one time to read, is nobody hit by the door, and does the night begin as it should, also for who skips it?
 import { START } from '../src/plan.js';
 import { createNight } from '../src/night.js';
-import { WORDS } from '../src/words.js';
+import { LANGUAGES, WORDS } from '../src/words.js';
 import { fromLeaves } from './leaves.mjs';
 
 const DT = 1 / 60;
@@ -33,8 +33,8 @@ const names = whole.story.map(([, name]) => name).join(' ');
 expect(names === 'line taken line line line slam begun', `the order: ${names}`);
 expect(whole.seconds < LONGEST, `it takes ${whole.seconds.toFixed(1)} s`);
 const lines = whole.story.filter(([, name]) => name === 'line' || name === 'begun');
-const hurried = WORDS.opening.filter((text, i) => text.length / READING > lines[i + 1][0] - lines[i][0]);
-expect(lines.length === WORDS.opening.length + 1 && !hurried.length, `each of her ${WORDS.opening.length} lines can be read${hurried.length ? `, but not ${hurried}` : ''}`);
+const hurried = Object.values(LANGUAGES).flatMap(({ opening }) => opening.filter((text, i) => text.length / READING > lines[i + 1][0] - lines[i][0]));
+expect(lines.length === WORDS.opening.length + 1 && !hurried.length, `each of her ${WORDS.opening.length} lines can be read, in every language${hurried.length ? `, but not ${hurried}` : ''}`);
 expect(whole.nearest > HEAD, `the door passes the thief's eyes ${whole.nearest.toFixed(2)} m away`);
 expect(isReady(whole.night) && whole.story.at(-1)[2] === true, 'then the night begins: at the shut door, with a whole candle');
 

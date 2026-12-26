@@ -40,6 +40,11 @@
       #choices:empty { display: none; }
       #choices button { min-width: 190px; padding: 12px 26px; font: inherit; font-size: 22px; color: inherit; background: rgb(20 17 13 / 0.8); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; }
       #choices button:is(:hover, :focus-visible) { background: rgb(74 58 34 / 0.9); border-color: #e9dcc0; }
+      #languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: -8px; }
+      #card:not(.is-menu) #languages, #choices:empty ~ #languages { display: none; } /* while the house opens there is nothing to choose yet */
+      #languages button { padding: 6px 16px; font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 4px; opacity: 0.65; cursor: pointer; }
+      #languages button:is(:hover, :focus-visible) { opacity: 1; background: rgb(74 58 34 / 0.6); }
+      #languages button[aria-pressed="true"] { border-color: rgb(233 220 192 / 0.5); opacity: 1; }
       #saved { position: fixed; left: 28px; top: 22px; opacity: 0; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
       .is-dead h1 { color: #b0402c; }
       #card:not(.is-over) :is(#score, #result), #score:empty { display: none; }

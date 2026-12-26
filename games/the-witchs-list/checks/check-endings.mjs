@@ -3,7 +3,7 @@
 import { WANTED } from '../src/chain.js';
 import { ASKS } from '../src/endings.js';
 import { MAIN_DOOR, START } from '../src/plan.js';
-import { WORDS } from '../src/words.js';
+import { LANGUAGES, WORDS } from '../src/words.js';
 import { DT, findOf, goTo, placesFor, quiet, use } from './guide.mjs';
 import { fromLeaves } from './leaves.mjs';
 import { apart, STILL } from './wanderer.mjs';
@@ -38,10 +38,10 @@ const press = (night, key) => night.step(DT, { ...STILL, [key]: true });
 const isAsked = (night) => () => night.isAsked;
 const isOver = (night) => () => night.phase === 'over';
 const names = (story) => story.map(([, what, detail]) => (['says', 'given', 'burns', 'candle'].includes(what) ? detail : what)).join(' ');
-/** What there is too little time to read: until the next words, or until it is dark or over. */
+/** What there is too little time to read, in any language: until the next words, or until it is dark or over. */
 function hurried(story, end) {
   const said = story.filter(([, what]) => what === 'says');
-  return said.filter(([at, , which], i) => WORDS.bargain[which][1].length / READING > (said[i + 1]?.[0] ?? end) - at).map(([, , which]) => which);
+  return said.flatMap(([at, , which], i) => Object.values(LANGUAGES).map(({ bargain }) => bargain[which][1]).filter((line) => line.length / READING > (said[i + 1]?.[0] ?? end) - at));
 }
 
 // 1. She waits for an answer.
