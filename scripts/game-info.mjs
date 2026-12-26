@@ -619,6 +619,63 @@ export const GAME_INFO = {
   },
 
   // horror only: one page, so its text is under "horror" and there is no "normal" or "versions"
+  'the-witchs-list': {
+    howTo: [
+      'Take the candle from the witch. It is your only light and your clock: it burns for 15 minutes. Blow it out to save it, but every new flame costs a match, and you start with 8.',
+      'Find the four things on her list: the diary, the comb, the doll and the ring of the dead mistress. Read what you find, for each thing tells you where the next one may be.',
+      'Look for keys. The library, the attic, the cellar and the main door are locked.',
+      'Listen for the mistress. She hears running, doors and a full bag. When she comes, get out of her sight and hide in a cupboard, under a table or under a bed.',
+      'If she catches you, she throws you back into the hall: your candle is shorter and your bag stays where she caught you. The third time, the night is lost.',
+      'Fill your bag with gold, silver and pearls on the way. They are your score, but a heavy bag is heard far away. Throw something to send her to the wrong place.',
+      'With all four things, unlock the main door. The witch is waiting outside, and you have to decide what becomes of them.',
+    ],
+    controls: [
+      ['W A S D or arrows', 'walk'],
+      ['Mouse', 'look round'],
+      ['Shift', 'run (she hears it)'],
+      ['E or click', 'open, take, hide, come out'],
+      ['F', 'blow out the candle, strike a match'],
+      ['G', 'throw the last thing you took'],
+      ['Esc', 'pause'],
+      ['Touch', 'left thumb: walk and turn; push it to the rim to run. Swipe anywhere else to look, and use the buttons for hand, candle and throwing (hold the phone sideways)'],
+    ],
+    horror: {
+      h1: "The Witch's List – First-Person Haunted House Horror Game",
+      facts: [
+        ['Genre', 'First-Person Horror, Stealth, Escape'],
+        ['You are', 'A thief with one candle'],
+        ['The house', '12 rooms, from the cellar to the attic'],
+        ['Length', 'About 10 to 20 minutes a night'],
+        ['Endings', '5: two alive, three not'],
+        ['Languages', 'English, Hinglish, Spanish (voices in English)'],
+        ['Platforms', 'Web browser (PC, Phone, Tablet)'],
+        ['Price & Account', '100% Free, no download, no sign-up'],
+      ],
+      intro: [
+        "The Witch's List is a free first-person horror game that you play in your browser. You are a thief. A witch lets you into a haunted house at night, gives you one candle and a list of four things to steal: a diary, a comb, a doll and a ring. Bring her all four before the candle has burned down, or she will come for you.",
+        'You are not alone in there. The mistress of the house is dead, but she still walks through its rooms, and she wants her things back. Every theft makes her worse. Search the house, find the keys, hide when you hear her dress, and try to escape the haunted house before it keeps you.',
+      ],
+      effects: [
+        'Two enemies: the dead mistress inside the house and the witch who waits outside.',
+        'She changes with every theft. She hears better, walks faster and shuts doors behind her. After the fourth she knows where you are.',
+        'One small flame in 12 dark rooms. It flickers when she is near.',
+        'You hear her before you see her, and the house has noises of its own.',
+        'Loud jump scares when she catches you and when you lose. There is no gore.',
+      ],
+      faq: [
+        ["Is The Witch's List free?", 'Yes. The whole game is free. There is nothing to download and no account to create.'],
+        ['Can I play it on my phone?', 'Yes. It plays in the browser on phones, tablets and computers. On a phone hold it sideways: there is a stick to walk and there are buttons for the rest. A computer with headphones is the scariest way to play.'],
+        ['Is it a game like Granny?', 'If you like Granny, you will feel at home: a locked house, keys to find, places to hide, and somebody who hears every noise. Here you are the thief, your light is also your time, your enemy gets worse with every theft, and in the end you have a choice to make. It is our own game and has nothing to do with the makers of Granny.'],
+        ['How long is the game?', 'A night takes about 10 to 20 minutes if you get out alive. The first few times you probably will not.'],
+        ['How many endings are there?', 'Five. In two of them you leave the house alive, in three you do not. The last card shows how many you have found.'],
+        ['Are there jump scares?', 'Yes, when she catches you and when you lose. They are sudden and loud. The game is not for young children.'],
+        ['Is every night the same?', 'The way through the house stays the same, but the valuables and the matches lie in new places every night, and she never walks the same way.'],
+        ['Is my progress saved?', 'Yes, in your browser on this device, after each of the four things you take. You can close the page and go on later. If you die, the night begins anew.'],
+        ['What is the best way to survive?', 'Walk, do not run. Learn where the hiding places are before you need them, and never hide while she is looking. Blow the candle out when you wait, because the time stands still in the dark.'],
+      ],
+    },
+  },
+
   'she-moves-in-the-dark': {
     howTo: [
       'Look around the room and remember it. You have 10 seconds before the first power cut.',

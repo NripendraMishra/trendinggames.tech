@@ -131,6 +131,7 @@ function setPlaying(isOn) {
   if (isAnew) beginNight();
   hasBegun = true;
   cards.close();
+  scrollTo(0, 0);
   sounds.start();
 }
 
@@ -509,6 +510,9 @@ function draw(dt, body = thief, place = night.room) {
   screen.dark(night.since > CAUGHT.dark);
 }
 
+/** On the website a text stands under the game (scripts/info-section.mjs) and slides over it as one scrolls down. */
+const isCovered = () => scrollY >= innerHeight;
+
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const seconds = Math.max(0, (now - last) / 1000); // the first frame may have begun before last was set
@@ -520,7 +524,7 @@ renderer.setAnimationLoop((now) => {
     quality.note(seconds);
   }
   turns.step(isPlaying ? PORTION.playing : PORTION.else); // right before the picture, see workshop.js
-  draw(dt);
+  if (!isCovered()) draw(dt);
 });
 
 if (import.meta.env.DEV) window.game = { night, opening, witch, gifts, chain, screen, cards, settings, input, sounds, her, mistress, hiding, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools

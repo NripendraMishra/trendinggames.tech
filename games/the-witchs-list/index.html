@@ -1,13 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="horror">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#050505" />
-    <meta name="robots" content="noindex" />
-    <title>The Witch’s List</title>
+    <title>The Witch's List – Haunted House Thief Horror Game</title>
+    <meta name="description" content="Play a free first-person horror game in your browser. Rob a haunted house by candlelight, hide from its dead mistress and get out alive. No download." />
+    <link rel="canonical" href="https://trendinggames.tech/the-witchs-list/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TrendingGames.tech" />
+    <meta property="og:title" content="The Witch's List – Haunted House Thief Horror Game" />
+    <meta property="og:description" content="Play a free first-person horror game in your browser. Rob a haunted house by candlelight, hide from its dead mistress and get out alive. No download." />
+    <meta property="og:url" content="https://trendinggames.tech/the-witchs-list/" />
+    <meta property="og:image" content="https://trendinggames.tech/img/the-witchs-list.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
       html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
+      html:has(#card[hidden]) { overflow: hidden; } /* on the website a text stands under the game: no turn of the mouse wheel brings it up during the night */
       body { font: 18px/1.45 Georgia, serif; color: #e9dcc0; }
       canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
       #edges { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.6) 100%); }
