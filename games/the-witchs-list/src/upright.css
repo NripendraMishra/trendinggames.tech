@@ -1,0 +1,46 @@
+/* The game on a phone held upright, only in the GamePix build (see main.js): the portal shows it either way up and forbids a sign that
+   asks to turn the phone. The picture is a band, above it lies what one has, below it are the thumbs. */
+@media (pointer: coarse) and (orientation: portrait) {
+  :root {
+    --above: calc(64px + env(safe-area-inset-top)); /* matches, bag and pause */
+    --under: calc(270px + env(safe-area-inset-bottom)); /* at least, for the buttons */
+    --band: min(126vw, 100dvh - var(--above) - var(--under)); /* a lower one shows less ceiling and floor, never less to the sides */
+    --end: calc(var(--above) + var(--band));
+  }
+  body { touch-action: none; }
+  canvas { position: fixed; left: 0; top: var(--above); height: var(--band); }
+  #edges { inset: var(--above) 0 auto; height: var(--band); }
+  #aim { top: calc(var(--above) + var(--band) / 2); }
+  #hint { top: calc(var(--above) + var(--band) * 0.62); box-sizing: border-box; width: max-content; max-width: 84vw; text-align: center; }
+  .is-touch:not(.is-scene) #said, #said { top: calc(var(--above) + 14px); width: 88vw; font-size: 20px; line-height: 1.35; }
+  .is-touch.is-scene #said { top: calc(var(--end) + 18px); bottom: auto; }
+  .is-touch #matches { left: 16px; top: calc(15px + env(safe-area-inset-top)); gap: 3px; }
+  .is-touch #bag { right: 72px; top: env(safe-area-inset-top); display: grid; align-items: center; height: 64px; max-width: calc(100vw - 72px - 122px); font-size: min(17px, 4.1vw); line-height: 1.25; text-wrap: balance; } /* there may be 14 matches beside it */
+  .is-touch #saved { top: calc(var(--end) + 10px); }
+
+  #stick-part { top: var(--end); width: 50%; }
+  .stick { left: min(98px, 24vw); bottom: calc(74px + env(safe-area-inset-bottom)); width: 128px; height: 128px; margin-left: -64px; }
+  .is-pressed .stick { margin-top: -64px; }
+  #hand-part { right: 28px; bottom: calc(58px + env(safe-area-inset-bottom)); width: 92px; height: 92px; }
+  #candle-part { right: 42px; bottom: calc(172px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
+  #throw-part { right: 134px; bottom: calc(72px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
+  #pause-part { right: 14px; top: calc(8px + env(safe-area-inset-top)); }
+  #fingers #skip-part { right: 76px; top: calc(8px + env(safe-area-inset-top)); }
+  #fingers :is(#give-part, #burn-part) { bottom: calc(26px + env(safe-area-inset-bottom)); width: 43%; min-height: 72px; padding: 8px 12px; }
+  #give-part { left: 5%; }
+  #burn-part { right: 5%; }
+
+  #card { grid-template-columns: 100%; gap: 20px; padding: 24px 20px; touch-action: pan-y; }
+  #card h1, #card.is-over h1 { font-size: min(54px, 13vw); }
+  #card p { font-size: 20px; }
+  #choices { flex-direction: column; gap: 12px; width: min(300px, 100%); }
+  #choices :is(button, a) { min-height: 56px; }
+  #languages { margin: 0; }
+  #languages button { min-height: 44px; }
+  #more { flex-direction: column; align-items: center; gap: 22px; width: 100%; font-size: 16px; }
+  #settings { grid-template-columns: auto minmax(0, 150px) 3em; }
+  #settings input { height: 32px; margin: 0; }
+  :is(#keys, #touches) { max-width: 340px; align-items: center; }
+  #score strong { display: block; margin: 0; }
+  #result { width: 100%; gap: 6px 16px; font-size: 17px; }
+}

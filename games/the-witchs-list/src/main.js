@@ -46,6 +46,8 @@ import { LANGUAGES, setWords, withoutKeys, WORDS } from './words.js';
 import { createWorkshop } from './workshop.js';
 import { createWritingView } from './writing-view.js';
 
+if (IS_GAMEPIX) await import('./upright.css'); // before anything is measured; the other builds have nothing of it
+
 const LONGEST_STEP = 0.05; // seconds: a tab that slept goes on where it was
 const FRAMES_TO_TIME = 4;
 const MOST_TO_DRAW = { x: 5.8, z: 14, yaw: 0.55, pitch: 0, height: EYES, speed: 0, stride: 0, steps: 0 }; // the hall, seen from its corner
@@ -60,6 +62,8 @@ const PICTURES = matchMedia('(pointer: coarse)').matches ? 0.5 : 1; // a phone's
 const PORTION = { playing: 4, else: 25 }; // milliseconds a frame for getting the next rooms ready
 const PARTS = 2.6; // seconds after the last theft of the itch.io build until it gets dark
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
+
+const isUpright = matchMedia('(pointer: coarse) and (orientation: portrait)'); // the same as in upright.css
 
 const canvas = document.getElementById('game');
 const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -204,7 +208,7 @@ function applySettings() {
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality.most));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  eyes.resize(canvas.clientWidth / canvas.clientHeight);
+  eyes.resize(canvas.clientWidth / canvas.clientHeight, IS_GAMEPIX && isUpright.matches);
 }
 addEventListener('resize', resize);
 resize();

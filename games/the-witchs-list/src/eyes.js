@@ -3,12 +3,12 @@ import { MathUtils, PerspectiveCamera } from 'three';
 import { floorAt } from './plan.js';
 import { PACE } from './walker.js';
 
-const VIEW = { sideways: 82, least: 50, most: 68 }; // degrees; the height of the view stays between least and most
+const VIEW = { sideways: 82, least: 50, most: 68, mostInBand: 80 }; // degrees; the height of the view stays between least and most. In a band on an upright phone more of it is needed, or walls and hands would be cut off at the sides
 const STEP = { up: 0.022, aside: 0.012, tilt: 0.0022 }; // metres and radians at a run; less at a walk
 const BREATH = { up: 0.006, tilt: 0.0022, seconds: 4.2 };
 const SOFT = 8; // how fast the steps are felt, and forgotten
 
-/** Returns { camera, halfWidth (radians, sideways), resize(aspect), step(dt, walker) }. */
+/** Returns { camera, halfWidth (radians, sideways), resize(aspect, isBand: see upright.css), step(dt, walker) }. */
 export function createEyes() {
   const camera = new PerspectiveCamera(VIEW.most, 1, 0.05, 40);
   camera.rotation.order = 'YXZ';
@@ -16,9 +16,9 @@ export function createEyes() {
   let time = 0;
   let sway = 0; // 0 standing, 1 running
 
-  function resize(aspect) {
+  function resize(aspect, isBand) {
     const heightFor = 2 * Math.atan(Math.tan(MathUtils.degToRad(VIEW.sideways / 2)) / aspect);
-    camera.fov = MathUtils.clamp(MathUtils.radToDeg(heightFor), VIEW.least, VIEW.most);
+    camera.fov = MathUtils.clamp(MathUtils.radToDeg(heightFor), VIEW.least, isBand ? VIEW.mostInBand : VIEW.most);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     eyes.halfWidth = Math.atan(Math.tan(MathUtils.degToRad(camera.fov / 2)) * aspect);
