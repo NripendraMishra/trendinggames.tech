@@ -58,7 +58,7 @@ const has = (all, what) => all.some(([name]) => name === what);
   night.mistress.standAt({ ...CORNER, z: 10 }, 0);
   night.mistress.hunt(night.thief);
   const woke = pass(night, 30, { until: 'woke' }).find(([what]) => what === 'woke');
-  expect(woke?.[1] === true && !night.chain.has.has('main-key') && night.chain.next === 'main-key', 'caught with the main key: it is gone, and the witch knows where to');
+  expect(woke?.[1].hasLostKey && !night.chain.has.has('main-key') && night.chain.next === 'main-key', 'caught with the main key: it is gone, and the witch knows where to');
   expect(night.chain.wanted === WANTED.length, 'the four things stay with the thief');
   expect(has(pass(night, 20, { until: 'felt' }), 'felt'), 'and she is as bad as before: she comes again');
   night.begin();

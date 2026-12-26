@@ -1,10 +1,12 @@
 // One night in the house: the thief, the doors, the candle and the mistress, and what they do to each other. Rules only, no picture.
+import { createBag } from './bag.js';
 import { createCandle } from './candle.js';
 import { createChain, WANTED } from './chain.js';
 import { createDoor } from './door.js';
 import { findsOfHouse } from './finds.js';
+import { flightOf } from './flight.js';
 import { createHiding } from './hiding.js';
-import { IN_A_BOX, layOut } from './loot.js';
+import { dropTo, IN_A_BOX, layOut, sackOf, VALUABLES } from './loot.js';
 import { createMistress, HER_RADIUS } from './mistress.js';
 import { nooksOfHouse } from './nooks.js';
 import { DOORS, roomAt, START } from './plan.js';
@@ -13,6 +15,9 @@ import { isBetween, solidsOfHouse } from './solids.js';
 import { createWalker, PACE, RADIUS } from './walker.js';
 
 const NOISE = { walk: 2.2, run: 9, door: 7, nook: 3, locked: 3, case: 3 }; // metres
+const RATTLES = { walk: 2.8, run: 3 }; // so many metres more with a full bag
+const THROWN = { 1: { speed: 7.5, noise: 7 }, 2: { speed: 6.5, noise: 9 }, 3: { speed: 4.5, noise: 12 } }; // by size: metres a second, and how far one hears it fall
+const FROM_WALL = 0.3; // metres: so far from it the bag falls down
 const HER_PLACE = { x: 9.9, z: 1.1, yaw: 0 }; // at the window of the dining room, as far from the main door as one can be, with her back to the room
 const WAITS = { first: 20, later: 14, worst: 5 }; // seconds she leaves the thief alone: at the start, after she caught them, and when all four things are gone: in 14 they would be back with the key
 const CAUGHT = 2; // seconds that the player sees her face
@@ -21,13 +26,15 @@ const PRICE = 120; // seconds of candle, each time
 
 /**
  * wishes: see candle.js, and isUnlocked: no door is locked, for tests. Returns { phase: 'free', 'caught' or 'over', since (seconds of being caught), times (caught so far), doors,
- * walls, nooks, finds, lying (valuables and matches that nobody has taken yet, see loot.js), thief, candle, chain, mistress, hiding (see hiding.js), room, reach (the door in reach), nook (the hiding place in
+ * walls, nooks, finds, lying (valuables, matches and lost bags that one can take, see loot.js), flying (what was thrown and has not come
+ * down yet: [{ thing, flight (see flight.js), since }]), bag (see bag.js), thief, candle, chain, mistress, hiding (see hiding.js), room, reach (the door in reach), nook (the hiding place in
  * reach), find (the thing in reach, one of finds or lying), isOut (over because the thief got out),
  * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), step(dt, controls) }.
+ * The score is the worth of the bag of whoever gets out.
  * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door), 'hide' (nook, on the way in or out), 'candle' (see
- * there), 'begun', 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have),
+ * there), 'begun', 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have),
  * 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
- * out of one), 'woke' (whether she took the key of the main door from them), 'over'.
+ * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'over'.
  */
 export function createNight(wishes = {}, random = Math.random) {
   const doors = DOORS.map(createDoor);
@@ -38,22 +45,25 @@ export function createNight(wishes = {}, random = Math.random) {
   const hiding = createHiding();
   const thief = createWalker(START);
   const candle = createCandle(wishes);
+  const bag = createBag();
   let happened = [];
   const tell = (what, detail) => happened.push([what, detail]);
   const mistress = createMistress({ walls, doors, nooks, random, tell });
-  const night = { phase: 'free', since: 0, times: 0, doors, walls, nooks, finds, lying: [], thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, isOut: false, foundIn: null, isApart: true, begin, step };
+  const night = { phase: 'free', since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, isOut: false, foundIn: null, isApart: true, begin, step };
   let isNew = true;
+  let hasLostBag = false; // the last time she caught them
   begin();
 
   function begin() {
     candle.renew();
     chain.renew();
+    bag.empty();
     mistress.provoke(0);
     for (const door of doors) {
       door.renew();
       if (wishes.isUnlocked) door.unlock();
     }
-    Object.assign(night, { times: 0, isOut: false, lying: layOut(random) });
+    Object.assign(night, { times: 0, isOut: false, lying: layOut(random), flying: [] });
     isNew = true;
     wake(WAITS.first);
   }
@@ -65,7 +75,7 @@ export function createNight(wishes = {}, random = Math.random) {
     Object.assign(night, { phase: 'free', since: 0, room: roomAt(START.x, START.z), reach: null, nook: null, find: null, isApart: true });
   }
 
-  /** controls: as walker.js wants them, and { hand, candle }: pressed just now. */
+  /** controls: as walker.js wants them, and { hand, candle, throw }: pressed just now. */
   function step(dt, controls) {
     happened = [];
     if (night.phase === 'free') live(dt, controls);
@@ -87,6 +97,8 @@ export function createNight(wishes = {}, random = Math.random) {
     else if (controls.hand && night.reach) pushDoor(night.reach);
     else if (controls.hand && night.nook) hide(night.nook);
     if (night.phase === 'over') return;
+    if (controls.throw && !hiding.nook) throwLast(solids);
+    fly(dt);
     const whisper = chain.step(dt, candle.isLit && mistress.mood !== 'hunts' && mistress.mood !== 'startled');
     if (whisper) tell('whisper', whisper);
     for (const what of [controls.candle && !hiding.nook ? candle.use() : '', candle.step(dt)]) if (what) tell('candle', what);
@@ -97,6 +109,7 @@ export function createNight(wishes = {}, random = Math.random) {
     night.foundIn = caught[1] ?? null;
     night.phase = 'caught';
     night.times += 1;
+    loseBag();
   }
 
   /** What the hand would do now: only one of the three. */
@@ -119,7 +132,43 @@ export function createNight(wishes = {}, random = Math.random) {
   function take(thing) {
     night.lying.splice(night.lying.indexOf(thing), 1);
     if (thing.kind === 'matches') candle.gain(IN_A_BOX);
+    else bag.put(thing.holds ?? [thing]);
     tell('took', thing);
+  }
+
+  /** Away with what was taken last: it is lighter without it, and she goes to where it falls. */
+  function throwLast(solids) {
+    const thing = bag.takeLast();
+    if (!thing) return;
+    const taken = [...night.lying.filter(({ isOnFloor }) => isOnFloor), ...night.flying.map(({ flight }) => flight.end).filter(Boolean)];
+    night.flying.push({ thing, flight: flightOf(thief, THROWN[VALUABLES[thing.what].size].speed, solids, taken), since: 0 });
+    tell('threw', thing);
+  }
+
+  function fly(dt) {
+    for (const one of night.flying) one.since += dt;
+    for (const { thing, flight } of night.flying.filter(({ flight, since }) => since >= flight.seconds)) {
+      land(thing, flight);
+      tell('landed', thing);
+      mistress.hear(thing, THROWN[VALUABLES[thing.what].size].noise);
+    }
+    night.flying = night.flying.filter(({ thing }) => !night.lying.includes(thing));
+  }
+
+  const land = (thing, { end }) => night.lying.push(dropTo(thing, end ?? placeOfThief()));
+
+  /** It stays where she caught them; the four things she does not find. */
+  function loseBag() {
+    for (const { thing, flight } of night.flying.splice(0)) land(thing, flight);
+    hasLostBag = bag.things.length > 0;
+    if (hasLostBag) night.lying.push(sackOf(bag.empty(), placeOfThief()));
+  }
+
+  /** Where they stand, or before their hiding place; out of a doorway, into the room they came from. */
+  function placeOfThief() {
+    const { x, z } = hiding.nook?.front ?? thief;
+    const within = (value, [from, to]) => Math.max(from + FROM_WALL, Math.min(to - FROM_WALL, value));
+    return { x: within(x, night.room.x), z: within(z, night.room.z), room: night.room.id };
   }
 
   /** It is the number of things that angers her, not which one it was. */
@@ -155,7 +204,8 @@ export function createNight(wishes = {}, random = Math.random) {
     if (thief.steps === steps) return;
     const isRunning = thief.speed > (PACE.walk + PACE.run) / 2;
     tell('foot', isRunning);
-    mistress.hear(thief, isRunning ? NOISE.run : NOISE.walk);
+    const how = isRunning ? 'run' : 'walk';
+    mistress.hear(thief, NOISE[how] + RATTLES[how] * bag.fullness);
   }
 
   /** No light in there: she would see it through every crack. The next flame costs a match. */
@@ -191,7 +241,7 @@ export function createNight(wishes = {}, random = Math.random) {
     candle.shorten(PRICE);
     const hasLostKey = chain.lose('main-key'); // else being caught would be the short way out: they wake up right before the main door
     wake(chain.wanted < WANTED.length ? WAITS.later : WAITS.worst);
-    tell('woke', hasLostKey);
+    tell('woke', { hasLostKey, hasLostBag });
   }
 
   return night;

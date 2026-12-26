@@ -8,6 +8,7 @@ import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
 import { createLights, likeInTheHouse } from './lights.js';
 import { createLootView } from './loot-view.js';
+import { VALUABLES } from './loot.js';
 import { createMistressView } from './mistress-view.js';
 import { roomsNearby } from './nearby.js';
 import { createNight } from './night.js';
@@ -45,7 +46,7 @@ const scene = new Scene();
 scene.background = new Color(0x020203);
 
 const night = createNight(import.meta.env.DEV ? asked() : {});
-const { doors, walls, thief, candle, chain, mistress, hiding } = night;
+const { doors, walls, thief, candle, chain, mistress, hiding, bag } = night;
 const eyes = createEyes();
 const lights = createLights(renderer, scene);
 const sounds = createSounds();
@@ -111,7 +112,7 @@ async function openHouse() {
 function warmUp() {
   eyes.step(0, thief);
   house.show(new Set(ROOMS.map(({ id }) => id)));
-  loot.step(0, night.lying, eyes.camera.position, 1, () => true);
+  loot.step(0, night, eyes.camera.position, 1, () => true);
   scene.traverse((part) => { part.frustumCulled = false; });
   renderer.render(scene, eyes.camera);
   scene.traverse((part) => { part.frustumCulled = true; });
@@ -153,11 +154,12 @@ function play(dt) {
   const { x, z, speed, mood } = mistress;
   sounds.step(dt, { distance: distanceToHer(), turn: Math.atan2(-(x - thief.x), -(z - thief.z)) - thief.yaw, speed, isApart: night.isApart, isHunting: mood === 'hunts' || mood === 'startled' });
   screen.matches(candle.matches);
+  screen.bag(bag);
   screen.hint(hint());
 }
 
 const HAPPENS = {
-  foot: sounds.foot,
+  foot: (isRunning) => sounds.foot(isRunning, bag.fullness),
   door: (door) => sounds.door(door.plan, thief),
   hide: ({ kind }) => sounds.nook(kind),
   candle: sounds.candle,
@@ -178,6 +180,8 @@ const HAPPENS = {
     sounds.find(thing.kind);
     screen.say(WORDS.took[thing.what]);
   },
+  threw: () => sounds.throwing(),
+  landed: (thing) => sounds.landed(VALUABLES[thing.what].size, Math.hypot(thing.x - thief.x, thing.z - thief.z)),
   locked(lock) {
     sounds.find('locked');
     screen.say(WORDS.lockedOut[lock]);
@@ -202,16 +206,17 @@ const HAPPENS = {
     screen.hint('');
     screen.say('');
   },
-  woke(hasLostKey) {
+  woke({ hasLostKey, hasLostBag }) {
     input.look(START.yaw);
     screen.dark(false);
     screen.list(chain.has);
-    screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
+    screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostBag && WORDS.bagLost, hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
   },
   over() {
     document.exitPointerLock();
     screen.hint('');
-    screen.over(night.isOut ? WORDS.out : WORDS.over);
+    screen.say('');
+    screen.over(night.isOut ? WORDS.out(bag.worth) : WORDS.over);
   },
 };
 
@@ -221,7 +226,7 @@ function distanceToHer() {
 
 function hint() {
   if (hiding.nook) return hiding.isHidden ? WORDS.comeOut : '';
-  if (night.find) return ['find', 'valuable', 'matches'].includes(night.find.kind) ? WORDS.take : lockHint(night.find.kind === 'exit' ? 'main' : null) ?? WORDS.open;
+  if (night.find) return ['find', 'valuable', 'matches', 'sack'].includes(night.find.kind) ? WORDS.take : lockHint(night.find.kind === 'exit' ? 'main' : null) ?? WORDS.open;
   if (night.reach) return (night.reach.isLocked && lockHint(night.reach.plan.lock)) || (night.reach.isShut ? WORDS.open : WORDS.shut);
   return night.nook ? WORDS.hide : candleHint();
 }
@@ -266,7 +271,7 @@ function draw(dt, body = thief, place = night.room) {
   her.figure.visible = !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
   house.show(seen);
   findsView.step();
-  loot.step(dt, night.lying, eyes.camera.position, candle.isLit ? fire.strength : 0, (id) => seen.has(id) && house.isReady(id));
+  loot.step(dt, night, eyes.camera.position, candle.isLit ? fire.strength : 0, (id) => seen.has(id) && house.isReady(id));
   renderer.render(scene, eyes.camera);
   if (!isCaught) return held.draw(renderer, eyes.camera);
   her.scream(night.since);

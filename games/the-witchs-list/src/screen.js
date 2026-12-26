@@ -1,20 +1,22 @@
-// The words over the picture: the card at the start and at a pause, with the witch's list, the hint at a door, the matches, and the dark after she caught the thief.
+// The words over the picture: the card at the start and at a pause, with the witch's list, the hint at a door, the matches, the bag, and the dark after she caught the thief.
 import { WORDS } from './words.js';
 
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
 
-/** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count),
+/** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count), bag({ weight, worth, things }),
  * dark(isDark), say(text, isWitch), add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over(text) }. */
 export function createScreen(onPlay) {
   const card = document.getElementById('card');
   const line = card.querySelector('p');
   const hintLine = document.getElementById('hint');
   const box = document.getElementById('matches');
+  const bagLine = document.getElementById('bag');
   const darkness = document.getElementById('dark');
   const said = document.getElementById('said');
   const list = document.getElementById('list');
   const keysFound = document.getElementById('keys-found');
   const lines = Object.entries(WORDS.list).map(([id, text]) => [id, element('li', text)]);
+  bagLine.append(element('div', ''));
   let isReady = false;
   let silence = 0;
   card.querySelector('h1').textContent = WORDS.title;
@@ -63,6 +65,11 @@ export function createScreen(onPlay) {
       line.textContent = text;
     },
     hint: (text) => { if (hintLine.textContent !== text) hintLine.textContent = text; },
+    bag({ weight, worth, things }) {
+      const text = things.length ? WORDS.bag(weight, worth) : '';
+      if (bagLine.firstChild.textContent === text) return;
+      bagLine.replaceChildren(element('div', text), ...(text ? [element('small', WORDS.throwAway)] : []));
+    },
     matches(count) {
       if (box.childElementCount === count) return;
       box.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));

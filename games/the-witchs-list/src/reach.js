@@ -4,7 +4,7 @@ import { DOORWAY } from './plan.js';
 const ARM = 1.9; // metres
 const AIM = 0.5; // radians to either side
 const NOOK = 1.7; // metres
-const THING = { far: 1.75, aim: 0.33 }; // metres from the eyes, radians
+const THING = { far: 1.75, bends: 0.5, aim: 0.33 }; // metres from the eyes, so much more for what lies on the floor, radians
 
 /** eye: { x, z, yaw }. Returns the door, or null. */
 export function doorInReach(eye, doors) {
@@ -45,7 +45,7 @@ export function findInReach(eye, room, finds) {
     const far = Math.hypot(away, up);
     const straight = -Math.sin(eye.yaw) * Math.cos(eye.pitch) * dx + Math.sin(eye.pitch) * up - Math.cos(eye.yaw) * Math.cos(eye.pitch) * dz;
     const angle = Math.acos(Math.max(-1, Math.min(1, straight / far)));
-    if (far < THING.far && angle < least) [best, least] = [find, angle];
+    if (far < THING.far + (find.isOnFloor ? THING.bends : 0) && angle < least) [best, least] = [find, angle];
   }
   return best;
 }

@@ -16,6 +16,8 @@
       #hint:empty { visibility: hidden; }
       #matches { position: fixed; left: 28px; bottom: 24px; display: flex; gap: 7px; pointer-events: none; }
       #matches i { width: 4px; height: 34px; border-radius: 2px; background: linear-gradient(#a3301c 0 8px, #b89a68 8px); opacity: 0.75; }
+      #bag { position: fixed; right: 28px; bottom: 22px; text-align: right; line-height: 1.3; text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0.85; pointer-events: none; }
+      #bag small { font-size: 14px; opacity: 0.75; }
       #dark { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 1.6s ease-in; pointer-events: none; }
       #dark.is-dark { opacity: 1; transition: opacity 0.35s; }
       #said { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 760px); text-align: center; font-size: 23px; text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
@@ -39,6 +41,7 @@
     <div id="aim"></div>
     <div id="hint" role="status"></div>
     <div id="matches" role="img"></div>
+    <div id="bag"></div>
     <div id="dark"></div>
     <div id="said" role="status"></div>
     <div id="card"><h1></h1><ul id="list"></ul><div id="keys-found"></div><p></p><dl id="keys"></dl></div>

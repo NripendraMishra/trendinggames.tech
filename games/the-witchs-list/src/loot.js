@@ -4,17 +4,18 @@ import SIZES from './prop-sizes.json' with { type: 'json' };
 import { middleOf } from './solids.js';
 import { SPOTS } from './spots.js';
 
-// size: 1 for a pocket, 2 for a hand, 3 for both arms. isRare: only behind locked doors, so that it pays to stay in there.
+// size: 1 for a pocket, 2 for a hand, 3 for both arms. weight: kilograms. isRare: only behind locked doors, so that it pays to stay in there.
+// The large ones are worth the most, but less for each kilogram: with them one is rich soon, and heard soon.
 export const VALUABLES = {
-  coins: { size: 1 },
-  pocket_watch: { size: 1 },
-  goblet: { size: 2 },
-  candlestick: { size: 2 },
-  elephant: { size: 2 },
-  clock: { size: 3 },
-  pearls: { size: 1, isRare: true },
-  jewel_box: { size: 2, isRare: true },
-  lion: { size: 3, isRare: true },
+  coins: { size: 1, weight: 0.6, worth: 50 },
+  pocket_watch: { size: 1, weight: 0.2, worth: 60 },
+  goblet: { size: 2, weight: 0.8, worth: 80 },
+  candlestick: { size: 2, weight: 1.4, worth: 100 },
+  elephant: { size: 2, weight: 2.6, worth: 150 },
+  clock: { size: 3, weight: 7, worth: 280 },
+  pearls: { size: 1, weight: 0.2, worth: 200, isRare: true },
+  jewel_box: { size: 2, weight: 2.2, worth: 350, isRare: true },
+  lion: { size: 3, weight: 9, worth: 500, isRare: true },
 };
 export const IN_A_BOX = 2; // matches
 const RICH = ['dining', 'kitchen', 'store'];
@@ -57,3 +58,13 @@ function lying(what, { room, x, y, z, turn }) {
   const plan = roomOf(room);
   return { room, prop, x: middleOf(plan.x) + x, z: middleOf(plan.z) + z, turn, low: y, high: y + SIZES[prop].max[1] };
 }
+
+/** Puts a thing that was in the bag on the floor, at a place { x, z, room }. What is tall has toppled over. */
+export function dropTo(thing, { x, z, room }) {
+  const { min, max } = SIZES[thing.prop];
+  const isToppled = max[1] > max[0] - min[0];
+  return Object.assign(thing, { x, z, room, low: 0, high: isToppled ? max[0] - min[0] : max[1], isToppled, isOnFloor: true });
+}
+
+/** The whole bag, as it lies where the thief lost it. */
+export const sackOf = (holds, place) => dropTo({ kind: 'sack', what: 'sack', prop: 'loot/sack', holds, turn: 0 }, place);

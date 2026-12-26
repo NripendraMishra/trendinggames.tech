@@ -1,4 +1,4 @@
-# The valuables that the thief can take besides the four things, and the match boxes. Made by us, but for the lion and the elephant, which come from She Moves
+# The valuables that the thief can take besides the four things, the match boxes, and the thief's bag. Made by us, but for the lion and the elephant, which come from She Moves
 # in the Dark and are gilded here: see props.py for the folders. No pictures but theirs: any of them may lie in any room, so all of them stay in memory.
 # They look towards -y here, +z in the game, and stand on z = 0. Gold and silver, so that they catch the candle and nobody takes the furniture for them.
 import bpy, math, random
@@ -167,4 +167,35 @@ def matches():
     joined("matches", whole)
 
 
-MADE = {"loot": [coins, pocket_watch, pearls, goblet, candlestick, jewel_box, clock, elephant, lion, matches]}
+def sack():
+    """The thief's own: it fell on its side, its neck is tied, and a few coins have slipped out all the same."""
+    cloth, rope, gold = material("sack_cloth", (.30, .19, .095), .95), material("sack_rope", (.42, .31, .17), .9), material(*GOLD)
+    sides, rows, points, faces = 44, 30, [], []
+    for i in range(rows + 1):
+        t = i / rows  # from its bottom along to its mouth
+        body = .152 * math.sin(math.pi * min(1, (t + .035) / .86)) ** .52 if t < .80 else 0
+        neck = .030 + .030 * max(0, (t - .82) / .18) ** 1.2
+        r = max(body, neck) if t < .95 else neck
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            folds = .055 * math.sin(5 * a + 3 * t) + .035 * math.sin(9 * a - 5 * t + 1) + .13 * max(0, t - .45) / .55 * math.sin(13 * a)
+            lumps = .06 * math.sin(3 * a + 9 * t) * math.sin(math.pi * min(1, t / .8))
+            out = r * (1 + folds + lumps)
+            z = out * math.sin(a)
+            floor = -.085 + .055 * t  # what lies on the boards is flat
+            points.append((-.19 + .43 * t, out * math.cos(a) * (1.12 if z < floor + .03 else 1), max(z * .86, floor) + .085))
+    for i in range(rows):
+        for k in range(sides):
+            n = (k + 1) % sides
+            faces.append((i * sides + k, i * sides + n, (i + 1) * sides + n, (i + 1) * sides + k))
+    faces.append(tuple(range(sides))[::-1])
+    whole = [add("sack", points, faces, [(0, 0)] * sum(map(len, faces)), cloth, smooth=True)]
+    standing = Matrix.Rotation(math.radians(90), 3, 'Y')
+    whole += [ring_of("rope", (x, 0, .085), .031, .0065, rope, 26, turned=standing) for x in (.156, .167)]
+    whole.append(tube("rope_end", [(.161, -.030, .085), (.166, -.046, .050), (.172, -.056, .012), (.184, -.066, .006)], [.0055] * 4, rope, 8))
+    for x, y in ((.262, .012), (.285, -.030), (.248, .052), (.302, .024), (.330, -.008)):
+        whole.append(turned("coin", [(.0150, 0), (.0160, .0008), (.0160, .0024), (.0150, .0032), (.0128, .0032), (.0122, .0026)], gold, 18, (x, y, 0)))
+    joined("sack", whole)
+
+
+MADE = {"loot": [coins, pocket_watch, pearls, goblet, candlestick, jewel_box, clock, elephant, lion, matches, sack]}

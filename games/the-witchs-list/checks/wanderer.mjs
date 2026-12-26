@@ -52,15 +52,17 @@ function wanderer(seed, canHide) {
     return { ...controls, yaw: towards(thief, way[0]), ahead: 1, isRunning: isHunted, hand };
   };
 }
-/** thefts: how many of the four things are gone from the start. Returns { seconds, hunts: [{ hid, isCaught }] }. A hunt ends when she catches the thief or gives up. */
-export function play(seed, canHide, thefts = 0) {
+/** thefts: how many of the four things are gone from the start, load: valuables that are in the bag from the start. Returns { seconds, heard (how often she went to see what she heard), hunts: [{ hid, isCaught }] }. A hunt ends when she catches the thief or gives up. */
+export function play(seed, canHide, thefts = 0, load = []) {
   const night = createNight({ isUnlocked: true }, dice(seed));
   night.mistress.provoke(thefts);
+  night.bag.put(load);
   const wish = wanderer(seed, canHide);
-  const story = { seconds: 0, hunts: [] };
+  const story = { seconds: 0, heard: 0, hunts: [] };
   let hunt = null;
   for (; story.seconds < 600 && night.phase !== 'over'; story.seconds += DT) {
     const what = night.step(DT, wish(night, story.seconds)).map(([name]) => name);
+    if (what.includes('heard')) story.heard += 1;
     if (what.includes('saw') || (what.includes('felt') && !hunt)) story.hunts.push((hunt = { hid: false, isCaught: false }));
     if (!hunt) continue;
     hunt.hid ||= night.hiding.isHidden;
