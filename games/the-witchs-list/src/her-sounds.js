@@ -6,11 +6,11 @@ const BEAT = { slow: 1.15, fast: 0.42 }; // seconds
 const SOFT = 0.12; // seconds
 const CRY = { after: 0.8, pitch: [0.55, 0.62, 0.7, 0.82], loud: [0.3, 0.42, 0.56, 0.75], echoes: 3, every: 0.34, fades: 0.45 }; // after: seconds; pitch, loud: after the first theft, the second...; echoes: of the empty rooms, every: seconds
 
-/** context: of the browser's sound, buffers: Map of name to sound, with dress, breath, heart and scream. Returns { step(dt, state), happen(what), cry(thefts) }. */
-export function createHerSounds(context, buffers) {
+/** context: of the browser's sound, out: where all of it goes, buffers: Map of name to sound, with dress, breath, heart and scream. Returns { step(dt, state), happen(what), cry(thefts) }. */
+export function createHerSounds(context, out, buffers) {
   const side = new StereoPannerNode(context);
   const wall = new BiquadFilterNode(context, { type: 'lowpass', frequency: WALL.open });
-  wall.connect(side).connect(context.destination);
+  wall.connect(side).connect(out);
   const endless = (name) => {
     const gain = new GainNode(context, { gain: 0 });
     const source = new AudioBufferSourceNode(context, { buffer: buffers.get(name), loop: true });
@@ -19,7 +19,7 @@ export function createHerSounds(context, buffers) {
     return gain.gain;
   };
   const [dress, breath] = [endless('dress'), endless('breath')];
-  const drone = createDrone(context);
+  const drone = createDrone(context, out);
   let untilBeat = 0;
 
   const near = (distance, far) => Math.max(0, 1 - distance / far) ** 1.6;
@@ -42,7 +42,7 @@ export function createHerSounds(context, buffers) {
 
   function once(name, loud, pitch = 1) {
     const source = new AudioBufferSourceNode(context, { buffer: buffers.get(name), playbackRate: pitch });
-    source.connect(new GainNode(context, { gain: loud })).connect(context.destination);
+    source.connect(new GainNode(context, { gain: loud })).connect(out);
     source.start();
   }
 
@@ -62,7 +62,7 @@ export function createHerSounds(context, buffers) {
     const gain = new GainNode(context, { gain: 0 });
     gain.gain.linearRampToValueAtTime(LOUD.shriek, now + 0.05);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
-    gain.connect(context.destination);
+    gain.connect(out);
     for (const pitch of [620, 657, 701, 988]) {
       const string = new OscillatorNode(context, { type: 'sawtooth', frequency: pitch * 0.8 });
       string.frequency.exponentialRampToValueAtTime(pitch * 1.25, now + 0.35);
@@ -84,10 +84,10 @@ export function createHerSounds(context, buffers) {
 }
 
 /** Two deep notes that rub against each other, as long as she hunts. Returns its loudness. */
-function createDrone(context) {
+function createDrone(context, out) {
   const gain = new GainNode(context, { gain: 0 });
   const dull = new BiquadFilterNode(context, { type: 'lowpass', frequency: 260 });
-  dull.connect(gain).connect(context.destination);
+  dull.connect(gain).connect(out);
   for (const pitch of [55, 58.3, 82.6]) {
     const note = new OscillatorNode(context, { type: 'sawtooth', frequency: pitch });
     note.connect(dull);

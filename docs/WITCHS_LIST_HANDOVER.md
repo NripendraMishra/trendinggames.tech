@@ -3,11 +3,11 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: Step 6A (the night is kept) is built and waits for the owner's test; it is not committed.** The plan of step 6 is approved: 6A save, 6B menu and pause, 6C result, one at a time, each with its own test.
+**Now: Step 6B (menu and pause) is built and waits for the owner's test; it is not committed.** The plan of step 6 is approved: 6A save, 6B menu and pause, 6C result, one at a time, each with its own test.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (14 commits) and not live. Cost so far: 0 credits.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (15 commits) and not live. Cost so far: 0 credits.
 
 | Step | What | State |
 |---|---|---|
@@ -25,8 +25,8 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 5A | the witch's look, the main door that opens, the opening | passed, 6aa5bf6 |
 | 5B | both deaths by the witch, three last cards | passed, 025471f |
 | 5C | two endings | passed, 6738382 |
-| **6A** | **save** | **built, waits for the test** |
-| 6B | menu and pause: Continue, New night (asks before a kept night is lost), sound, speed of the mouse, keys; Esc: go on, list, sound, mouse, back to the menu | |
+| 6A | save | passed, 3f906dc |
+| **6B** | **menu and pause** | **built, waits for the test** |
 | 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2"; New night, Menu | |
 | 7 | sounds | |
 | 8 | fear and difficulty, checked with bots | |
@@ -45,7 +45,6 @@ These parts are only stand-ins:
 |---|---|
 | The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7 |
 | The score is one line on the last card; the best one is not kept | 6C |
-| "New night" beside "Continue" throws the kept night away without asking | 6B |
 | Sounds: from She Moves in the Dark, or made by code | 7 |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
@@ -132,7 +131,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # seventeen checks: rules and bots. check-escape is the slow one
+npm run check                          # eighteen checks: rules and bots. check-escape is the slow one
 npx vite build --outDir <temporary folder>
 ```
 
@@ -153,6 +152,7 @@ In the page, `window.game` gives the tests everything.
 | `play-ending.mjs gave` or `burned`, then `run`, `run out` (candle out) or `<seconds ...>`; `asks <seconds ...>` | the two endings, as pictures `shots/e-*.jpg` or by the clock |
 | `sheet.py <out.jpg> <pictures ...>` | puts pictures of `shots/` on one sheet |
 | `play-save.mjs` | takes the diary, loads the page again, goes on, is caught, loads again; new night; death. Pictures `shots/s-*.jpg` |
+| `play-menu.mjs <width> <height>` | menu, sliders, pause, the question, a mouse that the browser refuses, the last card; pictures `shots/m-*.jpg` |
 | `play-after.mjs` | pause while she comes, and the opening after a death |
 | `play-loot.mjs` | takes every kind of valuable, pictures `shots/l-*.jpg` |
 | `play-bag.mjs` | throws things, is caught, finds the bag again, gets out; pictures `shots/b-*.jpg` |
@@ -160,7 +160,8 @@ In the page, `window.game` gives the tests everything.
 | `cost.mjs http://localhost:5330/` | milliseconds a frame in six rooms; run it alone |
 
 - After about 50 s this headless Edge falls to exactly 1 frame a second. Older steps do it too, and the page itself is idle then. Keep page tests shorter. The owner has never reported it.
-- Headless Edge refuses the pointer lock, so the scripts fake it.
+- Headless Edge refuses the pointer lock, so the scripts fake it. The fake tells of it a moment later, as a browser does; up to 6A it told at once, and that hid a fault (see 6B).
+- Prepare a test night only after the click: "New night" begins everything anew. `e.click()` presses the main button of the card, or the mouse while one plays.
 - To compare speed, run old and new code in turns: OneDrive and other programs disturb single measurements.
 
 ## 7. Models and pictures
@@ -183,6 +184,15 @@ node art/measure_props.mjs
 ## 8. What is known, and what is not
 
 **6A, built:** `src/night.js` tells `keep` (the state) after every theft and as soon as she has caught the thief, and `forget` when they die or it is over; `src/save.js` puts it into localStorage, one night only, and refuses what is damaged or of another `VERSION` (raise it when places in the house move). `night.resume(state)` wakes them in the hall like after being caught: burning candle, no key of the main door (else it would be the short way out), she stands far away and is as angry as before, and the witch says what is next. **Decided by the owner: death takes the kept night away.** What was found since the last theft is not kept. Nights with test addresses other than `?opening=0` are never kept. `checks/check-save.mjs` goes on from every kept night to the end; `play-save.mjs` does it in the page with reloads.
+
+**6B, built:** `src/cards.js` holds all cards (menu, question, pause, end), `src/screen.js` only what is seen while playing. `src/settings.js` keeps sound and speed of the mouse in localStorage, `src/settings-bar.js` draws the sliders; `src/store.js` is the one way into the storage, for `save.js` too.
+
+- Which card comes is decided in one place, `setPlaying()` in `src/main.js`, when the browser tells that the mouse is free. Before, that event came after the last card and put the pause card over it.
+- Just after Esc the browser refuses the mouse for a good second: `input.start()` asks again for 2 s, and the card is `inert` meanwhile. A kept night is given up only when the player really has the controls.
+- Pause, then Menu, then Continue goes on right where they stood; only after the page was closed they wake in the hall. The question before New night comes only when there is something to lose: not in the opening, not after a death.
+- All sound goes through one gain, `out` in `src/sounds.js`. The sample when one lets go of the slider is an element of its own, because the rest stands still in the pause.
+
+**Checked for 6B:** all eighteen checks, the build, and every page test, without errors; play-chain up to the key of the cellar (then Edge falls to 1 frame a second), the rest of the way with play-end. The real mouse lock in a visible browser was not tried by me.
 
 **Checked for 6A:** all seventeen checks, the build, play-save, play-again, play-worse, play-ending gave run and play-after, without errors.
 

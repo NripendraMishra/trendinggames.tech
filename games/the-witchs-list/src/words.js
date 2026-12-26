@@ -6,11 +6,14 @@ export const WORDS = {
   loading: 'Opening the house…',
   wait: 'The house is still waking up…',
   stuck: 'The house did not open. Check your internet and load the page again.',
-  play: 'Click to go in',
-  goOn: 'Click to go on',
   resume: 'Continue',
   newNight: 'New night',
-  kept: (wanted, minutes) => `${wanted} of 4 things found. ${minutes < 1 ? 'Less than a minute' : minutes === 1 ? 'One minute' : `${minutes} minutes`} of candle left.`,
+  menu: 'Menu',
+  paused: 'Paused',
+  goOn: 'Go on',
+  sure: { title: 'A new night?', text: 'The night you left will be lost, with everything you have found in it.', yes: 'Begin a new night', no: 'Back' },
+  settings: { sound: 'Sound', mouse: 'Mouse speed', off: 'off' },
+  kept: (wanted, minutes) => `${wanted || 'None'} of the 4 things found. ${minutes < 1 ? 'Less than a minute' : minutes === 1 ? 'One minute' : `${minutes} minutes`} of candle left.`,
   saved: 'Saved',
   keys: [['W A S D', 'walk'], ['Mouse', 'look'], ['Shift', 'run'], ['E or click', 'open, take, hide, come out'], ['F', 'candle out, candle on'], ['G', 'throw the last thing you took'], ['Esc', 'pause']],
   open: 'E – open',
@@ -31,7 +34,6 @@ export const WORDS = {
   keyBack: 'And the key of the main door is gone: she has put it back into the dead hand, down in the cellar.',
   worst: '“She knows where you are. Hide.”', // the witch, when the fourth thing is taken
   goOut: 'E – go out to her all the same',
-  again: 'Click to begin a new night',
   // The last card, by how the night ended, see night.js. wanted: how many of the four things they had, worth: of their bag.
   ends: {
     mistress: { title: 'She keeps you', text: () => 'Three times she caught you. You will not leave this house again, and neither will your bag.' },

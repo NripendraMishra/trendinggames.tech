@@ -7,28 +7,44 @@ const HEAVIER = 0.7; // so much louder the feet are with a full bag
 const LOUD = { house: 0.35, night: 0.18, door: 0.55, cupboard: 0.3, cloth: 0.3, walk: 0.16, run: 0.42, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, paper: 0.3, whisper: 0.2, throwing: 0.16, landing: 0.5, slam: 2.2, laugh: 0.9, bite: 0.8, near: 0.45, passes: 0.8, burns: 0.9, takes: 0.75 };
 const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86 }; // from far away: how loud, beside right here; dull: hertz, far and here
 
-/** Returns { start(), pause(), foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
+/** Returns { start(), pause(), setLoudness(share): of everything, 0 to 1, sample(): lets one hear how loud that is, while the game is paused too, foot(isRunning, fullness), throwing(), landed(size, distance), door(place, eyes), slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(), nook(kind), find(what), candle(what), happen(what), cry(thefts), step(dt, her) }; the last three: see her-sounds.js. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
+  let out = null; // everything goes through it
+  let loudness = 1;
   let her = null;
   const buffers = new Map();
 
   async function start() {
     if (context) return context.resume();
     context = new AudioContext();
+    out = new GainNode(context, { gain: loudness });
+    out.connect(context.destination);
     await Promise.all(Object.entries(FILES).map(async ([name, file]) => {
       buffers.set(name, await context.decodeAudioData(await (await fetch(`./sounds/${file}.mp3`)).arrayBuffer()));
     }));
-    her = createHerSounds(context, buffers);
+    her = createHerSounds(context, out, buffers);
     play('house', { loud: LOUD.house, isEndless: true });
     play('night', { loud: LOUD.night, isEndless: true });
+  }
+
+  function setLoudness(share) {
+    loudness = share;
+    if (out) out.gain.value = share;
+  }
+
+  /** Beside the rest: that stands still while the player is on the menu. */
+  function sample() {
+    const door = new Audio(`./sounds/${FILES.door}.mp3`);
+    door.volume = LOUD.door * loudness;
+    door.play().catch(() => {}); // no matter, it is only to try it
   }
 
   function play(name, { loud, isEndless = false, side = 0, pitch = 1 }) {
     const buffer = buffers.get(name);
     if (!buffer) return;
     const source = new AudioBufferSourceNode(context, { buffer, loop: isEndless, playbackRate: pitch });
-    source.connect(new GainNode(context, { gain: loud })).connect(new StereoPannerNode(context, { pan: side })).connect(context.destination);
+    source.connect(new GainNode(context, { gain: loud })).connect(new StereoPannerNode(context, { pan: side })).connect(out);
     source.start();
   }
 
@@ -41,7 +57,7 @@ export function createSounds() {
     knock.frequency.exponentialRampToValueAtTime(45, now + 0.09);
     const knockGain = new GainNode(context, { gain: loud });
     knockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-    knock.connect(knockGain).connect(context.destination);
+    knock.connect(knockGain).connect(out);
     knock.start(now);
     knock.stop(now + 0.15);
     hiss({ seconds: 0.09, pitch: 480 + 300 * Math.random(), sharp: 0.8, loud: loud * 0.7, shape: (t) => (1 - t) ** 3 });
@@ -53,7 +69,7 @@ export function createSounds() {
     const noise = new AudioBuffer({ length: context.sampleRate * seconds, sampleRate: context.sampleRate });
     noise.getChannelData(0).forEach((_, i, all) => (all[i] = (Math.random() * 2 - 1) * shape(i / all.length)));
     const source = new AudioBufferSourceNode(context, { buffer: noise });
-    source.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: pitch, Q: sharp })).connect(new GainNode(context, { gain: loud })).connect(context.destination);
+    source.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: pitch, Q: sharp })).connect(new GainNode(context, { gain: loud })).connect(out);
     source.start(context.currentTime + wait);
   }
 
@@ -94,7 +110,7 @@ export function createSounds() {
     const source = new AudioBufferSourceNode(context, { buffer, playbackRate: LAUGH.deep + 0.14 * near });
     source.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: LAUGH.dull[0] * (LAUGH.dull[1] / LAUGH.dull[0]) ** near }))
       .connect(new GainNode(context, { gain: LOUD.laugh * (LAUGH.far + (1 - LAUGH.far) * near ** 1.5) }))
-      .connect(new StereoPannerNode(context, { pan: side })).connect(context.destination);
+      .connect(new StereoPannerNode(context, { pan: side })).connect(out);
     source.start();
   }
 
@@ -162,7 +178,7 @@ export function createSounds() {
       const gain = new GainNode(context, { gain: 0 });
       gain.gain.setValueAtTime(loud, at);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-      note.connect(gain).connect(context.destination);
+      note.connect(gain).connect(out);
       note.start(at);
       note.stop(at + seconds);
     }
@@ -219,5 +235,5 @@ export function createSounds() {
   /** what: a thing or a case of the chain (see finds.js), 'valuable', 'matches', 'sack', 'locked', 'unlocked' or 'whisper'. */
   const find = (what) => { if (context) (FINDS[what] ?? jingle)(); };
 
-  return { start, foot, throwing, landed, door, slam, mainDoor, laugh: (from) => { if (context) laugh(from); }, face, bite, near, passes, burns, takes, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
+  return { start, setLoudness, sample, foot, throwing, landed, door, slam, mainDoor, laugh: (from) => { if (context) laugh(from); }, face, bite, near, passes, burns, takes, nook, find, candle, happen: (what) => her?.happen(what), cry: (thefts) => her?.cry(thefts), step: (dt, state) => her?.step(dt, state), pause: () => context?.suspend() };
 }

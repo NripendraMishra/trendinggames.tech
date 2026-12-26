@@ -4,31 +4,23 @@ import { VALUABLES } from './loot.js';
 import { TIMES } from './night.js';
 import { ROOMS } from './plan.js';
 import SIZES from './prop-sizes.json' with { type: 'json' };
+import { createStore } from './store.js';
 
 const PLACE = 'the-witchs-list:night';
 const VERSION = 1; // another one when an older night would not fit into the house any more, or lie in the wrong places
 
-/** storage(): gives something like localStorage. A browser may refuse it, and even throw at the asking: then nothing is kept.
- * Returns { kept(): the state (see night.js), or null, keep(state): did it work?, forget() }. */
+/** storage: see store.js. Returns { kept(): the state (see night.js), or null, keep(state): did it work?, forget() }. */
 export function createSave(storage) {
+  const store = createStore(storage, PLACE);
   return {
     kept() {
+      const saved = store.read();
       try {
-        const saved = JSON.parse(storage().getItem(PLACE));
         return isGood(saved) ? saved.state : null;
-      } catch { return null; }
+      } catch { return null; } // parts of it are missing
     },
-    keep(state) {
-      try {
-        storage().setItem(PLACE, JSON.stringify({ version: VERSION, state }));
-        return true;
-      } catch { return false; }
-    },
-    forget() {
-      try {
-        storage().removeItem(PLACE);
-      } catch { /* then there is nothing to forget */ }
-    },
+    keep: (state) => store.write({ version: VERSION, state }),
+    forget: store.forget,
   };
 }
 

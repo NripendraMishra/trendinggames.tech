@@ -1,0 +1,74 @@
+// The cards that lie over the picture while nobody plays: the menu, the question before a night is lost, the pause, and the end.
+import { WORDS } from './words.js';
+
+/**
+ * play(): go on with the night there is, playAnew(): begin another; both are done when the player has the controls, or cannot get them.
+ * tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause.
+ * Returns { loading(share), stuck(), menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead }), close() }.
+ */
+export function createCards({ play, playAnew, tellNight, settingsBar }) {
+  const card = document.getElementById('card');
+  const title = card.querySelector('h1');
+  const line = card.querySelector('p');
+  const [choices, list, keysFound, keys, more] = ['choices', 'list', 'keys-found', 'keys', 'more'].map((id) => document.getElementById(id));
+  const lines = Object.entries(WORDS.list).map(([id, text]) => [id, element('li', text)]);
+  list.append(...lines.map(([, one]) => one));
+  keys.append(...WORDS.keys.flatMap(([key, what]) => [element('dt', key), element('dd', what)]));
+  more.append(settingsBar);
+
+  /** kind: 'menu', 'question', 'pause' or 'over': the page shows by it what belongs there. buttons: [words, act] each, the main one first. */
+  function open(kind, heading, text, ...buttons) {
+    card.className = `is-${kind}`;
+    title.textContent = heading;
+    line.textContent = text;
+    choices.replaceChildren(...buttons.map(([words, act]) => createButton(words, act)));
+    card.hidden = false;
+  }
+
+  /** The browser may take a second to hand over the mouse; until then a second click would only do harm. */
+  async function start(act) {
+    card.inert = true;
+    await act();
+    card.inert = false;
+  }
+
+  function menu() {
+    const told = tellNight();
+    const goOn = [WORDS.resume, () => start(play)];
+    const anew = [WORDS.newNight, () => (told ? ask() : start(playAnew))];
+    open('menu', WORDS.title, told, ...(told ? [goOn, anew] : [anew]));
+  }
+
+  const ask = () => open('question', WORDS.sure.title, WORDS.sure.text, [WORDS.sure.yes, () => start(playAnew)], [WORDS.sure.no, menu]);
+  const toMenu = [WORDS.menu, menu];
+
+  return {
+    loading: (share) => open('menu', WORDS.title, `${WORDS.loading} ${Math.round(share * 100)}%`),
+    stuck: () => open('menu', WORDS.title, WORDS.stuck),
+    menu,
+    pause(has) {
+      for (const [id, one] of lines) one.classList.toggle('is-found', has.has(id));
+      const names = Object.entries(WORDS.keyNames).filter(([lock]) => has.has(`${lock}-key`)).map(([, name]) => name);
+      keysFound.textContent = names.length ? `${WORDS.keysFound}: ${names.join(', ')}` : '';
+      open('pause', WORDS.paused, '', [WORDS.goOn, () => start(play)], toMenu);
+    },
+    over(end) {
+      open('over', end.title, end.text, [WORDS.newNight, () => start(playAnew)], toMenu);
+      card.classList.toggle('is-dead', end.isDead);
+    },
+    close: () => { card.hidden = true; },
+  };
+}
+
+function createButton(words, act) {
+  const button = element('button', words);
+  button.type = 'button';
+  button.addEventListener('click', act);
+  return button;
+}
+
+function element(name, text) {
+  const made = document.createElement(name);
+  made.textContent = text;
+  return made;
+}

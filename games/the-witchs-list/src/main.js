@@ -1,5 +1,6 @@
 // Puts the game together: the house, the thief, and what the player does.
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
+import { createCards } from './cards.js';
 import { WANTED } from './chain.js';
 import { createEyes } from './eyes.js';
 import { createFindsView } from './finds-view.js';
@@ -18,6 +19,8 @@ import { createQuality } from './quality.js';
 import { floorAt, roomAt, roomOf, ROOMS, roomsRound, START } from './plan.js';
 import { createSave } from './save.js';
 import { createScreen } from './screen.js';
+import { createSettings } from './settings.js';
+import { createSettingsBar } from './settings-bar.js';
 import { roomsInSight } from './sight.js';
 import { gapAround, shareOfWay } from './solids.js';
 import { createSounds } from './sounds.js';
@@ -58,36 +61,64 @@ const eyes = createEyes();
 const lights = createLights(renderer, scene);
 const sounds = createSounds();
 const input = createInput(canvas, START.yaw, setPlaying);
-const screen = createScreen(input.start, startAnew);
+const settings = createSettings(() => localStorage);
+const settingsBar = createSettingsBar(settings, { onChange: applySettings, onSettled: (name) => { if (name === 'sound') sounds.sample(); } });
+const cards = createCards({ play: () => start(false), playAnew: () => start(true), tellNight, settingsBar });
+const screen = createScreen();
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
+let isAnew = false; // the player has asked for a new night
+let hasBegun = false; // there is a night to go on with
 let seen = new Set(); // the rooms in sight
 let nearby = null; // see nearby.js
 const quality = createQuality(resize);
 const kept = save.kept();
 if (kept) night.resume(kept);
-screen.list(chain.has);
+hasBegun = kept !== null;
+applySettings();
 
+/** Nothing is lost before the player really has the controls. */
+function start(anew) {
+  isAnew = anew;
+  return input.start();
+}
+
+/** The browser tells it, some time after it was asked: so only here is it decided which card comes. */
 function setPlaying(isOn) {
   isPlaying = isOn;
-  screen.setPlaying(isOn);
-  if (isOn && night.phase === 'over') beginNight();
-  if (isOn) sounds.start();
-  else sounds.pause();
+  if (!isOn) {
+    sounds.pause();
+    return night.phase === 'over' ? showEnd() : cards.pause(chain.has);
+  }
+  if (isAnew) beginNight();
+  hasBegun = true;
+  cards.close();
+  sounds.start();
 }
 
 function beginNight() {
+  save.forget();
+  sounds.happen('gone'); // she may have been hunting in the night that was left
   night.begin();
   input.look(START.yaw);
   screen.dark(false);
+  screen.say('');
 }
 
-/** Instead of the night that was kept. */
-function startAnew() {
-  save.forget();
-  beginNight();
-  screen.list(chain.has);
-  input.start();
+function showEnd() {
+  const { title, text } = WORDS.ends[night.end];
+  cards.over({ title, text: text(chain.wanted, bag.worth), isDead: night.isDead });
+}
+
+/** Of the night one can go on with. In the opening nothing would be lost yet, and from their death nobody goes on. */
+function tellNight() {
+  if (!hasBegun || night.isDead || night.phase === 'opening' || night.phase === 'over') return '';
+  return WORDS.kept(chain.wanted, Math.floor(candle.secondsLeft / 60));
+}
+
+function applySettings() {
+  sounds.setLoudness(settings.loudness);
+  input.turnBy(settings.turning);
 }
 
 function resize() {
@@ -104,7 +135,7 @@ const things = createThings(lights.letShine, turns.inTurn, workshop);
 const house = createHouseView(doors, things, lights.letShine, workshop);
 const beforeFrames = setInterval(() => turns.step(PORTION.else));
 const [held, her, witch, nook, loot] = await Promise.all([createHeldView(candle, lights.letShine, renderer), createMistressView(), createWitchView(lights.letShine), createNookView(), createLootView(things), openHouse()]).catch((error) => {
-  screen.stuck();
+  cards.stuck();
   throw error;
 });
 const gifts = createGiftsView(things);
@@ -112,7 +143,7 @@ scene.add(house.group, her.figure, witch.figure, nook.group, loot.group, gifts.g
 const findsView = createFindsView(night.finds, chain, house);
 warmUp();
 quality.settle(secondsAFrame);
-screen.ready(kept && WORDS.kept(chain.wanted, Math.floor(candle.secondsLeft / 60)));
+cards.menu();
 clearInterval(beforeFrames); // from here on the frames do it
 
 /** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?things=1: with all four things and the main key; ?opening=0: without it. */
@@ -126,7 +157,7 @@ async function openHouse() {
   const first = [...roomsInSight(thief, night.room, doors, Math.PI)];
   const things = new Set(first.flatMap((id) => roomOf(id).things.map(({ prop }) => prop)));
   let here = 0;
-  await Promise.all(first.map((id) => house.bring(id, () => screen.loading(Math.min(1, (here += 1) / things.size)))));
+  await Promise.all(first.map((id) => house.bring(id, () => cards.loading(Math.min(1, (here += 1) / things.size)))));
 }
 
 /** Every material and picture once, before anyone looks: else the picture would stop at each new door. */
@@ -223,12 +254,10 @@ const HAPPENS = {
   takes: sounds.takes,
   begun(hasHeard) {
     input.look(START.yaw);
-    screen.list(chain.has);
     screen.say(hasHeard ? WORDS.begunShort : WORDS.begun, 'witch');
   },
   resumed(next) {
     input.look(START.yaw);
-    screen.list(chain.has);
     screen.say(WORDS.whisper[next], 'witch');
   },
   keep(state) {
@@ -240,7 +269,6 @@ const HAPPENS = {
     const { room } = night.finds.find((one) => one.id === id);
     held.showFound(house.named(room, id));
     sounds.find(id);
-    screen.list(chain.has);
     screen.say(WORDS.found[id]);
   },
   took(thing) {
@@ -279,15 +307,12 @@ const HAPPENS = {
   woke({ hasLostKey, hasLostBag }) {
     input.look(START.yaw);
     screen.dark(false);
-    screen.list(chain.has);
     screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostBag && WORDS.bagLost, hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
   },
   over() {
-    document.exitPointerLock();
     screen.hint('');
     screen.say('');
-    const { title, text } = WORDS.ends[night.end];
-    screen.over({ title, text: text(chain.wanted, bag.worth), isDead: night.isDead });
+    document.exitPointerLock(); // and then the last card comes, see setPlaying
   },
 };
 
@@ -400,4 +425,4 @@ renderer.setAnimationLoop((now) => {
   draw(dt);
 });
 
-if (import.meta.env.DEV) window.game = { night, opening, witch, gifts, chain, screen, her, mistress, hiding, input, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools
+if (import.meta.env.DEV) window.game = { night, opening, witch, gifts, chain, screen, cards, settings, input, sounds, her, mistress, hiding, thief, candle, fire, held, quality, doors, eyes, lights, renderer, scene, house, play, draw, isReady: true }; // for the test tools
