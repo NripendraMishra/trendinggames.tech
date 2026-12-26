@@ -1,4 +1,4 @@
-// The two sliders on the menu and on the pause: sound, and the speed of the mouse.
+// The two sliders on the menu and on the pause: sound, and how fast mouse and fingers turn the head.
 import { RANGES } from './settings.js';
 import { WORDS } from './words.js';
 

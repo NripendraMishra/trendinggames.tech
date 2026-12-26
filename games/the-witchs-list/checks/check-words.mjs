@@ -1,5 +1,6 @@
 // The languages: has each every word, does the game pick the right one and keep it, and is the writing on the child's wall there in each?
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createLanguage } from '../src/language.js';
 import { roomOf } from '../src/plan.js';
 import SIZES from '../src/prop-sizes.json' with { type: 'json' };
@@ -42,6 +43,8 @@ for (const [name, words] of Object.entries(LANGUAGES)) {
   }
   for (const place of ['noMatches', 'wait']) assert.equal(withoutKeys(words[place]), words[place]);
 }
+const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+for (const name of Object.keys(LANGUAGES.english.fingers)) assert.ok(page.includes(`id="${name}-icon"`), `${name} has its icon`);
 
 // 2. The choice.
 for (const name of names) {

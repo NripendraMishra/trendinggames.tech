@@ -1,4 +1,4 @@
-// What the player has set: how loud it is, and how fast the mouse turns the head. Kept from one visit to the next. Plain logic.
+// What the player has set: how loud it is, and how fast mouse and fingers turn the head. Kept from one visit to the next. Plain logic.
 import { createStore } from './store.js';
 
 const PLACE = 'the-witchs-list:settings';

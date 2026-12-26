@@ -4,14 +4,15 @@ import { TITLE, WORDS } from './words.js';
 /**
  * play(): go on with the night there is, playAnew(): begin another; both are done when the player has the controls, or cannot get them.
  * opened(kind): tells which card lies there now: 'menu', 'pause' or 'over', or '' when it is gone. tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause, languageBar: on the menu.
- * Returns { loading(share), stuck(), menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead, score (of who got out), isRecord, lines: see result.js }), close(),
+ * Returns { loading(share), stuck(), lost(): the graphics card has thrown the pictures away; after it no other card comes, menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead, score (of who got out), isRecord, lines: see result.js }), close(),
  * write(): the menu lies there, and the language is another now }.
  */
 export function createCards({ play, playAnew, opened, tellNight, settingsBar, languageBar }) {
   const card = document.getElementById('card');
   const title = card.querySelector('h1');
   const line = card.querySelector('p');
-  const [choices, list, keysFound, keys, more, score, result] = ['choices', 'list', 'keys-found', 'keys', 'more', 'score', 'result'].map((id) => document.getElementById(id));
+  const [choices, list, keysFound, keys, touches, more, score, result] = ['choices', 'list', 'keys-found', 'keys', 'touches', 'more', 'score', 'result'].map((id) => document.getElementById(id));
+  let isLost = false;
   let lines = []; // of the witch's list: [id of the thing, its line]
   more.append(settingsBar);
   choices.after(languageBar);
@@ -21,10 +22,12 @@ export function createCards({ play, playAnew, opened, tellNight, settingsBar, la
     lines = Object.entries(WORDS.list).map(([id, text]) => [id, element('li', text)]);
     list.replaceChildren(...lines.map(([, one]) => one));
     keys.replaceChildren(...pairs(WORDS.keys));
+    touches.replaceChildren(...pairs(Object.entries(WORDS.fingers).map(([name, text]) => [createIcon(name), text])));
   }
 
-  /** kind: 'menu', 'question', 'pause' or 'over': the page shows by it what belongs there. buttons: [words, act] each, the main one first. */
+  /** kind: 'menu', 'question', 'pause', 'over' or 'lost': the page shows by it what belongs there. buttons: [words, act] each, the main one first. */
   function open(kind, heading, text, ...buttons) {
+    if (isLost) return;
     card.className = `is-${kind}`;
     title.textContent = heading;
     line.textContent = text;
@@ -53,6 +56,10 @@ export function createCards({ play, playAnew, opened, tellNight, settingsBar, la
   return {
     loading: (share) => open('menu', TITLE, `${WORDS.loading} ${Math.round(share * 100)}%`),
     stuck: () => open('menu', TITLE, WORDS.stuck),
+    lost() {
+      open('lost', WORDS.lost.title, WORDS.lost.text, [WORDS.lost.yes, () => location.reload()]);
+      isLost = true;
+    },
     menu,
     pause(has) {
       for (const [id, one] of lines) one.classList.toggle('is-found', has.has(id));
@@ -87,11 +94,22 @@ function createButton(words, act) {
   return button;
 }
 
+/** One of those on the buttons for the fingers, see index.html. */
+function createIcon(name) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const drawing = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  drawing.setAttribute('href', `#${name}-icon`);
+  icon.append(drawing);
+  return icon;
+}
+
 /** For a list with two columns. */
 const pairs = (lines) => lines.flatMap(([left, right]) => [element('dt', left), element('dd', right)]);
 
-function element(name, text) {
+/** inside: words, or another element. */
+function element(name, inside) {
   const made = document.createElement(name);
-  made.textContent = text;
+  made.append(inside);
   return made;
 }

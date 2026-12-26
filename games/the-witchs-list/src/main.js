@@ -6,6 +6,7 @@ import { WANTED } from './chain.js';
 import { createEyes } from './eyes.js';
 import { createFindsView } from './finds-view.js';
 import { isStone, underfoot } from './floors.js';
+import { createFullScreen } from './fullscreen.js';
 import { createGiftsView } from './gifts-view.js';
 import { hearingOf } from './hearing.js';
 import { createHeldView } from './held-view.js';
@@ -82,6 +83,7 @@ const unease = createUnease();
 const tension = createTension();
 const input = createInput(canvas, START.yaw, setPlaying);
 const touch = createTouch(input);
+const fullScreen = createFullScreen(input.stop);
 const settings = createSettings(() => localStorage);
 const language = createLanguage(() => localStorage, Object.keys(LANGUAGES));
 speakAsChosen();
@@ -109,11 +111,13 @@ applySettings();
 function speakAsChosen() {
   setWords(language.name);
   document.documentElement.lang = WORDS.code;
+  fullScreen.write();
 }
 
 /** Nothing is lost before the player really has the controls. */
 function start(anew) {
   isAnew = anew;
+  fullScreen.enter();
   return input.start();
 }
 
@@ -163,6 +167,13 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
+
+// A phone does it to a page behind another app. The pictures cannot be sent again, for only the graphics card had them (see things.js).
+canvas.addEventListener('webglcontextlost', () => {
+  cards.lost();
+  if (isPlaying) input.stop();
+  else sounds.pause();
+});
 
 const turns = createTurns();
 const workshop = createWorkshop(renderer, likeInTheHouse(), turns.inTurn, PICTURES);

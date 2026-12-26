@@ -32,6 +32,7 @@
       #card { position: fixed; inset: 0; display: grid; place-content: safe center; justify-items: center; gap: 26px; padding: 24px; overflow: auto; scrollbar-width: thin; scrollbar-color: #6b5a3c transparent; text-align: center; background: rgb(3 3 4 / 0.78); }
       #card[hidden] { display: none; }
       #card.is-menu { background: rgb(3 3 4 / 0.62); }
+      #card.is-lost { background: #050505; } /* the browser draws a mark of its own there */
       #card h1 { margin: 0; font-size: min(76px, 11vw, 12vh); font-weight: normal; line-height: 1.1; }
       #card p { margin: 0; max-width: 32em; font-size: 22px; text-wrap: balance; }
       #card p:empty { display: none; }
@@ -57,7 +58,7 @@
       #result dt { text-align: right; opacity: 0.7; }
       #result dd { margin: 0; text-align: left; text-wrap: pretty; }
       #more { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 26px 44px; margin-top: 10px; }
-      :is(.is-over, .is-question) #more, .is-menu #found { display: none; }
+      :is(.is-over, .is-question, .is-lost) #more, .is-menu #found { display: none; }
       #found { text-align: left; }
       #list { margin: 0; padding: 0; list-style: none; font-size: 21px; font-style: italic; color: #b9d8a4; }
       #list .is-found { text-decoration: line-through; opacity: 0.5; }
@@ -66,9 +67,11 @@
       #settings { display: grid; grid-template-columns: auto 170px 3em; align-items: center; gap: 12px 14px; text-align: right; }
       #settings input { width: 100%; accent-color: #b89a68; cursor: pointer; }
       #settings output { text-align: left; opacity: 0.8; }
-      #keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; opacity: 0.8; }
-      #keys dt { text-align: right; }
-      #keys dd { margin: 0; text-align: left; }
+      .is-touch #keys, body:not(.is-touch) #touches { display: none; }
+      :is(#keys, #touches) { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; opacity: 0.8; }
+      :is(#keys, #touches) dt { text-align: right; }
+      #touches svg { display: block; width: 26px; }
+      :is(#keys, #touches) dd { margin: 0; text-align: left; }
       /* For the fingers: see src/touch.js */
       #fingers { display: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
       .is-touch:has(#card[hidden]) #fingers { display: block; }
@@ -82,7 +85,8 @@
       .stick.is-running { border-color: #c4472c; }
       .stick.is-running i { background: rgb(196 71 44 / 0.75); }
       #fingers button { display: grid; place-items: center; box-sizing: border-box; padding: 0; font: inherit; color: inherit; background: rgb(5 5 5 / 0.4); border: 1px solid rgb(233 220 192 / 0.35); border-radius: 50%; opacity: 0.75; }
-      #fingers svg { width: 56%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      #fingers svg { width: 56%; }
+      :is(#fingers, #touches) svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
       #fingers button.is-pressed, #fingers button:active { background: rgb(74 58 34 / 0.9); }
       #hand-part { right: calc(30px + env(safe-area-inset-right)); bottom: 34px; width: 80px; height: 80px; }
       #fingers #hand-part.is-useful { border: 2px solid #f0c25a; color: #f0c25a; opacity: 1; }
@@ -99,10 +103,53 @@
       .is-touch #bag { right: calc(84px + env(safe-area-inset-right)); top: 26px; bottom: auto; }
       .is-touch #saved { left: 50%; transform: translateX(-50%); }
       .is-touch.is-scene #hint { display: none; } /* there are buttons for it */
+      .is-touch:not(.is-scene) #said { width: min(70vw, 760px); } /* the buttons are beside it */
       .is-touch.is-asked #said { bottom: 110px; }
+      .is-touch #card { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      .is-touch #card button { touch-action: manipulation; }
+      #turn-phone { display: none; }
+      @media (pointer: coarse) and (orientation: portrait) {
+        #turn-phone { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; padding: 24px; text-align: center; font-size: 24px; background: #050505; }
+        #turn-phone p { margin: 0; }
+        #turn-phone i { width: 56px; height: 104px; border: 4px solid #b89a68; border-radius: 13px; animation: turns 2s infinite ease-in-out; }
+      }
+      @keyframes turns { 0%, 20% { transform: none; } 65%, 100% { transform: rotate(-90deg); } }
+      /* A phone held sideways: every card on one screen, in two columns */
+      @media (max-height: 500px) and (orientation: landscape) {
+        #said { font-size: 19px; }
+        #card { gap: 9px 28px; padding: 10px calc(18px + env(safe-area-inset-right)) 10px calc(18px + env(safe-area-inset-left)); font-size: clamp(15px, 4.4vh, 18px); line-height: 1.3; }
+        #card h1, #card.is-over h1 { font-size: min(44px, 11vh); }
+        #card p, #list { font-size: 1.06em; }
+        #choices { gap: 10px; }
+        #choices button { min-width: 120px; min-height: 42px; padding: 6px 16px; font-size: 17px; }
+        #languages { gap: 4px; margin: 0; }
+        #languages button { min-height: 36px; padding: 4px 12px; }
+        #card:is(.is-menu, .is-pause, .is-over) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+        #card:is(.is-menu, .is-pause, .is-over) > * { grid-column: 1; }
+        #card:is(.is-menu, .is-pause) #more { display: contents; }
+        #more > * { grid-column: 2; justify-self: start; }
+        #more #found { grid-column: 1; justify-self: center; }
+        #settings { grid-row: 1 / span 2; grid-template-columns: auto 120px 3em; gap: 4px 10px; }
+        #settings input { height: 28px; margin: 0; }
+        :is(#keys, #touches) { grid-row: 3 / span 3; align-items: center; gap: 3px 12px; }
+        #touches svg { width: 22px; }
+        #keys-found { margin-top: 4px; }
+        #score { font-size: 24px; }
+        #card.is-over #result { grid-column: 2; grid-row: 1 / span 4; justify-self: start; font-size: 1em; gap: 5px 14px; }
+        #card.is-dead #result { grid-row-end: span 3; } /* no score */
+      }
     </style>
   </head>
   <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <g id="stick-icon"><circle cx="12" cy="12" r="9.5" /><circle cx="12" cy="12" r="3.5" /></g>
+        <g id="look-icon"><circle cx="12" cy="12" r="3" /><path d="M6 8.5 2.5 12 6 15.5M18 8.5l3.5 3.5-3.5 3.5" /></g>
+        <g id="hand-icon"><path d="M7 12.5V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6.5-6 6.5-3 0-4.5-1.5-6-4l-2.7-4.5a1.5 1.5 0 0 1 2.5-1.6z" /></g>
+        <g id="candle-icon"><path d="M12 2.5c2 2.5 2.8 3.7 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-1.5.8-2.7 2.8-5.2zM12 10.5v2M9 13h6v8.5H9z" /></g>
+        <g id="throw-icon"><path d="M3.5 17C5 8.5 12 5.5 19 10.5M19.5 5v6h-6" /><circle cx="5" cy="19" r="2.2" /></g>
+      </defs>
+    </svg>
     <canvas id="game"></canvas>
     <div id="edges"></div>
     <div id="aim"></div>
@@ -115,15 +162,16 @@
     <div id="fingers">
       <div id="look-part"></div>
       <div id="stick-part" hidden><div class="stick"><i></i></div></div>
-      <button type="button" id="hand-part" aria-label="Hand" hidden><svg viewBox="0 0 24 24"><path d="M7 12.5V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6.5-6 6.5-3 0-4.5-1.5-6-4l-2.7-4.5a1.5 1.5 0 0 1 2.5-1.6z" /></svg></button>
-      <button type="button" id="candle-part" aria-label="Candle" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5c2 2.5 2.8 3.7 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-1.5.8-2.7 2.8-5.2zM12 10.5v2M9 13h6v8.5H9z" /></svg></button>
-      <button type="button" id="throw-part" aria-label="Throw" hidden><svg viewBox="0 0 24 24"><path d="M3.5 17C5 8.5 12 5.5 19 10.5M19.5 5v6h-6" /><circle cx="5" cy="19" r="2.2" /></svg></button>
+      <button type="button" id="hand-part" aria-label="Hand" hidden><svg viewBox="0 0 24 24"><use href="#hand-icon" /></svg></button>
+      <button type="button" id="candle-part" aria-label="Candle" hidden><svg viewBox="0 0 24 24"><use href="#candle-icon" /></svg></button>
+      <button type="button" id="throw-part" aria-label="Throw" hidden><svg viewBox="0 0 24 24"><use href="#throw-icon" /></svg></button>
       <button type="button" id="pause-part" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" /></svg></button>
       <button type="button" id="skip-part" hidden></button>
       <button type="button" id="give-part" hidden></button>
       <button type="button" id="burn-part" hidden></button>
     </div>
-    <div id="card"><h1></h1><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl></div></div>
+    <div id="card"><h1></h1><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl><dl id="touches"></dl></div></div>
+    <div id="turn-phone"><i></i><p></p></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

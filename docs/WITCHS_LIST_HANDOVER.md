@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. The name "The Witch's List" was checked on the web and kept by the owner (2026-12-27): no game or film of that name found, only a series of novels by Andrew Cairns.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Step 10 (phone), plan passed 2026-12-27: 10A lighter pictures and speed (PASSED 2026-12-27 and committed, cf39c1e, not pushed), 10B fingers and buttons (PASSED 2026-12-27 and committed, not pushed), 10C small screen, words, full screen: see section 5d. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Step 10 (phone), plan passed 2026-12-27: 10A lighter pictures and speed (PASSED 2026-12-27 and committed, cf39c1e, not pushed), 10B fingers and buttons (PASSED 2026-12-27 and committed, not pushed), 10C small screen, words, full screen (PASSED 2026-12-27 and committed, not pushed); step 10 is done, see section 5d. Next: step 11, the page on the site. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
@@ -35,8 +35,8 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 8B | difficulty: milder before the thefts, a full bag louder, carpets quieter | passed, aef7884 |
 | 8C | fear: she rests after much of it; small scares in the calm | passed |
 | 9 | name (checked, kept) and languages: English, Hinglish, Spanish | passed |
-| **10** | **phone** | **10A and 10B done; now 10C** |
-| 11 | the page on the site | |
+| 10 | phone: lighter pictures, fingers, small screen | passed |
+| **11** | **the page on the site** | **plan to be passed** |
 | 12 | live, only when the owner says so | |
 
 ## 2. What can be played now
@@ -164,7 +164,7 @@ Out after 8C (rests and scares, chance about 6 in 100): careful 53% (47 before),
 - Side by side at 844x390 one hardly sees it; the writing on the wall is as easy to read.
 - `checks/phone-tour.js`: for a real phone, without any controls. It goes through six rooms by itself and writes pictures a second, the slowest one, the sharpness; also when the browser closed the page the last time. `npx vite build --mode tour --outDir <scratch>`, then `npx vite preview --outDir <scratch> --host <Wi-Fi address> --port 5200 --strictPort`. The real build does not contain it.
 - Tools: `memory.mjs phone|computer`, `halves.mjs half|whole`, `tour.mjs`, `settle.mjs`.
-- Not handled: when a phone takes the graphics away from the page (another app in front), the pictures are gone, for their bitmaps are closed. Look at it in 10C.
+- When a phone takes the graphics away from the page (another app in front), the pictures are gone, for their bitmaps are closed: see 10C.
 
 **10B, PASSED 2026-12-27.** The left thumb has a stick (up: ahead, sideways: turns, down: back), any other finger looks round, buttons for hand, candle, throwing (only with something in the bag) and pause; "Skip" in the opening, and two buttons for the last question.
 
@@ -175,9 +175,14 @@ Out after 8C (rests and scares, chance about 6 in 100): careful 53% (47 before),
 - Skip, give and burn count only when the finger lifts, and give and burn not in their first 0.8 s: this cannot be taken back.
 - Another app in front of the browser pauses the game.
 - Tools: `play-fingers.mjs walk|scene|asks|hide|death` (real touches, two at once), `served.mjs` (the served build).
-- Left for 10C: menu, pause and last card need scrolling at 390 pixels of height, and still list the keys and "Mouse speed".
 
-Plan of 10C, passed: sideways and full screen, "turn your phone", words without keys in all three languages, all cards on a small screen.
+**10C, PASSED 2026-12-27.**
+
+- `src/fullscreen.js`: every tap that begins or goes on with a night asks for full screen and holds it sideways; phones and tablets only. An iPhone has no full screen and plays in the page. Upright, `#turn-phone` covers everything and the night pauses; a tap on it asks for full screen too (for phones with their rotation switched off).
+- Cards on a low screen (up to 500 pixels, sideways): two columns, in `index.html` at the end of the styles. No scrolling at 844x390, 667x375 and 640x300 in all three languages.
+- On touch the menu and the pause show what the fingers do, with the icons of the buttons (`fingers` in the words, `<g id="...-icon">` in `index.html`). "Mouse speed" is "Look speed" everywhere, for it sets the fingers as well.
+- Graphics taken away (`webglcontextlost`): a card says so, and its button loads the page again; the night goes on from where it was last saved. After this card no other one comes.
+- Tools: `play-small.mjs english|hinglish|spanish|phone`, `full.mjs`; `play-fingers.mjs` takes a size (`walk 640 300`). Headless Edge refuses every full screen, so only a real phone shows it.
 
 ## 5a. Step 5: the witch
 
