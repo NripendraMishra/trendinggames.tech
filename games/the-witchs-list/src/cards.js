@@ -3,11 +3,11 @@ import { TITLE, WORDS } from './words.js';
 
 /**
  * play(): go on with the night there is, playAnew(): begin another; both are done when the player has the controls, or cannot get them.
- * opened(kind): tells which card lies there now: 'menu', 'pause' or 'over', or '' when it is gone. tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause, languageBar: on the menu.
- * Returns { loading(share), stuck(), lost(): the graphics card has thrown the pictures away; after it no other card comes, menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead, score (of who got out), isRecord, lines: see result.js }), close(),
+ * opened(kind): tells which card lies there now: 'menu', 'pause' or 'over', or '' when it is gone. fullGameUrl(): where the menu of a part of the game sends the player, or '' in the whole one. tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause, languageBar: on the menu.
+ * Returns { loading(share), stuck(), lost(): the graphics card has thrown the pictures away; after it no other card comes, menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead, score (of who got out), isRecord, lines: see result.js }), part(url): a part of the game is over, and goes on there, close(),
  * write(): the menu lies there, and the language is another now }.
  */
-export function createCards({ play, playAnew, opened, tellNight, settingsBar, languageBar }) {
+export function createCards({ play, playAnew, opened, tellNight, fullGameUrl, settingsBar, languageBar }) {
   const card = document.getElementById('card');
   const title = card.querySelector('h1');
   const line = card.querySelector('p');
@@ -25,13 +25,13 @@ export function createCards({ play, playAnew, opened, tellNight, settingsBar, la
     touches.replaceChildren(...pairs(Object.entries(WORDS.fingers).map(([name, text]) => [createIcon(name), text])));
   }
 
-  /** kind: 'menu', 'question', 'pause', 'over' or 'lost': the page shows by it what belongs there. buttons: [words, act] each, the main one first. */
+  /** kind: 'menu', 'question', 'pause', 'over', 'part' or 'lost': the page shows by it what belongs there. buttons: [words, act] each, the main one first; act: what it does, or the address it opens. */
   function open(kind, heading, text, ...buttons) {
     if (isLost) return;
     card.className = `is-${kind}`;
     title.textContent = heading;
     line.textContent = text;
-    choices.replaceChildren(...buttons.map(([words, act]) => createButton(words, act)));
+    choices.replaceChildren(...buttons.map(([words, act]) => (typeof act === 'string' ? createLink : createButton)(words, act)));
     card.hidden = false;
   }
 
@@ -46,7 +46,8 @@ export function createCards({ play, playAnew, opened, tellNight, settingsBar, la
     const told = tellNight();
     const goOn = [WORDS.resume, () => start(play)];
     const anew = [WORDS.newNight, () => (told ? ask() : start(playAnew))];
-    open('menu', TITLE, told, ...(told ? [goOn, anew] : [anew]));
+    const fullGame = fullGameUrl();
+    open('menu', TITLE, told, ...(told ? [goOn, anew] : [anew]), ...(fullGame ? [[WORDS.fullGame, fullGame]] : []));
     opened('menu');
   }
 
@@ -76,6 +77,10 @@ export function createCards({ play, playAnew, opened, tellNight, settingsBar, la
       card.classList.toggle('is-dead', end.isDead);
       opened('over');
     },
+    part(url) {
+      open('part', WORDS.part.title, WORDS.part.text, [WORDS.part.goOn, url], [WORDS.newNight, () => start(playAnew)], toMenu());
+      opened('over');
+    },
     close() {
       card.hidden = true;
       opened('');
@@ -92,6 +97,13 @@ function createButton(words, act) {
   button.type = 'button';
   button.addEventListener('click', act);
   return button;
+}
+
+/** In a new tab: the game stands inside a page of itch.io. */
+function createLink(words, url) {
+  const link = element('a', words);
+  Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
+  return link;
 }
 
 /** One of those on the buttons for the fingers, see index.html. */

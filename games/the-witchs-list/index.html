@@ -49,8 +49,9 @@
       #card[inert] { opacity: 0.6; }
       #choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
       #choices:empty { display: none; }
-      #choices button { min-width: 190px; padding: 12px 26px; font: inherit; font-size: 22px; color: inherit; background: rgb(20 17 13 / 0.8); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; }
-      #choices button:is(:hover, :focus-visible) { background: rgb(74 58 34 / 0.9); border-color: #e9dcc0; }
+      #choices :is(button, a) { min-width: 190px; padding: 12px 26px; font: inherit; font-size: 22px; color: inherit; background: rgb(20 17 13 / 0.8); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; }
+      #choices a { display: grid; place-content: center; box-sizing: border-box; text-decoration: none; }
+      #choices :is(button, a):is(:hover, :focus-visible) { background: rgb(74 58 34 / 0.9); border-color: #e9dcc0; }
       #languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: -8px; }
       #card:not(.is-menu) #languages, #choices:empty ~ #languages { display: none; } /* while the house opens there is nothing to choose yet */
       #languages button { padding: 6px 16px; font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 4px; opacity: 0.65; cursor: pointer; }
@@ -68,7 +69,7 @@
       #result dt { text-align: right; opacity: 0.7; }
       #result dd { margin: 0; text-align: left; text-wrap: pretty; }
       #more { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 26px 44px; margin-top: 10px; }
-      :is(.is-over, .is-question, .is-lost) #more, .is-menu #found { display: none; }
+      :is(.is-over, .is-part, .is-question, .is-lost) #more, .is-menu #found { display: none; }
       #found { text-align: left; }
       #list { margin: 0; padding: 0; list-style: none; font-size: 21px; font-style: italic; color: #b9d8a4; }
       #list .is-found { text-decoration: line-through; opacity: 0.5; }
@@ -116,7 +117,7 @@
       .is-touch:not(.is-scene) #said { width: min(70vw, 760px); } /* the buttons are beside it */
       .is-touch.is-asked #said { bottom: 110px; }
       .is-touch #card { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-      .is-touch #card button { touch-action: manipulation; }
+      .is-touch #card :is(button, a) { touch-action: manipulation; }
       #turn-phone { display: none; }
       @media (pointer: coarse) and (orientation: portrait) {
         #turn-phone { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; padding: 24px; text-align: center; font-size: 24px; background: #050505; }
@@ -132,7 +133,7 @@
         #card h1, #card.is-over h1 { font-size: min(44px, 11vh); }
         #card p, #list { font-size: 1.06em; }
         #choices { gap: 10px; }
-        #choices button { min-width: 120px; min-height: 42px; padding: 6px 16px; font-size: 17px; }
+        #choices :is(button, a) { min-width: 120px; min-height: 42px; padding: 6px 16px; font-size: 17px; }
         #languages { gap: 4px; margin: 0; }
         #languages button { min-height: 36px; padding: 4px 12px; }
         #card:is(.is-menu, .is-pause, .is-over) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }

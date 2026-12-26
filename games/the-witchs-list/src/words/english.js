@@ -10,6 +10,8 @@ export const ENGLISH = {
   resume: 'Continue',
   newNight: 'New night',
   menu: 'Menu',
+  fullGame: 'Play the full game free', // these two only on itch.io, see itch.js
+  part: { title: 'Two of four', text: 'Two things are still in this house, and so are you. This night goes on in the full game: free, in your browser, with everything you have found.', goOn: 'Go on with this night' },
   paused: 'Paused',
   goOn: 'Go on',
   sure: { title: 'A new night?', text: 'The night you left will be lost, with everything you have found in it.', yes: 'Begin a new night', no: 'Back' },

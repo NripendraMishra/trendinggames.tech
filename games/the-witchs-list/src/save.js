@@ -14,14 +14,21 @@ export function createSave(storage) {
   const store = createStore(storage, PLACE);
   return {
     kept() {
-      const saved = store.read();
-      try {
-        return isGood(saved) ? saved.state : null;
-      } catch { return null; } // parts of it are missing
+      return unpack(store.read());
     },
-    keep: (state) => store.write({ version: VERSION, state }),
+    keep: (state) => store.write(pack(state)),
     forget: store.forget,
   };
+}
+
+/** A night as it is kept, or sent along in a link (see itch.js). */
+export const pack = (state) => ({ version: VERSION, state });
+
+/** Returns the state, or null when it cannot be used. */
+export function unpack(saved) {
+  try {
+    return isGood(saved) ? saved.state : null;
+  } catch { return null; } // parts of it are missing
 }
 
 const isCount = (number) => Number.isInteger(number) && number >= 0;

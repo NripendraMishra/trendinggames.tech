@@ -10,6 +10,8 @@ export const HINGLISH = {
   resume: 'Aage khelo',
   newNight: 'Nayi raat',
   menu: 'Menu',
+  fullGame: 'Poora game free khelo', // these two only on itch.io, see itch.js
+  part: { title: 'Chaar mein se do', text: 'Do cheezein abhi isi ghar mein hain, aur tum bhi. Yeh raat poore game mein aage chalti hai: free, browser mein, aur jo mila hai woh sab saath.', goOn: 'Yahi raat aage khelo' },
   paused: 'Khel ruka hua hai',
   goOn: 'Wapas khelo',
   sure: { title: 'Nayi raat?', text: 'Purani raat mit jaayegi, aur usme jo kuch mila tha woh bhi.', yes: 'Nayi raat shuru karo', no: 'Wapas' },

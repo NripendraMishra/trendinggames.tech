@@ -30,13 +30,14 @@ const CAUGHT = 2; // seconds that the player sees her face
 export const TIMES = 3; // the third time she keeps the thief
 const PRICE = 120; // seconds of candle, each time
 const READS = 1.5; // seconds: so long after the warning at the main door a hand does not open it, or who presses twice would be dead; and so long nobody may have pressed a key before the witch takes an answer
+const PARTING = 4.5; // seconds from the last theft of a part of the game until it is over: long enough for her cry
 const DEADLY = ['mistress', 'candle', 'list']; // ends
 
 /**
- * wishes: see candle.js, hasOpening: every night begins with it (see opening.js), scares: how often the house frightens the thief in the calm, 1 is as usual (see scares.js; without it never), and for tests isUnlocked: no door is locked, and hasAll: they have the four things and the key of the main door. Returns { phase: 'opening', 'free', 'caught', 'dying', 'bargain' (all four things, and the witch wants them), 'ending' or 'over', opening, scene (what plays by itself: the opening, the witch who comes for the thief, see deaths.js, the bargain and what comes of it, see endings.js, or null), since (seconds of being caught), times (caught so far), doors,
+ * wishes: see candle.js, hasOpening: every night begins with it (see opening.js), endsAfter: with so many of the four things the night is over, for a build that is only a part of the game (see itch.js; without it never), scares: how often the house frightens the thief in the calm, 1 is as usual (see scares.js; without it never), and for tests isUnlocked: no door is locked, and hasAll: they have the four things and the key of the main door. Returns { phase: 'opening', 'free', 'caught', 'dying', 'bargain' (all four things, and the witch wants them), 'ending', 'parting' (see endsAfter) or 'over', opening, scene (what plays by itself: the opening, the witch who comes for the thief, see deaths.js, the bargain and what comes of it, see endings.js, or null), since (seconds of being caught, or of parting), times (caught so far), doors,
  * walls, nooks, finds, lying (valuables, matches and lost bags that one can take, see loot.js), flying (what was thrown and has not come
  * down yet: [{ thing, flight (see flight.js), since }]), bag (see bag.js), thief, candle, chain, mistress, hiding (see hiding.js), room, reach (the door in reach), nook (the hiding place in
- * reach), find (the thing in reach, one of finds or lying), end (how it ends: 'mistress' has kept the thief, the witch has them because of the 'candle' or the 'list', the thief 'gave' her the things or 'burned' them, or '' as long as it goes on), isDead,
+ * reach), find (the thing in reach, one of finds or lying), end (how it ends: 'mistress' has kept the thief, the witch has them because of the 'candle' or the 'list', the thief 'gave' her the things or 'burned' them, a 'part' of the game is over, or '' as long as it goes on), isDead,
  * isAsked (the witch waits for the answer),
  * isWarned (the witch waits outside, they have been told, and the hand would open the main door all the same),
  * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), ghost and flame (see scares.js), begin(), resume(state): goes on with a night that was kept, step(dt, controls) }.
@@ -44,7 +45,7 @@ const DEADLY = ['mistress', 'candle', 'list']; // ends
  * The score is the worth of the bag of whoever gets out.
  * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door, just pushed), 'fellShut' (door), 'hide' (nook, on the way in or out), 'candle' (see
  * there), 'line', 'taken', 'slam' (see opening.js), 'begun' (did they hear the opening to its end?), 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have: the warning),
- * 'dying' (how), 'bargain', 'asked' (now they may answer), what deaths.js and endings.js tell but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'appears', 'vanishes', 'opensItself' (see scares.js), 'caught' (nook, when she pulled them
+ * 'dying' (how), 'bargain', 'asked' (now they may answer), what deaths.js and endings.js tell but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'parts' (see endsAfter), 'heard', 'saw', 'felt', 'lost', 'appears', 'vanishes', 'opensItself' (see scares.js), 'caught' (nook, when she pulled them
  * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'resumed' (id of what is next), 'keep' (state: from here one can go on another day), 'forget' (there is nothing to go on with any more), 'over'.
  */
 export function createNight(wishes = {}, random = Math.random) {
@@ -88,6 +89,7 @@ export function createNight(wishes = {}, random = Math.random) {
     mistress.provoke(chain.wanted);
     greeting = ['resumed', chain.next];
     wake(waitsNow());
+    if (isPartDone()) enter('over', null, 'part');
   }
 
   function setUp({ has, opened, unlocked = [], candle: left, times, lying, bag: things = [] }) {
@@ -136,6 +138,7 @@ export function createNight(wishes = {}, random = Math.random) {
     else if (night.phase === 'caught') suffer(dt);
     else if (night.phase === 'dying' || night.phase === 'ending') playOn(dt, controls);
     else if (night.phase === 'bargain') bargain(dt, controls);
+    else if (night.phase === 'parting') part(dt, controls);
     return happened;
   }
 
@@ -302,6 +305,21 @@ export function createNight(wishes = {}, random = Math.random) {
     mistress.provoke(chain.wanted);
     tell('worse', chain.wanted);
     tell('keep', state());
+    if (!isPartDone()) return;
+    enter('parting', null);
+    night.since = 0;
+    tell('parts');
+  }
+
+  const isPartDone = () => chain.wanted >= (wishes.endsAfter ?? Infinity);
+
+  /** They stand and hear her. The night stays kept: it goes on in the whole game. */
+  function part(dt, { yaw, pitch }) {
+    Object.assign(thief, { yaw, pitch, speed: 0 });
+    night.since += dt;
+    if (night.since < PARTING) return;
+    Object.assign(night, { phase: 'over', end: 'part' });
+    tell('over');
   }
 
   /** With all four things. The candle does not get shorter while she waits. */

@@ -10,6 +10,8 @@ export const SPANISH = {
   resume: 'Continuar',
   newNight: 'Nueva noche',
   menu: 'Menú',
+  fullGame: 'Jugar gratis al juego completo', // these two only on itch.io, see itch.js
+  part: { title: 'Dos de cuatro', text: 'Quedan dos cosas en esta casa, y tú también sigues dentro. Esta noche continúa en el juego completo: gratis, en tu navegador y con todo lo que encontraste.', goOn: 'Seguir con esta noche' },
   paused: 'En pausa',
   goOn: 'Seguir jugando',
   sure: { title: '¿Una nueva noche?', text: 'Perderás la noche que dejaste, con todo lo que encontraste en ella.', yes: 'Empezar una nueva noche', no: 'Volver' },

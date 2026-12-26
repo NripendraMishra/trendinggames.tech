@@ -12,6 +12,7 @@ import { hearingOf } from './hearing.js';
 import { createHeldView } from './held-view.js';
 import { createHouseView } from './house-view.js';
 import { createInput } from './input.js';
+import { arrivalFrom, furtherOf, goOnUrl, IS_ITCH, ITCH_THEFTS, SITE_URL } from './itch.js';
 import { createLanguage } from './language.js';
 import { createLanguageBar } from './language-bar.js';
 import { createLights, likeInTheHouse } from './lights.js';
@@ -56,6 +57,7 @@ const AFTER_HER_CRY = 2.4; // seconds until the witch can be heard again
 const CARD_MUSIC = { menu: 'lullaby', over: 'lullaby', dead: 'breaks' }; // see card-music.js; the pause is silent
 const PICTURES = matchMedia('(pointer: coarse)').matches ? 0.5 : 1; // a phone's browser closes a page that takes too much memory: whole pictures are more than 1,000 MB, halves about 300
 const PORTION = { playing: 4, else: 25 }; // milliseconds a frame for getting the next rooms ready
+const PARTS = 2.6; // seconds after the last theft of the itch.io build until it gets dark
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
 
 const canvas = document.getElementById('game');
@@ -70,7 +72,7 @@ scene.background = new Color(0x020203);
 
 const wishes = import.meta.env.DEV ? asked() : {};
 const isTrial = Object.keys(wishes).some((wish) => wish !== 'hasOpening'); // such a night is neither kept, nor does it go on with a real one, and it counts for no record
-const night = createNight({ hasOpening: true, scares: 1, ...wishes });
+const night = createNight({ hasOpening: true, scares: 1, endsAfter: IS_ITCH ? ITCH_THEFTS : undefined, ...wishes });
 const shelf = () => (isTrial ? null : localStorage);
 const save = createSave(shelf);
 const records = createRecords(shelf);
@@ -86,6 +88,7 @@ const touch = createTouch(input);
 const fullScreen = createFullScreen(input.stop);
 const settings = createSettings(() => localStorage);
 const language = createLanguage(() => localStorage, Object.keys(LANGUAGES));
+const arrived = arrive();
 speakAsChosen();
 const settingsBar = createSettingsBar(settings, { onChange: applySettings, onSettled: (name) => { if (name === 'sound') sounds.sample(); } });
 const languageBar = createLanguageBar(language, () => {
@@ -93,7 +96,7 @@ const languageBar = createLanguageBar(language, () => {
   settingsBar.write();
   cards.write();
 });
-const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, settingsBar: settingsBar.bar, languageBar });
+const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, fullGameUrl, settingsBar: settingsBar.bar, languageBar });
 const screen = createScreen(() => input.isTouch);
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
@@ -103,10 +106,21 @@ let hasBegun = false; // there is a night to go on with
 let seen = new Set(); // the rooms in sight
 let nearby = null; // see nearby.js
 const quality = createQuality(resize);
-const kept = save.kept();
+const kept = furtherOf(save.kept(), arrived);
+if (kept && kept === arrived) save.keep(kept);
+let lastKept = kept; // the browser may refuse to keep it, above all in the frame on itch.io
 if (kept) night.resume(kept);
 hasBegun = kept !== null;
 applySettings();
+
+/** From the end of the itch.io build. Its night leaves the address, or a reload would bring it back. Returns its state, or null. */
+function arrive() {
+  const arrival = arrivalFrom(location.hash);
+  if (!arrival) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (Object.hasOwn(LANGUAGES, arrival.language)) language.choose(arrival.language);
+  return arrival.state;
+}
 
 function speakAsChosen() {
   setWords(language.name);
@@ -146,6 +160,7 @@ function beginNight() {
 }
 
 function showEnd() {
+  if (night.end === 'part') return cards.part(fullGameUrl());
   const { title, text } = WORDS.ends[night.end];
   cards.over({ title, text: text(chain.wanted), isDead: night.isDead, score: bag.worth, isRecord, lines: linesOf(night, records) });
 }
@@ -154,6 +169,12 @@ function showEnd() {
 function tellNight() {
   if (!hasBegun || night.isDead || night.phase === 'opening' || night.phase === 'over') return '';
   return WORDS.kept(chain.wanted, Math.floor(candle.secondsLeft / 60));
+}
+
+/** Where the itch.io build sends the player: with their night when they have come to its end. */
+function fullGameUrl() {
+  if (!IS_ITCH) return '';
+  return night.end === 'part' ? goOnUrl(lastKept, language.name) : SITE_URL;
 }
 
 function applySettings() {
@@ -192,7 +213,8 @@ const findsView = createFindsView(night.finds, chain, house);
 const writingView = createWritingView(house, language);
 warmUp();
 quality.settle(secondsAFrame);
-cards.menu();
+if (night.end === 'part') showEnd();
+else cards.menu();
 sounds.load();
 clearInterval(beforeFrames); // from here on the frames do it
 
@@ -332,6 +354,7 @@ const HAPPENS = {
     HAPPENS.whisper(next);
   },
   keep(state) {
+    lastKept = state;
     if (save.keep(state) && night.phase === 'free') screen.saved(); // not while she screams
   },
   forget: () => save.forget(),
@@ -366,6 +389,10 @@ const HAPPENS = {
     sounds.say(['worst'], 'flame', AFTER_HER_CRY);
     gifts.bring();
   },
+  parts() {
+    sounds.happen('gone');
+    screen.hint('');
+  },
   saw: () => sounds.happen('saw'),
   caught(foundIn) {
     if (foundIn) sounds.nook(foundIn.kind);
@@ -379,7 +406,7 @@ const HAPPENS = {
     screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostBag && WORDS.bagLost, hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
   },
   over() {
-    isRecord = !night.isDead && records.add(night.end, bag.worth);
+    isRecord = !night.isDead && night.end !== 'part' && records.add(night.end, bag.worth);
     screen.hint('');
     fallQuiet();
     input.stop(); // and then the last card comes, see setPlaying
@@ -504,6 +531,7 @@ function draw(dt, body = thief, place = night.room) {
     witch.face.draw(renderer, eyes.camera);
   } else if (!isCaught) held.draw(renderer, eyes.camera);
   if (shown) screen.dark(Boolean(shown.isDark));
+  if (night.phase === 'parting') screen.dark(night.since > PARTS);
   if (!isCaught) return;
   her.scream(night.since);
   her.draw(renderer, eyes.camera);
