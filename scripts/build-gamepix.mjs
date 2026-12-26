@@ -1,5 +1,5 @@
 // Builds the GamePix upload of one game:
-//   node scripts/build-gamepix.mjs <name>       name = tractor-haul-horror | she-moves-in-the-dark
+//   node scripts/build-gamepix.mjs <name>       name = tractor-haul-horror | she-moves-in-the-dark | the-witchs-list
 //   → gamepix-dist/<name>/      the files, to test locally
 //   → gamepix-dist/<name>.zip   upload this on my.gamepix.com
 //
@@ -19,6 +19,7 @@ const BUILDS = {
     game: 'she-moves-in-the-dark', title: 'She Moves in the Dark', page: 'index.html', files: ['models', 'sounds'],
     instead: { 'sounds/morning.mp3': 'gamepix/morning.mp3' }, // without the temple bell
   },
+  'the-witchs-list': { game: 'the-witchs-list', title: "The Witch's List", page: 'index.html', files: ['models', 'music', 'pictures', 'sounds', 'voices'] },
 };
 const NAME = process.argv[2];
 if (!BUILDS[NAME]) throw new Error(`usage: node scripts/build-gamepix.mjs <${Object.keys(BUILDS).join(' | ')}>`);

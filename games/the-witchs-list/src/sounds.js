@@ -20,13 +20,14 @@ const RATE = 44100; // of all files
 const LOUD = { sample: 1, strike: 0.5, flare: 0.22, blow: 0.4, gust: 0.7, sizzle: 0.12, metal: 0.11, wood: 0.35, slam: 2.2, mainDoor: 0.5, laugh: 0.9, bite: 0.8, near: 0.45, passes: 0.8, burns: 0.9, takes: 0.75 };
 const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86, stops: 0.12 }; // from far away: how loud, beside right here; dull: hertz, far and here; stops: seconds, when she speaks
 
-/** Returns { load(): gets all files, before they are needed, start(), pause(), setLoudness(share): of everything, 0 to 1, sample(): lets one hear how loud that is, while the game is paused too, slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(),
+/** Returns { load(): gets all files, before they are needed, start(), pause(), setLoudness(share): of everything, 0 to 1, silence(isSilent): of everything too, whatever the player has chosen, sample(): lets one hear how loud that is, while the game is paused too, slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(),
  * candle(what), say(names, place, wait), hush() and mouth(): see voices.js, all of foley.js, around(...) and noise(...): step and noise of place-sounds.js, happen(what), cry(thefts), step(dt, her): see her-sounds.js,
  * music(tension, thefts): of the night, at every moment, scene(name), endScene(): see score.js, card(piece): see card-music.js }. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let outlet = null; // everything of the night goes through it
   let loudness = 1;
+  let isSilent = false;
   let files = null; // promised: Map of name to sound
   let parts = null; // { studio, foley, places, her, scenes, voices, score }, as soon as all files are here
   /** Nothing is heard of it before that. */
@@ -44,22 +45,33 @@ export function createSounds() {
   async function start() {
     if (context) return context.resume();
     context = new AudioContext();
-    outlet = createOutlet(context, loudness);
+    outlet = createOutlet(context, heard());
     const buffers = await load();
     const studio = createStudio(context, outlet.entry, buffers);
     parts = { studio, foley: createFoley(studio), places: createPlaceSounds(studio, SOURCES), her: createHerSounds(context, outlet.entry, buffers), scenes: createScenes(studio), voices: createVoices(studio), score: createScore(studio) };
   }
 
+  const heard = () => (isSilent ? 0 : loudness);
+
+  function tellLoudness() {
+    outlet?.setLoudness(heard());
+    cardMusic.setLoudness(heard());
+  }
+
   function setLoudness(share) {
     loudness = share;
-    outlet?.setLoudness(share);
-    cardMusic.setLoudness(share);
+    tellLoudness();
+  }
+
+  function silence(shall) {
+    isSilent = shall;
+    tellLoudness();
   }
 
   /** Beside the rest: that stands still while the player is on the menu. */
   function sample() {
     const door = new Audio('./sounds/door-open.mp3');
-    door.volume = LOUD.sample * loudness;
+    door.volume = LOUD.sample * heard();
     door.play().catch(() => {}); // no matter, it is only to try it
   }
 
@@ -69,7 +81,7 @@ export function createSounds() {
   }
 
   return {
-    load, start, setLoudness, say, sample, card: cardMusic.play,
+    load, start, setLoudness, silence, say, sample, card: cardMusic.play,
     music: (tension, thefts) => parts?.score.follow(tension, thefts, parts.voices.isSpeaking()),
     pause: () => context?.suspend(),
     ...Object.fromEntries(Object.entries({

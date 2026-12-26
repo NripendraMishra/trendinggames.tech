@@ -25,6 +25,7 @@ import { createNookView } from './nook-view.js';
 import { createQuality } from './quality.js';
 import { picturesOf } from './pictures.js';
 import { floorAt, roomAt, roomOf, ROOMS, roomsRound, START } from './plan.js';
+import { createPortal, IS_GAMEPIX } from './portal.js';
 import { createRecords } from './records.js';
 import { linesOf } from './result.js';
 import { createSave } from './save.js';
@@ -83,6 +84,7 @@ const sounds = createSounds();
 const ambience = createAmbience();
 const unease = createUnease();
 const tension = createTension();
+const portal = createPortal(IS_GAMEPIX ? window.GamePix : null, () => performance.now() / 1000);
 const input = createInput(canvas, START.yaw, setPlaying);
 const touch = createTouch(input);
 const fullScreen = createFullScreen(input.stop);
@@ -96,10 +98,12 @@ const languageBar = createLanguageBar(language, () => {
   settingsBar.write();
   cards.write();
 });
-const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, fullGameUrl, settingsBar: settingsBar.bar, languageBar });
+const cards = createCards({ play: () => start(false), playAnew: () => portal.beforeNight(() => start(true)), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, fullGameUrl, settingsBar: settingsBar.bar, languageBar });
 const screen = createScreen(() => input.isTouch);
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
+let isHeld = false; // by the portal, as while an ad is on
+let isSilenced = false; // by the portal, while the game goes on
 let isAnew = false; // the player has asked for a new night
 let isRecord = false; // the night that is over
 let hasBegun = false; // there is a night to go on with
@@ -144,6 +148,7 @@ function setPlaying(isOn) {
   }
   if (isAnew) beginNight();
   hasBegun = true;
+  portal.nightGoesOn();
   cards.close();
   scrollTo(0, 0);
   sounds.start();
@@ -176,6 +181,20 @@ function fullGameUrl() {
   if (!IS_ITCH) return '';
   return night.end === 'part' ? goOnUrl(lastKept, language.name) : SITE_URL;
 }
+
+/** shall: the portal may say the same twice. */
+function hold(shall) {
+  isHeld = shall;
+  if (isHeld && isPlaying) input.stop(); // afterwards the pause lies there: nobody is thrown back into the hunt
+  hush();
+}
+
+function silence(shall) {
+  isSilenced = shall;
+  hush();
+}
+
+const hush = () => sounds.silence(isHeld || isSilenced);
 
 function applySettings() {
   sounds.setLoudness(settings.loudness);
@@ -215,6 +234,7 @@ warmUp();
 quality.settle(secondsAFrame);
 if (night.end === 'part') showEnd();
 else cards.menu();
+portal.ready(hold, silence);
 sounds.load();
 clearInterval(beforeFrames); // from here on the frames do it
 
@@ -229,7 +249,12 @@ async function openHouse() {
   const first = [...roomsInSight(thief, night.room, doors, Math.PI)];
   const things = new Set(first.flatMap((id) => roomOf(id).things.map(({ prop }) => prop)));
   let here = 0;
-  await Promise.all(first.map((id) => house.bring(id, () => cards.loading(Math.min(1, (here += 1) / things.size)))));
+  await Promise.all(first.map((id) => house.bring(id, () => {
+    here += 1;
+    const share = Math.min(1, here / things.size);
+    cards.loading(share);
+    portal.loading(share);
+  })));
 }
 
 /** Every material and picture once, before anyone looks: else the picture would stop at each new door. */
@@ -406,6 +431,7 @@ const HAPPENS = {
     screen.say([night.foundIn && WORDS.foundIn, WORDS.caught[night.times], hasLostBag && WORDS.bagLost, hasLostKey && WORDS.keyBack].filter(Boolean).join(' '));
   },
   over() {
+    portal.nightEnds(!night.isDead);
     isRecord = !night.isDead && night.end !== 'part' && records.add(night.end, bag.worth);
     screen.hint('');
     fallQuiet();
@@ -546,6 +572,7 @@ renderer.setAnimationLoop((now) => {
   const seconds = Math.max(0, (now - last) / 1000); // the first frame may have begun before last was set
   const dt = Math.min(seconds, LONGEST_STEP);
   last = now;
+  if (isHeld) return; // an ad lies over the picture
   prepare();
   if (isPlaying) {
     play(dt);

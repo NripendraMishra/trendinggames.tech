@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="horror">
+<html lang="en" data-theme="horror" data-build="%MODE%">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -120,7 +120,7 @@
       .is-touch #card :is(button, a) { touch-action: manipulation; }
       #turn-phone { display: none; }
       @media (pointer: coarse) and (orientation: portrait) {
-        #turn-phone { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; padding: 24px; text-align: center; font-size: 24px; background: #050505; }
+        :root:not([data-build="gamepix"]) #turn-phone { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; padding: 24px; text-align: center; font-size: 24px; background: #050505; }
         #turn-phone p { margin: 0; }
         #turn-phone strong { font-size: min(44px, 11vw); font-weight: normal; line-height: 1.1; }
         #turn-phone i { width: 56px; height: 104px; border: 4px solid #b89a68; border-radius: 13px; animation: turns 2s infinite ease-in-out; }
