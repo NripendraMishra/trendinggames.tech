@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and is committed too. Now 7C (menu, hunt, deaths, endings, loudness of all; 0 credits).** All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Next: the plan of step 8 (fear and difficulty), which needs its own yes. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
@@ -29,8 +29,8 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 6B | menu and pause | passed, 941109b |
 | 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2" | passed, 2ee9cee |
 | 7A | sounds of the house, steps by floor, doors, things, noises far away | passed, abeb8b8 |
-| 7B | voices of the witch and the mistress: 34 recordings, English | passed |
-| **7C** | **menu, hunt, deaths, endings; loudness of all** | **being built** |
+| 7B | voices of the witch and the mistress: 34 recordings, English | passed, 5b1fab8 |
+| 7C | music of menu, hunt, deaths and endings; loudness of all | passed |
 | 8 | fear and difficulty, checked with bots | |
 | 9 | name and languages | |
 | 10 | phone | |
@@ -45,8 +45,7 @@ These parts are only stand-ins:
 
 | Now | Comes with |
 |---|---|
-| The witch's laugh is a girl's from Pixabay, made old by `art/witch_laugh.py`, not of the voice that speaks | 7C, if the owner minds |
-| Sounds of the hunt, the deaths and the endings: from She Moves in the Dark, or made by code; the menu is silent | 7C |
+| The witch's laugh is a girl's from Pixabay, made old by `art/witch_laugh.py`, not of the voice that speaks. The owner passed 7B without minding it | only if the owner asks (costs credits) |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
 ## 3. How the code is laid out
@@ -215,6 +214,17 @@ node art/measure_props.mjs
 - All sounds are now loaded while the menu is shown, not after the first click, so that her first line is not lost.
 - `checks/check-voices.mjs`: the spoken words are those on the screen, each line can be heard to its end, her mouth moves as long. Change a line in `words.js` and this check tells it.
 - `~/Downloads/witchs-list-tools/play-voices.mjs opening|skip|candle|list [0-3]|burned|gave|flame` plays them in the page and measures them.
+
+**7C, passed:** `art/music.py` composes all music out of numbers (free, ours): seven pieces in `public/music/`, and `src/music-lengths.json`.
+
+- One lullaby of an old music box runs through it: `lullaby` (menu, and the last card of who got out), `breaks` (last card of the dead: the box runs down and stops at a wrong note), `bound` (E: the mistress follows the witch), `free` (F: in a major key), `rises` (7 s up to her face, or to the mistress taking the witch; `RISES` in `src/scene.js` must be as long), and `stalks` and `chase` for the hunt.
+- `src/tension.js` (rules): the music is silent until she has seen the thief, so it never tells what they cannot know. In a hunt `chase` grows the nearer she is and the longer it lasts; when she has lost them only `stalks` stays, and goes slowly after she has given up. It also presses while the witch waits for the answer. With every theft the hunt sounds 2% faster and higher.
+- `src/score.js` plays it in the night and steps back while somebody speaks. `src/card-music.js` plays on the cards with a sound clock of its own, because the one of the night stands still then; the pause is silent. Before the first click a browser allows no sound, so at the first visit the menu music begins with the first click or key.
+- The hunt has nothing above 700 Hz: there her dress is 7 to 12 dB louder than the music at 3 m. The old drone is gone, and the heart is silent in a hunt, for the drums beat instead.
+- Loudness of all: `createOutlet` in `src/studio.js` presses down what is loud and brings up the rest by about 5 dB. Steps, doors and things came up by 3 to 5 dB, screams stayed where they were (-10.5 to -11 dB), voices are about -13 to -18, the hunt at most -22, nothing over peak 0.8.
+- `checks/check-music.mjs`; `~/Downloads/witchs-list-tools/play-music.mjs cards|hunt|candle|gave|burned`, and `hear.mjs <folder> [part] [1/3]` measures a third of all sounds (run three at once).
+
+**Checked for 7C:** all twenty-two checks, the build, play-music with every part, play-save, play-menu, play-again, play-voices opening, play-worse, play-sounds, play-death list 2 run, without errors. How it sounds to an ear: only the owner can tell.
 
 **Checked for 7B:** all twenty-one checks, the build, play-voices with every part (all 34 were heard), play-opening run, play-save, play-again, play-menu, play-worse, play-after, play-sounds, without errors. The words of each recording were checked by speech recognition. How it sounds to an ear: only the owner can tell.
 

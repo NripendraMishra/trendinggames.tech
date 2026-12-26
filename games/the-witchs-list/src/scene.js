@@ -3,6 +3,8 @@
 import { START } from './plan.js';
 import { valuesAt } from './tracks.js';
 
+export const RISES = 7; // seconds that the music needs to its highest point, where it breaks off: the piece of that name in art/music.py
+
 const turned = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 
 /**

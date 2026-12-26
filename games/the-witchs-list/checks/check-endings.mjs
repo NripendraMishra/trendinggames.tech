@@ -84,8 +84,8 @@ for (const [state, { wishes, dress, answer, how, costs = 0 }] of Object.entries(
 
 // 3. The two ends.
 const TELLS = {
-  gave: { key: 'give', wants: 'diary comb doll ring laugh mine passes come keep forget over' },
-  burned: { key: 'candle', wants: 'what diary comb no doll ring passes sister blown takes caught go forget over' },
+  gave: { key: 'give', wants: 'diary comb doll ring laugh mine music passes come keep forget over' },
+  burned: { key: 'candle', wants: 'what diary music comb no doll ring passes sister blown takes caught music go forget over' },
 };
 for (const [how, { key, wants }] of Object.entries(TELLS)) {
   const { night } = meet();

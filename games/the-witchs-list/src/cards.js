@@ -3,10 +3,10 @@ import { WORDS } from './words.js';
 
 /**
  * play(): go on with the night there is, playAnew(): begin another; both are done when the player has the controls, or cannot get them.
- * tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause.
+ * opened(kind): tells which card lies there now: 'menu', 'pause' or 'over', or '' when it is gone. tellNight(): what the menu says of the night one can go on with, or '' if there is none. settingsBar: stands on menu and pause.
  * Returns { loading(share), stuck(), menu(), pause(has: ids of the things and keys that they have), over({ title, text, isDead, score (of who got out), isRecord, lines: see result.js }), close() }.
  */
-export function createCards({ play, playAnew, tellNight, settingsBar }) {
+export function createCards({ play, playAnew, opened, tellNight, settingsBar }) {
   const card = document.getElementById('card');
   const title = card.querySelector('h1');
   const line = card.querySelector('p');
@@ -37,6 +37,7 @@ export function createCards({ play, playAnew, tellNight, settingsBar }) {
     const goOn = [WORDS.resume, () => start(play)];
     const anew = [WORDS.newNight, () => (told ? ask() : start(playAnew))];
     open('menu', WORDS.title, told, ...(told ? [goOn, anew] : [anew]));
+    opened('menu');
   }
 
   const ask = () => open('question', WORDS.sure.title, WORDS.sure.text, [WORDS.sure.yes, () => start(playAnew)], [WORDS.sure.no, menu]);
@@ -51,6 +52,7 @@ export function createCards({ play, playAnew, tellNight, settingsBar }) {
       const names = Object.entries(WORDS.keyNames).filter(([lock]) => has.has(`${lock}-key`)).map(([, name]) => name);
       keysFound.textContent = names.length ? `${WORDS.keysFound}: ${names.join(', ')}` : '';
       open('pause', WORDS.paused, '', [WORDS.goOn, () => start(play)], toMenu);
+      opened('pause');
     },
     over(end) {
       score.textContent = end.isDead ? '' : `${WORDS.score} ${end.score}`;
@@ -58,8 +60,12 @@ export function createCards({ play, playAnew, tellNight, settingsBar }) {
       result.replaceChildren(...pairs(end.lines));
       open('over', end.title, end.text, [WORDS.newNight, () => start(playAnew)], toMenu);
       card.classList.toggle('is-dead', end.isDead);
+      opened('over');
     },
-    close: () => { card.hidden = true; },
+    close() {
+      card.hidden = true;
+      opened('');
+    },
   };
 }
 

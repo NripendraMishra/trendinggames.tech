@@ -29,6 +29,7 @@ import { createSettingsBar } from './settings-bar.js';
 import { roomsInSight } from './sight.js';
 import { gapAround, shareOfWay } from './solids.js';
 import { createSounds } from './sounds.js';
+import { createTension } from './tension.js';
 import { createThings } from './things.js';
 import { createTurns } from './turns.js';
 import { createUnease } from './unease.js';
@@ -46,6 +47,7 @@ const DREAD = 6; // metres: so near the flame feels her, even through a wall
 const HER_SIZE = 0.6; // metres: gown and arms
 const CAUGHT = { light: 0.12, dark: 1.45 }; // the candle's share while she screams; seconds until all is dark
 const AFTER_HER_CRY = 2.4; // seconds until the witch can be heard again
+const CARD_MUSIC = { menu: 'lullaby', over: 'lullaby', dead: 'breaks' }; // see card-music.js; the pause is silent
 const PORTION = { playing: 4, else: 25 }; // milliseconds a frame for getting the next rooms ready
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
 
@@ -71,10 +73,11 @@ const lights = createLights(renderer, scene);
 const sounds = createSounds();
 const ambience = createAmbience();
 const unease = createUnease();
+const tension = createTension();
 const input = createInput(canvas, START.yaw, setPlaying);
 const settings = createSettings(() => localStorage);
 const settingsBar = createSettingsBar(settings, { onChange: applySettings, onSettled: (name) => { if (name === 'sound') sounds.sample(); } });
-const cards = createCards({ play: () => start(false), playAnew: () => start(true), tellNight, settingsBar });
+const cards = createCards({ play: () => start(false), playAnew: () => start(true), opened: (kind) => sounds.card(CARD_MUSIC[kind === 'over' && night.isDead ? 'dead' : kind] ?? null), tellNight, settingsBar });
 const screen = createScreen();
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
@@ -111,6 +114,7 @@ function setPlaying(isOn) {
 function beginNight() {
   save.forget();
   sounds.happen('gone'); // she may have been hunting in the night that was left
+  sounds.endScene();
   night.begin();
   input.look(START.yaw);
   screen.dark(false);
@@ -231,10 +235,12 @@ function play(dt) {
   screen.hint(hint());
 }
 
-/** The house round the thief: it is always heard, but it stirs only while they are free to be afraid of it. */
+/** The house round the thief, and the music: they are always heard, but the house stirs only while they are free to be afraid of it. */
 function listen(dt) {
   ambience.step(dt, thief, doors);
   sounds.around(ambience.heard, { hasWindows: night.room.windows.length > 0, isBare: isStone(night.room) });
+  tension.step(dt, night.phase === 'free' ? { mood: mistress.mood, distance: distanceToHer() } : { isAsked: night.isAsked });
+  sounds.music(tension, chain.wanted);
   if (night.phase !== 'free') return;
   const noise = unease.step(dt, thief, doors, distanceToHer(), mistress.mood === 'hunts' || mistress.mood === 'startled');
   if (noise) sounds.noise(noise);
@@ -279,6 +285,7 @@ const HAPPENS = {
   given: sounds.find,
   burns: sounds.burns,
   takes: sounds.takes,
+  music: sounds.scene,
   begun(hasHeard) {
     input.look(START.yaw);
     if (hasHeard) speak(['begun-short'], WORDS.begunShort, 'flame');

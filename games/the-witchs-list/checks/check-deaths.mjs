@@ -50,7 +50,7 @@ function hurried(story, how, wanted) {
   expect(night.phase === 'dying' && night.end === 'candle' && names(story).startsWith('gone dying'), `it burns down: ${names(story)}`);
   const place = { ...night.thief };
   const end = watchEnd(night, { ahead: 1, isRunning: true, yaw: 1, hand: true, candle: true, throw: true });
-  expect(names(end.story) === 'laugh threat laugh threat face bites over', `then: ${names(end.story)}`);
+  expect(names(end.story) === 'music laugh threat laugh threat face bites over', `then: ${names(end.story)}`);
   expect(apart(place, night.thief) === 0 && night.thief.yaw === 1, 'the thief can look round, but not get away');
   expect(end.seconds < LONGEST.candle && !hurried(end.story, 'candle').length, `it takes ${end.seconds.toFixed(1)} s, and her lines can be read`);
   expect(night.phase === 'over' && !wait(night, 1).length, 'then the night is over');
@@ -89,7 +89,7 @@ for (let wanted = 0; wanted < THINGS.length; wanted++) {
     const isWarned = night.isWarned && night.find === exit;
     night.step(DT, { ...STILL, yaw: Math.PI, hand: true });
     const { story, seconds, nearest } = watchEnd(night);
-    const wants = `opens ${state === 'lit' ? '' : 'caught '}threat threat threat blown laugh face bites over`;
+    const wants = `opens ${state === 'lit' ? '' : 'caught '}threat threat music threat blown laugh face bites over`;
     const isRight = first.some(([what, count]) => what === 'refused' && count === wanted) && isAlive && isWarned && night.end === 'list' && names(story) === wants && seconds < LONGEST.list && nearest > HEAD && !hurried(story, 'list', wanted).length;
     if (!isRight || state === 'lit') expect(isRight, `${wanted} things, candle ${state}: warned, a second hand too soon does nothing, then ${names(story)}, ${seconds.toFixed(1)} s, the door passes ${nearest.toFixed(2)} m away`);
   }

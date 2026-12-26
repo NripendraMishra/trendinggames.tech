@@ -16,11 +16,11 @@ const FLICKER = 8.3; // times a second
 const [BETWEEN, FADES] = [0.35, 0.06]; // seconds: between two recordings, and until one that is broken off is gone
 const WIDE_OPEN = 0.17; // so loud is the voice when her mouth is open as wide as it gets
 
-/** studio: see studio.js. Returns { say(names: of one recording or more, one after the other, place, wait: seconds), hush(), mouth(): how far the witch in the door opens it now, 0 to 1 }. Only one voice speaks at a time. */
+/** studio: see studio.js. Returns { say(names: of one recording or more, one after the other, place, wait: seconds), hush(), mouth(): how far the witch in the door opens it now, 0 to 1, isSpeaking() }. Only one voice speaks at a time. */
 export function createVoices({ context, bus, out, buffers }) {
   const ear = new AnalyserNode(context, { fftSize: 1024 });
   const wave = new Float32Array(ear.fftSize);
-  let speaking = null; // { sources, gain }
+  let speaking = null; // { sources, gain, until: seconds }
 
   function say(names, place, wait = 0) {
     hush();
@@ -39,7 +39,7 @@ export function createVoices({ context, bus, out, buffers }) {
       return source;
     });
     if (flickers) sources.push(flicker(flame.gain, flickers / 2, at));
-    speaking = { sources, gain };
+    speaking = { sources, gain, until: at };
   }
 
   function flicker(value, share, until) {
@@ -63,5 +63,7 @@ export function createVoices({ context, bus, out, buffers }) {
     return Math.min(1, Math.sqrt(wave.reduce((sum, one) => sum + one * one, 0) / wave.length) / WIDE_OPEN);
   }
 
-  return { say, hush, mouth };
+  const isSpeaking = () => speaking !== null && context.currentTime < speaking.until;
+
+  return { say, hush, mouth, isSpeaking };
 }

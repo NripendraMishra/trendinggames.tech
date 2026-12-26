@@ -1,6 +1,6 @@
 // How the witch comes for the thief: in the dark, when her candle has burned down, or in the main door, to who comes out with less
 // than all four things. Both end with her face. What happens when, and where everybody is; no picture and no words.
-import { createScene } from './scene.js';
+import { createScene, RISES } from './scene.js';
 import { valuesAt } from './tracks.js';
 
 export const FACE = { bites: 1.35, dark: 1.62, over: 3 }; // seconds after it came out of the dark
@@ -37,11 +37,11 @@ const DEATHS = {
 
 /**
  * how: 'candle' or 'list', from: where the thief stands: { x, z, yaw }. Returns what scene.js returns, with door, away and grin (see opening.js), and
- * face: null, or { light: 0 to 1, near: metres, mouth, seconds }, and isDark. step returns the cues that came, and at her face ['face'] and ['bites'].
+ * face: null, or { light: 0 to 1, near: metres, mouth, seconds }, and isDark. step returns the cues that came, at her face ['face'] and ['bites'], and ['music', which], see score.js.
  */
 export function createDeath(how, from) {
   const { comes, cues, talks, tracks } = DEATHS[how];
-  const all = [...cues, [comes, 'face'], [comes + FACE.bites, 'bites']];
+  const all = [...cues, [comes - RISES, 'music', 'rises'], [comes, 'face'], [comes + FACE.bites, 'bites']];
   return createScene({ lasts: comes + FACE.over, cues: all, talks, tracks }, from, (second) => ({
     face: second < comes ? null : { ...valuesAt(FACE_TRACKS, second - comes), seconds: second - comes },
     isDark: second >= comes + FACE.dark,

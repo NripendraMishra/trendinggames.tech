@@ -1,5 +1,5 @@
 // What is heard of the mistress: her dress, her breath, the thief's own heart, a shriek when she has seen them, her scream, and her cry after a theft.
-const LOUD = { dress: 0.75, breath: 0.6, heart: 0.75, drone: 0.05, shriek: 0.2, scream: 1 };
+const LOUD = { dress: 0.75, breath: 0.6, heart: 0.75, shriek: 0.2, scream: 1 };
 const FAR = { dress: 9, breath: 3.2, heart: 7 }; // metres: from here on nothing is heard
 const WALL = { share: 0.55, pitch: 650, open: 9000 }; // behind a wall: quieter, and only the low notes
 const BEAT = { slow: 1.15, fast: 0.42 }; // seconds
@@ -19,7 +19,6 @@ export function createHerSounds(context, out, buffers) {
     return gain.gain;
   };
   const [dress, breath] = [endless('dress'), endless('breath')];
-  const drone = createDrone(context, out);
   let untilBeat = 0;
 
   const near = (distance, far) => Math.max(0, 1 - distance / far) ** 1.6;
@@ -32,8 +31,7 @@ export function createHerSounds(context, out, buffers) {
     set(breath, LOUD.breath * near(distance, FAR.breath) * through);
     set(wall.frequency, isApart ? WALL.pitch : WALL.open);
     set(side.pan, -0.8 * Math.sin(turn));
-    set(drone, isHunting ? LOUD.drone : 0);
-    const fear = Math.max(near(distance, FAR.heart), isHunting ? 0.7 : 0);
+    const fear = isHunting ? 0 : near(distance, FAR.heart); // in a hunt the drums of the music beat instead, see score.js
     untilBeat -= dt;
     if (untilBeat > 0 || fear < 0.05) return;
     untilBeat = BEAT.slow + (BEAT.fast - BEAT.slow) * fear;
@@ -76,22 +74,9 @@ export function createHerSounds(context, out, buffers) {
   function happen(what) {
     if (what === 'saw') shriek();
     if (what !== 'caught' && what !== 'gone') return;
-    for (const value of [dress, breath, drone]) set(value, 0);
+    for (const value of [dress, breath]) set(value, 0);
     if (what === 'caught') once('scream', LOUD.scream);
   }
 
   return { step, happen, cry };
-}
-
-/** Two deep notes that rub against each other, as long as she hunts. Returns its loudness. */
-function createDrone(context, out) {
-  const gain = new GainNode(context, { gain: 0 });
-  const dull = new BiquadFilterNode(context, { type: 'lowpass', frequency: 260 });
-  dull.connect(gain).connect(out);
-  for (const pitch of [55, 58.3, 82.6]) {
-    const note = new OscillatorNode(context, { type: 'sawtooth', frequency: pitch });
-    note.connect(dull);
-    note.start();
-  }
-  return gain.gain;
 }

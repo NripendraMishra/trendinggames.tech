@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node checks/check-quality.mjs && node checks/check-turns.mjs && node checks/check-nearby.mjs && node checks/check-candle.mjs && node checks/check-opening.mjs && node checks/check-voices.mjs && node checks/check-house.mjs && node checks/check-walk.mjs && node checks/check-hearing.mjs && node checks/check-chain.mjs && node checks/check-deaths.mjs && node checks/check-endings.mjs && node checks/check-save.mjs && node checks/check-settings.mjs && node checks/check-records.mjs && node checks/check-loot.mjs && node checks/check-bag.mjs && node checks/check-mistress.mjs && node checks/check-hiding.mjs && node checks/check-worse.mjs && node checks/check-escape.mjs"
+    "check": "node checks/check-quality.mjs && node checks/check-turns.mjs && node checks/check-nearby.mjs && node checks/check-candle.mjs && node checks/check-opening.mjs && node checks/check-voices.mjs && node checks/check-music.mjs && node checks/check-house.mjs && node checks/check-walk.mjs && node checks/check-hearing.mjs && node checks/check-chain.mjs && node checks/check-deaths.mjs && node checks/check-endings.mjs && node checks/check-save.mjs && node checks/check-settings.mjs && node checks/check-records.mjs && node checks/check-loot.mjs && node checks/check-bag.mjs && node checks/check-mistress.mjs && node checks/check-hiding.mjs && node checks/check-worse.mjs && node checks/check-escape.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.0"

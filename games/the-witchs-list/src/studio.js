@@ -1,5 +1,7 @@
 // The simple ways to make something heard: a recording, a hiss, a ring. All of it echoes a little, as in an empty house.
 const ECHO = { seconds: 1.3, dull: 2400, dies: 6.5, changes: 0.4 }; // dies: higher is sooner
+/** The loud is pressed down and the quiet comes up: a scream does not hurt, and a step is still heard. By itself a browser makes all of it louder then, here by 5 dB. */
+const PRESSED = { threshold: -9, knee: 0, ratio: 12, attack: 0.002, release: 0.2 };
 const FAR = { open: 9000, halves: 3.2, least: 420 }; // hertz: so clear is a sound right behind a doorway; metres after which only half of that is left
 
 /** How loud: half of it so many metres away, and beyond. */
@@ -8,6 +10,13 @@ export const fading = (metres, half) => 1 / (1 + Math.max(0, metres - 1) / half)
 export const clearness = ({ metres, isApart }) => (isApart ? Math.max(FAR.least, FAR.open * 0.5 ** (metres / FAR.halves)) : 18000);
 /** -1 left to 1 right; turn: radians from straight ahead. */
 export const sideOf = (turn) => -0.75 * Math.sin(turn);
+
+/** The way to the loudspeaker. loudness: 0 to 1. Returns { entry: what is to be heard goes in there, setLoudness(share) }. */
+export function createOutlet(context, loudness) {
+  const [entry, exit] = [new DynamicsCompressorNode(context, PRESSED), new GainNode(context, { gain: loudness })];
+  entry.connect(exit).connect(context.destination);
+  return { entry, setLoudness: (share) => { exit.gain.value = share; } };
+}
 
 /**
  * context: of the browser's sound, out: where all of it goes, buffers: Map of name to sound. Returns { context, out, bus (what goes through it echoes), buffers,

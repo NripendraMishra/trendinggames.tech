@@ -2,7 +2,7 @@
 // for something else. Then they give the things to the witch, or burn them in her candle. What happens when, and where everybody is; no picture and no words.
 import { WANTED } from './chain.js';
 import { START } from './plan.js';
-import { createScene } from './scene.js';
+import { createScene, RISES } from './scene.js';
 import { valuesAt } from './tracks.js';
 
 export const ASKS = 16; // seconds: from here on the thief may answer
@@ -12,10 +12,11 @@ const AT_THE_DOOR = { there: [[0, 1]], door: [[0, 1]] };
 const oneByOne = (first, every, needs) => Object.fromEntries(WANTED.map((id, i) => [id, [first + i * every, first + i * every + needs]]));
 const GIVES = oneByOne(0.3, 0.8, 0.75);
 const BURNS = oneByOne(0.3, 1.05, 1.3);
+const TAKES = 9.1; // the mistress has her sister
 const arrivals = (when, what) => Object.entries(when).map(([id, [, to]]) => [to, what, id]);
 
 /**
- * cues: 'opens' (the main door), 'says' (which words, see words.js), 'near' (the mistress stands behind the thief), 'given' and 'burns' (id of a thing), 'passes' (she glides past), 'laugh', 'blows' and 'flares': see deaths.js, 'takes' (the mistress takes the witch).
+ * cues: 'opens' (the main door), 'says' (which words, see words.js), 'near' (the mistress stands behind the thief), 'given' and 'burns' (id of a thing), 'passes' (she glides past), 'laugh', 'blows' and 'flares': see deaths.js, 'takes' (the mistress takes the witch), 'music' (which, see score.js).
  * tracks: see scene.js and witch-view.js; dread: how the flame feels the mistress, blaze: how much higher than else it burns.
  * things: { to: 'hand' or 'flame', when }: where the four things go, see gifts-view.js. her: where the mistress is, tracks as mistress-view.js wants them. alone: from when on the witch is gone. dark: from when to when nothing is seen.
  */
@@ -36,7 +37,7 @@ const SCENES = {
   },
   gave: {
     lasts: 17.4,
-    cues: [...arrivals(GIVES, 'given'), [3.6, 'laugh', { near: 0.55, side: 0 }], [4.8, 'says', 'mine'], [7.6, 'passes'], [8, 'says', 'come'], [11.6, 'says', 'keep']],
+    cues: [...arrivals(GIVES, 'given'), [3.6, 'laugh', { near: 0.55, side: 0 }], [4.8, 'says', 'mine'], [7, 'music', 'bound'], [7.6, 'passes'], [8, 'says', 'come'], [11.6, 'says', 'keep']],
     talks: [[4.8, 7.5], [8, 9.1], [11.6, 13]],
     things: { to: 'hand', when: GIVES },
     dark: [[15.4, Infinity]],
@@ -53,7 +54,7 @@ const SCENES = {
   },
   burned: {
     lasts: 21.2,
-    cues: [...arrivals(BURNS, 'burns'), [1.5, 'says', 'what'], [3.5, 'says', 'no'], [6.6, 'passes'], [7, 'says', 'sister'], [8.9, 'blows'], [9.1, 'takes'], [13, 'flares'], [15.6, 'says', 'go']],
+    cues: [...arrivals(BURNS, 'burns'), [TAKES - RISES, 'music', 'rises'], [1.5, 'says', 'what'], [3.5, 'says', 'no'], [6.6, 'passes'], [7, 'says', 'sister'], [8.9, 'blows'], [TAKES, 'takes'], [13, 'flares'], [13, 'music', 'free'], [15.6, 'says', 'go']],
     talks: [[1.5, 2.6], [3.5, 6.2], [7, 8.5]],
     things: { to: 'flame', when: BURNS },
     dark: [[9.6, 12.6], [19.2, Infinity]],
