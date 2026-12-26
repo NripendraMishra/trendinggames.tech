@@ -3,11 +3,11 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A is done, not committed, the numbers are in section 5b; 8B waits for the owner's yes. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B is built, not committed, waits for the owner's play; numbers of both in section 5b. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (19 commits) and not live. Cost so far: 1,742 credits, all for the voices.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (21 commits) and not live. Cost so far: 1,742 credits, all for the voices.
 
 | Step | What | State |
 |---|---|---|
@@ -31,8 +31,8 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 7A | sounds of the house, steps by floor, doors, things, noises far away | passed, abeb8b8 |
 | 7B | voices of the witch and the mistress: 34 recordings, English | passed, 5b1fab8 |
 | 7C | music of menu, hunt, deaths and endings; loudness of all | passed |
-| **8A** | **bots play whole nights against her; the game is unchanged** | **done, waits for the owner** |
-| 8B | difficulty | |
+| 8A | bots play whole nights against her; the game is unchanged | passed, 5f9d7c6 |
+| **8B** | **difficulty: milder before the thefts, a full bag louder, carpets quieter** | **done, waits for the owner** |
 | 8C | fear: ups and downs, small scares, never her sounds falsely | |
 | 9 | name and languages | |
 | 10 | phone | |
@@ -78,7 +78,7 @@ By the number of the four things taken (`chain.wanted`), never by which one it i
 - Caught with the key of the main door: she puts it back into the cellar. Otherwise being caught would be the short way out, since the thief wakes up beside the main door. The four things stay with the thief.
 - Her cry after every theft, angrier each time, without a line that explains it. Only at the fourth the witch says: "She knows where you are. Hide."
 
-After a catch she leaves the thief alone for 14 s, with all four things taken only for 5 s: in 14 they had the key again for nothing.
+After a catch she leaves the thief alone for 30 s, less with every theft (see 5b), with all four things taken only for 5 s: in 14 they had the key again for nothing.
 
 **Where difficulty stands** (bots; the fine tuning is step 8):
 
@@ -94,7 +94,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 
 **4B, built** (`src/bag.js`, `src/flight.js`, `throwLast()` and `loseBag()` in `src/night.js`):
 
-- No limit to the bag, but its weight makes noise: from empty to 20 kg (about all that lies in the house in one night) steps carry from 2.2 to 5 m walking, from 9 to 12 m running.
+- No limit to the bag, but its weight makes noise: from empty to 20 kg (about all that lies in the house in one night) steps carry from 2.2 to 9.2 m walking, from 9 to 17 m running (8B), on a carpet 0.7 of it.
 - G throws the last thing taken where one looks, 3 to 6 m. Its fall is heard 7, 9 or 12 m away, by size, and draws the mistress there. After the fourth theft that no longer helps in a hunt: she knows where the thief is.
 - **Decided by the owner: when caught, the bag falls down where the thief was caught.** It lies there as one sack; one reach brings all of it back. The four things stay with the thief.
 - The screen shows weight and worth, without a currency. The score is the worth of the bag of whoever gets out.
@@ -119,6 +119,25 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 - A full bag costs time, not blood: the greedy are caught as often in 14 minutes as the careful in 9.
 - The candle threatens newcomers only, and only because being caught costs two minutes of it.
 - With all four things everything depends on how long one waits in the cellar's hiding place: bots that came out after 8 s were still there after 30 minutes, those that waited longer each time got out. Most of the dead careful and expert ones die between cellar and kitchen.
+
+**8B, built.** What changed (`MILD` in `src/mistress.js`; `RATTLES`, `MUFFLED`, `WAITS` in `src/night.js`):
+
+- Before the first theft she is milder, after it by 0.7, after the second by 0.3, from the third on not at all: 1.8 times as long until she is sure, stands 1.9 s instead of 0.65 before she comes, hunts at 0.88 of her pace, comes to the thief's room out of boredom later (200 s instead of 75).
+- She never catches without a cry before it (else: a thief she touched while roaming was caught at once).
+- She leaves the thief alone for 40 s at the start (was 20); after a catch for 30, 25, 19, 14, 5 s by thefts (was 14, and 5 with all four).
+- A full bag: walking is heard 9.2 m away (was 5), running 17 m (was 12). On a carpet 0.7 of any step.
+- The candle stays as it was: it only ever killed newcomers.
+
+| | newcomer | careful | expert | greedy (40) |
+|---|---|---|---|---|
+| gets out, before → now | 0 → 0% | 42 → 47% | 78 → 87% | 25 → 30% |
+| first caught after, minutes | 1.5 → 2.9 | 2.9 → 3.8 | 1.3 → 1.6 | 5.4 → 7.3 |
+| dead with 3 or 4 things | 7 → 36% | | | |
+
+- The newcomer bot does not get out whatever is done to her: a longer rest after each catch, milder after each catch, a catch before the first theft that does not count, getting tired in a long hunt, a bot that learns not to hide before her eyes: 0 to 8%, while the careful got out in 75 to 82%. It gets further, though. What real newcomers do only real play can tell.
+- Longer than 2 s until she feels the thief after the fourth theft (`FEELS`): 7 s made it 82% for the careful, so it stayed as it was; the cellar is as hard as before.
+- Faster still after the fourth theft (3.08 m/s): no difference.
+- Bots can be hunted for minutes: one who ran in a circle did so for 546 s. Nobody has seen that in real play.
 
 ## 5a. Step 5: the witch
 

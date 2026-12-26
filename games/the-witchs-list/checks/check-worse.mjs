@@ -82,7 +82,7 @@ const has = (all, what) => all.some(([name]) => name === what);
   expect(before > 2.6 && now > before * 1.3, `what carries 2.8 m she hears from ${before.toFixed(1)} m, after the first theft from ${now.toFixed(1)} m`);
 }
 
-// 3. Two: she is faster, but not as fast as a runner.
+// 3. She is faster each time, most of all at the second, but never as fast as a runner.
 {
   const fastest = (thefts) => {
     const night = after(thefts, AWAY, { x: 1, z: 13.9, yaw: 0 });
@@ -91,8 +91,28 @@ const has = (all, what) => all.some(([name]) => name === what);
     pass(night, 6, { watch: ({ mistress }) => { most = Math.max(most, mistress.speed); } });
     return most;
   };
-  const [before, now] = [fastest(1), fastest(2)];
-  expect(before === HER_PACE.hunts && now > before && now < PACE.run - 0.3, `in a hunt ${before.toFixed(2)} m/s, after the second theft ${now.toFixed(2)}, a runner ${PACE.run}`);
+  const paces = [0, 1, 2, 3, 4].map(fastest);
+  expect(paces.every((pace, i) => !i || pace >= paces[i - 1]) && paces[0] < HER_PACE.hunts && paces[2] > HER_PACE.hunts && paces[4] < PACE.run - 0.3, `in a hunt ${paces.map((pace) => pace.toFixed(2)).join(', ')} m/s after 0 to 4 thefts, a runner ${PACE.run}`);
+}
+
+// 3a. She gives newcomers time: she is slower to be sure, and stands longer before she comes.
+{
+  const [her, thief] = [{ x: 8.2, z: 12.9, yaw: -Math.PI / 2 }, { x: 11.8, z: 12.9, yaw: 0 }];
+  const times = [0, 1, 2, 3, 4].map((thefts) => {
+    const night = createNight({ isUnlocked: true }, dice(5));
+    night.thief.standAt(thief);
+    night.mistress.standAt(her, 1000);
+    night.mistress.provoke(thefts);
+    let comes = null;
+    const saw = pass(night, 8, { until: 'caught', watch: ({ mistress }, t) => { if (mistress.mood === 'hunts') comes ??= t; } }).find(([what]) => what === 'saw')?.[2];
+    return { saw, comes };
+  });
+  const isFalling = (what) => times.slice(0, 4).every((one, i) => !i || one[what] <= times[i - 1][what]) && times[0][what] > 1.5 * times[3][what];
+  expect(isFalling('saw') && isFalling('comes'), `she sees a candle 3.6 m away: sure after ${times.slice(0, 4).map(({ saw }) => saw?.toFixed(1)).join(', ')} s, on her way after ${times.slice(0, 4).map(({ comes }) => comes?.toFixed(1)).join(', ')} s, by thefts`);
+
+  const all = pass(after(3, { x: 8.2, z: 12.9, yaw: -Math.PI / 2 }, { x: 8.9, z: 12.9, yaw: 0 }), 5, { until: 'caught' });
+  const [cry, hands] = ['saw', 'caught'].map((what) => all.find(([name]) => name === what)?.[2]);
+  expect(hands - cry > 0.5, `even who stands right before her hears her cry first, ${(hands - cry).toFixed(1)} s before her hands`);
 }
 
 // 4. Three: she shuts the doors behind her.

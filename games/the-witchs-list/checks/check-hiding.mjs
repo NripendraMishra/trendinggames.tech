@@ -72,6 +72,7 @@ for (const { room } of nooks) {
   const watching = spots.filter((spot) => apart(spot, nook.front) > 2.2 && apart(spot, nook.front) < 4 && !isBetween(spot, nook.front, 1.45, night.walls));
   const spot = watching[Math.floor(watching.length / 2)];
   const seen = before(room, () => ({ ...spot, yaw: towards(spot, nook.front) }));
+  seen.night.mistress.provoke(3); // before the first theft she is slower to be sure
   pass(seen.night, 1.4);
   const caught = pass(seen.night, 15, { hand: true }).find(([what]) => what === 'caught');
   expect(caught?.[1]?.room === room && seen.night.foundIn?.room === room, `${room}: she watched them go in from ${apart(spot, nook.front).toFixed(1)} m, and pulls them out after ${caught?.[2].toFixed(1)} s`);

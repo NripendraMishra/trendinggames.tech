@@ -30,6 +30,7 @@ const WORSE = { hears: 1, hurries: 2, shuts: 3, hunts: 4 }; // from so many thef
 const KEENER = 1.4; // so much further she hears then, but not in a hunt: the bots could not shake her off any more
 const HASTE = 1.09; // so much faster she is then: 3 m/s in a hunt, a runner still gets away
 const SHUTS_AT = 1.3; // metres behind her: nearer than this the leaf would hit her
+const MILD = { share: [1, 0.7, 0.3, 0, 0], sure: 1.8, startled: 1.9, hunts: 0.88, bored: 200 }; // so that newcomers learn her: share: how mild she is, by thefts; at her mildest she needs so many times as long to be sure, stands so many seconds, hunts at such a part of her pace, and is bored after so many seconds
 const FEELS = 2; // seconds that the thief is out of hiding until she comes, wherever they are
 
 const SILLS = new Map(DOORS.map((plan) => [plan.id, solid(plan.x, plan.z, plan.across === 'x' ? 0.03 : DOORWAY.width / 2, plan.across === 'x' ? DOORWAY.width / 2 : 0.03)]));
@@ -65,6 +66,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   let passed = null; // the door she came through last, not in a hunt
 
   const does = (what) => thefts >= WORSE[what];
+  const byThefts = (mildest, usual) => usual + (mildest - usual) * MILD.share[thefts];
 
   function provoke(count) {
     thefts = count;
@@ -108,14 +110,14 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     calm = nook ? FEELS : calm - dt;
     unseen = seen ? 0 : unseen + dt;
     her.certainty = Math.max(0, Math.min(1, her.certainty + (seen ? dt / sureAfter(distance, isLit) : -dt * FORGETS)));
-    if (!nook && distance < CATCH && (her.mood === 'hunts' || seen) && !isBetween(her, thief, EYES.height, solids)) return tell('caught');
+    if (!nook && distance < CATCH && her.mood === 'hunts' && !isBetween(her, thief, EYES.height, solids)) return tell('caught');
     if (her.mood === 'hunts') return knows ? pullOut(dt) : chase(dt, thief, seen);
     if (her.mood === 'startled') return startle(dt, thief);
     if (does('hunts') && calm <= 0) return feel(thief);
     if (does('shuts')) shutBehind();
-    if (her.certainty === 1 || knows) {
+    if (her.certainty === 1 || knows || (seen && distance < CATCH)) { // even in her arms they hear her cry first
       her.mood = 'startled';
-      wait = STARTLED;
+      wait = byThefts(MILD.startled, STARTLED);
       return tell('saw');
     }
     if (seen && her.certainty > SUSPECTS) return stare(dt, thief);
@@ -160,7 +162,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     return distance < reach && !isBetween(her, thief, EYES.height, solids);
   }
 
-  const sureAfter = (distance, isLit) => SURE.near + (SURE.far - SURE.near) * Math.min(1, distance / (isLit ? EYES.lit : EYES.moving));
+  const sureAfter = (distance, isLit) => byThefts(MILD.sure, 1) * (SURE.near + (SURE.far - SURE.near) * Math.min(1, distance / (isLit ? EYES.lit : EYES.moving)));
 
   /** Something was heard at a place; loud: metres it carries. */
   function hear(place, loud) {
@@ -247,7 +249,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     const open = roomsWithin(here.id, doors);
     const theirs = roomAt(thief.x, thief.z);
     const others = ROOMS.filter((room) => room !== here && open.has(room.id));
-    const room = theirs && !hidden && random() < Math.min(BORED.most, unseen / BORED.after) ? theirs : others[Math.floor(random() * others.length)];
+    const room = theirs && !hidden && random() < Math.min(BORED.most, unseen / byThefts(MILD.bored, BORED.after)) ? theirs : others[Math.floor(random() * others.length)];
     for (;;) {
       const place = { x: room.x[0] + random() * (room.x[1] - room.x[0]), z: room.z[0] + random() * (room.z[1] - room.z[0]) };
       if (ways.isFree(place.x, place.z)) return place;
@@ -272,7 +274,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
       slowDown(dt);
       return false;
     }
-    const pace = HER_PACE[how] * (does('hurries') ? HASTE : 1);
+    const pace = HER_PACE[how] * (does('hurries') ? HASTE : 1) * (how === 'hunts' ? byThefts(MILD.hunts, 1) : 1);
     her.speed += Math.max(-QUICKNESS.hunts * dt, Math.min(QUICKNESS[how] * dt, pace - her.speed));
     const far = apart(her, way[0]);
     const share = Math.min(1, (her.speed * dt) / far);

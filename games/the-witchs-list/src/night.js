@@ -7,6 +7,7 @@ import { createDoor } from './door.js';
 import { ASKS, createEnding } from './endings.js';
 import { findsOfHouse } from './finds.js';
 import { flightOf } from './flight.js';
+import { underfoot } from './floors.js';
 import { createHiding } from './hiding.js';
 import { dropTo, IN_A_BOX, layOut, sackOf, VALUABLES } from './loot.js';
 import { createMistress, HER_RADIUS } from './mistress.js';
@@ -18,11 +19,12 @@ import { isBetween, solidsOfHouse } from './solids.js';
 import { createWalker, PACE, RADIUS } from './walker.js';
 
 const NOISE = { walk: 2.2, run: 9, door: 7, nook: 3, locked: 3, case: 3 }; // metres
-const RATTLES = { walk: 2.8, run: 3 }; // so many metres more with a full bag
+const RATTLES = { walk: 7, run: 8 }; // so many metres more with a full bag: through the wall she hears it from the next room
+const MUFFLED = 0.7; // so much of the noise is left on a carpet
 const THROWN = { 1: { speed: 7.5, noise: 7 }, 2: { speed: 6.5, noise: 9 }, 3: { speed: 4.5, noise: 12 } }; // by size: metres a second, and how far one hears it fall
 const FROM_WALL = 0.3; // metres: so far from it the bag falls down
 const HER_PLACE = { x: 9.9, z: 1.1, yaw: 0 }; // at the window of the dining room, as far from the main door as one can be, with her back to the room
-const WAITS = { first: 20, later: 14, worst: 5 }; // seconds she leaves the thief alone: at the start, after she caught them, and when all four things are gone: in 14 they would be back with the key
+const WAITS = { first: 40, later: [30, 25, 19, 14, 5] }; // seconds she leaves the thief alone: at the start, and after she caught them, by the things that are gone; with all four they would be back with the key in 14
 const CAUGHT = 2; // seconds that the player sees her face
 export const TIMES = 3; // the third time she keeps the thief
 const PRICE = 120; // seconds of candle, each time
@@ -112,7 +114,7 @@ export function createNight(wishes = {}, random = Math.random) {
     });
   }
 
-  const waitsNow = () => (chain.wanted < WANTED.length ? WAITS.later : WAITS.worst);
+  const waitsNow = () => WAITS.later[chain.wanted];
 
   function wake(seconds) {
     hiding.reset();
@@ -343,7 +345,8 @@ export function createNight(wishes = {}, random = Math.random) {
     const isRunning = thief.speed > (PACE.walk + PACE.run) / 2;
     tell('foot', isRunning);
     const how = isRunning ? 'run' : 'walk';
-    mistress.hear(thief, NOISE[how] + RATTLES[how] * bag.fullness);
+    const softness = underfoot(thief.x, thief.z, night.room) === 'carpet' ? MUFFLED : 1;
+    mistress.hear(thief, (NOISE[how] + RATTLES[how] * bag.fullness) * softness);
   }
 
   /** No light in there: she would see it through every crack. The next flame costs a match. */

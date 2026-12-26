@@ -65,15 +65,18 @@ function placeFor(thing, { walls, lying }) {
 
 // 2. The heavier, the further one hears it.
 {
-  const farthest = (load, isRunning) => {
-    const night = nightWith(load, { at: { x: 1, z: 13.9 } });
+  const farthest = (load, isRunning, at = { x: 1, z: 13.9 }, seconds = 1.5) => {
+    const night = nightWith(load, { at });
     let most = 0;
     night.mistress.hear = (_, loud) => { most = Math.max(most, loud); };
-    pass(night, 1.5, { ahead: 1, isRunning });
+    pass(night, seconds, { ahead: 1, isRunning });
     return most;
   };
   const [walk, half, full, run, fullRun] = [farthest([], false), farthest(things('goblet', 12), false), farthest(things('goblet', 40), false), farthest([], true), farthest(things('goblet', 40), true)];
-  expect(walk < half && half < full && Math.abs(full - 5) < 0.1 && run < fullRun && Math.abs(fullRun - 12) < 0.1, `walking one is heard ${walk}, ${half.toFixed(1)} and ${full} metres away with an empty, a half and a full bag, running ${run} and ${fullRun}`);
+  expect(walk < half && half < full && Math.abs(full - 9.2) < 0.1 && run < fullRun && Math.abs(fullRun - 17) < 0.1, `walking one is heard ${walk}, ${half.toFixed(1)} and ${full} metres away with an empty, a half and a full bag, running ${run} and ${fullRun}`);
+  const { carpet } = ROOMS.find(({ id }) => id === 'hall').look;
+  const [soft, softRun] = [false, true].map((isRunning) => farthest([], isRunning, { x: carpet.x, z: carpet.z }, 0.6)); // before they are off it
+  expect(soft < walk && softRun < run, `on a carpet only ${soft.toFixed(1)} and ${softRun.toFixed(1)}`);
 }
 
 // 3. Thrown away: from everywhere, in every direction, it comes to lie on the floor, in nothing, and the hand gets it again.
