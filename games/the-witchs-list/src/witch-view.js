@@ -14,10 +14,10 @@ const LIGHT = { from: new Vector3(-0.02, 0.06, 0.2), strength: 0.25 }; // from t
 const WALK = { step: 0.27, up: 0.016, roll: 0.035 }; // metres and radians
 const BREATH = { seconds: 3.4, lean: 0.009 };
 const HEAD = { turn: 0.07, tilt: 0.045, seconds: 5.3, nod: 0.05 }; // radians
-const MOUTH = { least: 0.05, most: 0.3, soft: 16 }; // of her widest laugh, while she speaks
+const MOUTH = { least: 0.05, most: 0.36, soft: 18 }; // of her widest laugh, while she speaks
 
 /** letShine: see lights.js. Returns { figure, fire: { place, strength } and candle (the place of her fist) in the house, palm (a group in
- * her open hand, z ahead of her), step(dt, scene, camera), face (see witch-face.js) }; scene: see opening.js, deaths.js and endings.js, or null when she is not there. */
+ * her open hand, z ahead of her), step(dt, scene, camera, mouth), face (see witch-face.js) }; mouth: how far her voice opens it, 0 to 1, or undefined: nothing is heard; scene: see opening.js, deaths.js and endings.js, or null when she is not there. */
 export async function createWitchView(letShine) {
   const { scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/witch.glb');
   model.traverse((part) => { part.castShadow = part.receiveShadow = part.isMesh === true; });
@@ -47,7 +47,7 @@ export async function createWitchView(letShine) {
   const [candle, wick] = [new Vector3(), new Vector3()];
   let [time, open] = [0, 0]; // open: her mouth
 
-  function step(dt, scene, camera) {
+  function step(dt, scene, camera, mouth) {
     figure.visible = scene !== null && scene.door > 0 && !scene.isAlone && !scene.face; // with her face one would see her twice
     if (!figure.visible) return;
     time += dt;
@@ -61,7 +61,8 @@ export async function createWitchView(letShine) {
     model.rotation.set(BREATH.lean * breath, 0, WALK.roll * Math.sin(foot));
     const slow = (time * 2 * Math.PI) / HEAD.seconds;
     head.rotation.set(isTalking ? HEAD.nod * Math.sin(time * 3.1) * Math.sin(time * 1.3) : 0, HEAD.turn * Math.sin(slow), HEAD.tilt * Math.sin(slow * 0.62 + 1));
-    const speaks = isTalking ? MathUtils.lerp(MOUTH.least, MOUTH.most, Math.abs(Math.sin(time * 8.3) * Math.sin(time * 5.1 + 1))) : 0;
+    const babble = Math.abs(Math.sin(time * 8.3) * Math.sin(time * 5.1 + 1));
+    const speaks = isTalking ? MathUtils.lerp(MOUTH.least, MOUTH.most, mouth ?? babble) : 0;
     open += (Math.max(grin, speaks) - open) * (1 - Math.exp(-MOUTH.soft * dt));
     for (const part of mouths) part.morphTargetInfluences[0] = open;
 

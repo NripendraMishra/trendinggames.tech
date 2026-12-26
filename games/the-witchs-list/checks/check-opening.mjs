@@ -38,7 +38,7 @@ expect(lines.length === WORDS.opening.length + 1 && !hurried.length, `each of he
 expect(whole.nearest > HEAD, `the door passes the thief's eyes ${whole.nearest.toFixed(2)} m away`);
 expect(isReady(whole.night) && whole.story.at(-1)[2] === true, 'then the night begins: at the shut door, with a whole candle');
 
-const skipped = Array.from({ length: 21 }, (_, i) => watch(i));
+const skipped = Array.from({ length: 24 }, (_, i) => watch(i));
 expect(skipped.every(({ night, seconds }, i) => isReady(night) && seconds < i + 0.1), 'who skips it, at any second, begins the same way');
 expect(skipped.every(({ story }) => story.filter(([, name]) => name === 'slam').length === 1 && story.at(-1)[1] === 'begun' && story.at(-1)[2] === false), 'they hear the door once, and get the whole list in one line');
 

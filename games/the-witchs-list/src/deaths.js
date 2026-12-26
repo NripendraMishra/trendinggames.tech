@@ -16,21 +16,21 @@ const FACE_TRACKS = {
 const DEATHS = {
   candle: {
     comes: 7.6,
-    cues: [[1, 'laugh', { near: 0.1, side: -0.8 }], [2.1, 'threat', 0], [4, 'laugh', { near: 0.4, side: 0.85 }], [5, 'threat', 1]],
+    cues: [[1, 'laugh', { near: 0.1, side: -0.8 }], [2.1, 'threat', 0], [4.3, 'laugh', { near: 0.4, side: 0.85 }], [5.7, 'threat', 1]],
     talks: [],
     tracks: { door: [[0, 0]], away: [[0, 1]], grin: [[0, 0]] },
   },
   list: {
-    comes: 14,
-    cues: [[0.4, 'opens'], [2.6, 'flares'], [3.2, 'threat', 0], [6.1, 'threat', 1], [10.3, 'threat', 2], [12.2, 'blows'], [12.4, 'laugh', { near: 0.7, side: 0 }]],
-    talks: [[3.2, 5.3], [6.1, 9.3], [10.3, 11.8]],
+    comes: 14.7,
+    cues: [[0.4, 'opens'], [2.6, 'flares'], [3.2, 'threat', 0], [5.8, 'threat', 1], [10.6, 'threat', 2], [12.9, 'blows'], [13.1, 'laugh', { near: 0.7, side: 0 }]],
+    talks: [[3.2, 5.4], [5.8, 10.4], [10.6, 12.7]],
     tracks: {
       there: [[0, 0], [1.1, 1]],
       door: [[0.8, 0], [2.4, 1]],
-      away: [[2.2, 0.95], [4.6, 0.3], [10, 0.3], [12.2, 0.02], [13.6, -0.45]], // at last, in the dark, she is over the threshold
-      grin: [[5.2, 0.05], [6, 0.2], [9.6, 0.05], [11.6, 0.1], [12.2, 0.75]],
-      nearer: [[1.1, -0.3], [2.6, -0.3], [5, 0.05], [10, 0.05], [12, -0.3]], // metres that the thief leans out to her
-      pitch: [[0, -0.1], [2.4, -0.22], [4.6, -0.34], [10, -0.34], [12.2, -0.42]], // her eyes in the upper third
+      away: [[2.2, 0.95], [4.6, 0.3], [10.3, 0.3], [12.9, 0.02], [14.3, -0.45]], // at last, in the dark, she is over the threshold
+      grin: [[5.2, 0.05], [5.8, 0.2], [10, 0.05], [12.3, 0.1], [12.9, 0.75]],
+      nearer: [[1.1, -0.3], [2.6, -0.3], [5, 0.05], [10.3, 0.05], [12.7, -0.3]], // metres that the thief leans out to her
+      pitch: [[0, -0.1], [2.4, -0.22], [4.6, -0.34], [10.3, -0.34], [12.9, -0.42]], // her eyes in the upper third
     },
   },
 };

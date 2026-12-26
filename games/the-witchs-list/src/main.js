@@ -45,6 +45,7 @@ const DRAUGHT = 0.6;
 const DREAD = 6; // metres: so near the flame feels her, even through a wall
 const HER_SIZE = 0.6; // metres: gown and arms
 const CAUGHT = { light: 0.12, dark: 1.45 }; // the candle's share while she screams; seconds until all is dark
+const AFTER_HER_CRY = 2.4; // seconds until the witch can be heard again
 const PORTION = { playing: 4, else: 25 }; // milliseconds a frame for getting the next rooms ready
 const LOOKING_DOWN = 0.6; // radians: steeper than this one sees to the sides as well
 
@@ -113,7 +114,7 @@ function beginNight() {
   night.begin();
   input.look(START.yaw);
   screen.dark(false);
-  screen.say('');
+  fallQuiet();
 }
 
 function showEnd() {
@@ -155,6 +156,7 @@ const findsView = createFindsView(night.finds, chain, house);
 warmUp();
 quality.settle(secondsAFrame);
 cards.menu();
+sounds.load();
 clearInterval(beforeFrames); // from here on the frames do it
 
 /** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?things=1: with all four things and the main key; ?opening=0: without it. */
@@ -246,7 +248,7 @@ const HAPPENS = {
   fellShut: (door) => sounds.fellShut(door, hearingOf(door.plan, thief, doors)),
   hide: ({ kind }) => sounds.nook(kind),
   candle: sounds.candle,
-  line: (which) => screen.say(WORDS.opening[which], 'witch'),
+  line: (which) => speak([`opening-${which}`], WORDS.opening[which], 'door'),
   taken: () => sounds.took({ what: 'candlestick' }),
   slam: sounds.slam,
   dying: fallSilent,
@@ -257,20 +259,21 @@ const HAPPENS = {
   opens: sounds.mainDoor,
   threat(which) {
     const line = WORDS.threats[night.end][which];
-    screen.say(Array.isArray(line) ? line[chain.wanted] : line, 'witch');
+    if (night.end === 'candle') speak([`candle-${which}`], line, 'dark');
+    else if (Array.isArray(line)) speak([`list-${which}-${chain.wanted}`], line[chain.wanted], 'door');
+    else speak([`list-${which}`], line, 'door');
   },
   laugh: sounds.laugh,
   face() {
+    fallQuiet();
     sounds.face();
-    screen.say('');
   },
   bites: sounds.bite,
   says(which) {
     const [speaker, line] = WORDS.bargain[which];
-    if (speaker === 'mistress') sounds.find('whisper');
-    screen.say(line, speaker);
+    speak([which], line, speaker === 'witch' ? 'door' : night.end ? 'outside' : 'behind', speaker);
   },
-  asked: () => screen.say(''),
+  asked: fallQuiet,
   near: sounds.near,
   passes: sounds.passes,
   given: sounds.find,
@@ -278,11 +281,12 @@ const HAPPENS = {
   takes: sounds.takes,
   begun(hasHeard) {
     input.look(START.yaw);
-    screen.say(hasHeard ? WORDS.begunShort : WORDS.begun, 'witch');
+    if (hasHeard) speak(['begun-short'], WORDS.begunShort, 'flame');
+    else speak(['opening-2', 'begun-key'], WORDS.begun, 'flame');
   },
   resumed(next) {
     input.look(START.yaw);
-    screen.say(WORDS.whisper[next], 'witch');
+    HAPPENS.whisper(next);
   },
   keep(state) {
     if (save.keep(state) && night.phase === 'free') screen.saved(); // not while she screams
@@ -311,14 +315,12 @@ const HAPPENS = {
     screen.say(WORDS.unlocked);
   },
   refused: (wanted) => screen.say(WORDS.refused[wanted]),
-  whisper(id) {
-    sounds.find('whisper');
-    screen.say(WORDS.whisper[id], 'witch');
-  },
+  whisper: (id) => speak([`whisper-${id}`], WORDS.whisper[id], 'flame'),
   worse(thefts) {
     sounds.cry(thefts);
     if (thefts < WANTED.length) return;
     screen.add(WORDS.worst);
+    sounds.say(['worst'], 'flame', AFTER_HER_CRY);
     gifts.bring();
   },
   saw: () => sounds.happen('saw'),
@@ -326,7 +328,7 @@ const HAPPENS = {
     if (foundIn) sounds.nook(foundIn.kind);
     sounds.happen('caught');
     screen.hint('');
-    screen.say('');
+    fallQuiet();
   },
   woke({ hasLostKey, hasLostBag }) {
     input.look(START.yaw);
@@ -336,7 +338,7 @@ const HAPPENS = {
   over() {
     isRecord = !night.isDead && records.add(night.end, bag.worth);
     screen.hint('');
-    screen.say('');
+    fallQuiet();
     document.exitPointerLock(); // and then the last card comes, see setPlaying
   },
 };
@@ -345,7 +347,19 @@ const HAPPENS = {
 function fallSilent() {
   sounds.happen('gone');
   screen.hint('');
+  fallQuiet();
+}
+
+/** Nothing is said any more. */
+function fallQuiet() {
   screen.say('');
+  sounds.hush();
+}
+
+/** names: of the recordings, place: where the voice comes from, see voices.js. */
+function speak(names, words, place, speaker = 'witch') {
+  screen.say(words, speaker);
+  sounds.say(names, place);
 }
 
 /** What the thief can do with the four things. While a match burns there is only the witch. */
@@ -404,7 +418,7 @@ function draw(dt, body = thief, place = night.room) {
   const { scene: shown } = night;
   const face = shown?.face ?? null;
   eyes.step(dt, body);
-  witch.step(dt, shown, eyes.camera);
+  witch.step(dt, shown, eyes.camera, sounds.mouth());
   held.step(dt, body, {
     dread: shown?.dread ?? (isCaught || shown ? 0 : Math.max(0, 1 - distanceToHer() / DREAD)),
     hidden: hiding.share,

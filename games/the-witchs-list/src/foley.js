@@ -3,7 +3,7 @@ import { clearness, fading, sideOf } from './studio.js';
 
 const STEPS = { files: { wood: 8, stone: 6, carpet: 8 }, slot: 0.5 }; // how many are in steps-<floor>.mp3, and seconds of each
 const FLOORS = { wood: 1, stone: 1.15, carpet: 0.6 }; // how loud each is
-const LOUD = { walk: 0.27, run: 0.62, clink: 0.12, open: 0.4, shut: 0.4, swings: 0.22, locked: 0.3, unlocked: 0.36, nook: 0.24, find: 0.42, took: 0.4, case: 0.3, landing: 0.45, throwing: 0.16, matches: 0.4, ring: 0.11, whisper: 0.2 };
+const LOUD = { walk: 0.27, run: 0.62, clink: 0.12, open: 0.4, shut: 0.4, swings: 0.22, locked: 0.3, unlocked: 0.36, nook: 0.24, find: 0.42, took: 0.4, case: 0.3, landing: 0.45, throwing: 0.16, matches: 0.4, ring: 0.11 };
 const HEAVIER = 0.7; // so much louder the feet are with a full bag
 const HALF = 3.5; // metres after which something is half as loud
 const HELD = ['diary', 'comb', 'doll']; // of the chain, with a recording of their own; all else there is a key, but for the ring
@@ -73,9 +73,8 @@ export function createFoley({ play, hiss, ring, knock }) {
     drawer: () => play('drawer', { loud: LOUD.case * 1.4 }),
     locked: () => play('locked', { loud: LOUD.locked, pitch: between(0.95, 1.05) }),
     unlocked: () => play('unlocked', { loud: LOUD.unlocked }),
-    whisper: () => [0, 0.17, 0.42, 0.55, 0.86, 1.02].forEach((wait) => hiss({ seconds: 0.2, pitch: between(1800, 4400), sharp: 1.6, loud: LOUD.whisper, wait, shape: (t) => Math.sin(Math.PI * t) ** 1.5 })),
   };
-  /** what: a thing or a case of the chain (see finds.js), 'locked', 'unlocked' or 'whisper'. */
+  /** what: a thing or a case of the chain (see finds.js), 'locked' or 'unlocked'. */
   const find = (what) => (FINDS[what] ? FINDS[what]() : play(HELD.includes(what) ? what : 'key', { loud: LOUD.find }));
 
   return { foot, door, fellShut, nook, throwing, landed, took, find };

@@ -9,7 +9,7 @@ import { fromLeaves } from './leaves.mjs';
 import { apart, STILL } from './wanderer.mjs';
 
 const READING = 15; // letters a second, not faster
-const LONGEST = { asks: 16, gave: 18, burned: 22 }; // seconds
+const LONGEST = { asks: 17, gave: 18, burned: 22 }; // seconds
 const HEAD = 0.25; // metres round the thief's eyes that stay free
 const HER_HALF = 0.3; // metres: gown and arms
 const faults = [];

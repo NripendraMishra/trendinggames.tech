@@ -3,18 +3,18 @@
 import { START } from './plan.js';
 import { valuesAt } from './tracks.js';
 
-const LINES = [[0.7, 4.2], [5.3, 9], [10.2, 13.6], [14.6, 17.7]]; // seconds: from when to when she says each of them, see words.js
+const LINES = [[0.7, 5.8], [6.2, 10.5], [11.1, 15.4], [15.8, 20.9]]; // seconds: from when to when she says each of them, see words.js and voice-lengths.json
 const TAKEN = 4.3; // the thief's hand is at the candle
-const SHUTS = { from: 17.9, to: 18.9 };
-const END = 21;
+const SHUTS = { from: 21, to: 22 };
+const END = 24;
 const TRACKS = {
-  away: [[0.6, 0.95], [2.9, 0.28], [5.8, 0.28], [7.4, 0.66]], // metres from the door to her, outside
-  grin: [[4.4, 0], [5.6, 0.2], [7, 0.05], [16.6, 0.05], [17.9, 0.42]], // of her widest laugh
+  away: [[0.6, 0.95], [2.9, 0.28], [6.7, 0.28], [8.3, 0.66]], // metres from the door to her, outside
+  grin: [[4.4, 0], [6, 0.2], [7.9, 0.05], [19.7, 0.05], [21, 0.42]], // of her widest laugh
   hand: [[3.2, 0], [TAKEN, 1]], // the thief's: from below to the candle that she holds out
   back: [[TAKEN + 0.1, 0], [5.6, 1]], // and to its own place
-  nearer: [[0, 0], [3.2, 0.12], [6, 0.12], [17, 0.4], [18.2, -0.3], [19.4, -0.3], [21, 0]], // metres that the thief leans out to her; then they step back from the door
-  pitch: [[0, -0.26], [2.6, -0.36], [3.6, -0.44], [4.8, -0.44], [6.6, -0.34], [17, -0.36], [18.2, -0.2], [SHUTS.to, -0.18], [19, -0.23], [19.5, -0.08], [20.9, 0]], // her eyes in the upper third
-  turn: [[19.5, Math.PI], [20.9, 0]], // from the main door round to the hall
+  nearer: [[0, 0], [3.2, 0.12], [6.9, 0.12], [20.1, 0.4], [21.3, -0.3], [22.5, -0.3], [END, 0]], // metres that the thief leans out to her; then they step back from the door
+  pitch: [[0, -0.26], [2.6, -0.36], [3.6, -0.44], [4.8, -0.44], [7.5, -0.34], [20.1, -0.36], [21.3, -0.2], [SHUTS.to, -0.18], [22.1, -0.23], [22.6, -0.08], [23.9, 0]], // her eyes in the upper third
+  turn: [[22.6, Math.PI], [23.9, 0]], // from the main door round to the hall
 };
 
 /**

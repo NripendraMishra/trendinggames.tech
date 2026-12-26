@@ -5,7 +5,7 @@ import { START } from './plan.js';
 import { createScene } from './scene.js';
 import { valuesAt } from './tracks.js';
 
-export const ASKS = 15.2; // seconds: from here on the thief may answer
+export const ASKS = 16; // seconds: from here on the thief may answer
 const [PASSES, OUTSIDE] = [START.x + 0.62, START.x + 0.78]; // where the mistress comes past the thief, on the side without the candle; and where she stands then
 const AT_THE_DOOR = { there: [[0, 1]], door: [[0, 1]] };
 /** From when to when each of the four is on its way out of the thief's bag. */
@@ -22,22 +22,22 @@ const arrivals = (when, what) => Object.entries(when).map(([id, [, to]]) => [to,
 const SCENES = {
   asks: {
     lasts: Infinity,
-    cues: [[0.4, 'opens'], [3.2, 'says', 'welcome'], [6.6, 'says', 'wants'], [11, 'near'], [11.3, 'says', 'begs'], [13.4, 'says', 'forbids']],
-    talks: [[3.2, 5.7], [6.6, 10], [13.4, 14.9]],
+    cues: [[0.4, 'opens'], [3.2, 'says', 'welcome'], [6.9, 'says', 'wants'], [11.7, 'near'], [12, 'says', 'begs'], [14, 'says', 'forbids']],
+    talks: [[3.2, 6.7], [6.9, 11.6], [14, 15.7]],
     tracks: {
       there: [[0, 0], [1.1, 1]],
       door: [[0.8, 0], [2.4, 1]],
       away: [[2.2, 0.95], [4.6, 0.3]],
-      grin: [[2.6, 0], [3.2, 0.12], [5.8, 0.25], [9.8, 0.3], [11.2, 0], [15, 0.05]],
+      grin: [[2.6, 0], [3.2, 0.12], [6.3, 0.25], [11, 0.3], [12, 0], [15.8, 0.05]],
       nearer: [[1.1, -0.3], [2.6, -0.3], [5, 0.05]],
       pitch: [[0, -0.1], [2.4, -0.22], [4.6, -0.36]],
-      dread: [[10.4, 0], [11.4, 1], [14.5, 0.45]],
+      dread: [[11.1, 0], [12.1, 1], [15.2, 0.45]],
     },
   },
   gave: {
     lasts: 17.4,
-    cues: [...arrivals(GIVES, 'given'), [4, 'laugh', { near: 0.55, side: 0 }], [4.5, 'says', 'mine'], [7.6, 'passes'], [8, 'says', 'come'], [11.6, 'says', 'keep']],
-    talks: [[4.5, 6.9], [8, 9.3], [11.6, 13]],
+    cues: [...arrivals(GIVES, 'given'), [3.6, 'laugh', { near: 0.55, side: 0 }], [4.8, 'says', 'mine'], [7.6, 'passes'], [8, 'says', 'come'], [11.6, 'says', 'keep']],
+    talks: [[4.8, 7.5], [8, 9.1], [11.6, 13]],
     things: { to: 'hand', when: GIVES },
     dark: [[15.4, Infinity]],
     her: { x: [[7, PASSES], [9.4, PASSES], [10.6, OUTSIDE]], z: [[7, START.z - 1.6], [10.6, START.z + 2]], yaw: [[0, Math.PI]], bows: [[8.6, 0], [10.6, 0.42]] }, // sister, and slave
@@ -45,7 +45,7 @@ const SCENES = {
       ...AT_THE_DOOR,
       away: [[10.6, 0.3], [11.4, 0.42], [12.8, 0.42], [16.4, 1.75]],
       turn: [[12.7, 0], [14, Math.PI]],
-      grin: [[0.4, 0.05], [3.4, 0.5], [4.4, 0.7], [7, 0.2]],
+      grin: [[0.4, 0.05], [3.4, 0.5], [4.2, 0.7], [4.9, 0.2], [7, 0.15]],
       nearer: [[0, 0.05], [7, 0.05], [8.4, -0.2]],
       pitch: [[0, -0.36], [7, -0.36], [9, -0.26], [16, -0.2]],
       dread: [[0, 0.45], [6.8, 0.4], [8, 1], [11, 0.5], [16, 0]],
@@ -54,7 +54,7 @@ const SCENES = {
   burned: {
     lasts: 21.2,
     cues: [...arrivals(BURNS, 'burns'), [1.5, 'says', 'what'], [3.5, 'says', 'no'], [6.6, 'passes'], [7, 'says', 'sister'], [8.9, 'blows'], [9.1, 'takes'], [13, 'flares'], [15.6, 'says', 'go']],
-    talks: [[1.5, 3], [3.5, 5.3], [7, 8.4]],
+    talks: [[1.5, 2.6], [3.5, 6.2], [7, 8.5]],
     things: { to: 'flame', when: BURNS },
     dark: [[9.6, 12.6], [19.2, Infinity]],
     alone: 9.8,

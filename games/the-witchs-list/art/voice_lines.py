@@ -1,0 +1,40 @@
+# What is spoken in the game, in English: { name of the recording: (who, the words as they are sent) }. The names are the places of the
+# same words in src/words.js. In brackets: how it is said; that is not heard, but it is paid for like every other letter.
+WITCH, MISTRESS = "witch", "mistress"
+
+LINES = {
+    "opening-0": (WITCH, "[raspy, cruel] In you go, thief. Take my candle. It is all the light you will get."),
+    "opening-1": (WITCH, "The mistress of this house is dead. But at night she still walks in it."),
+    "opening-2": (WITCH, "Bring me her diary, her comb, her daughter’s doll and her ring."),
+    "opening-3": (WITCH, "[threatening] All four, before the candle has burned down. Or I shall come for you."),
+    "begun-short": (WITCH, "The library first. Its key is in the tall clock, in the sitting room."),
+    "begun-key": (WITCH, "The key of the library is in the tall clock, in the sitting room."),  # comes after opening-2
+    "whisper-library-key": (WITCH, "The tall clock, in the sitting room. Open it."),
+    "whisper-diary": (WITCH, "Her diary lies in the library, on the long table."),
+    "whisper-comb": (WITCH, "She combed her hair before the mirror. Up the stairs, in her bedroom."),
+    "whisper-attic-key": (WITCH, "The child wrote on her wall. Look into the desk in the study."),
+    "whisper-doll": (WITCH, "Under the roof, somebody small is sitting and waiting for you."),
+    "whisper-ring": (WITCH, "Down, below the store. Look into the long box in the cellar."),
+    "whisper-main-key": (WITCH, "The key of the main door lies beside her other hand."),
+    "whisper-exit": (WITCH, "You have it all. Come out to me, through the main door."),
+    "worst": (WITCH, "[whispers] She knows where you are. Hide."),
+    "candle-0": (WITCH, "[cruel] It has burned down, thief."),
+    "candle-1": (WITCH, "[cruel] I told you I would come."),
+    "list-0": (WITCH, "So soon? Show me what you have."),
+    "list-1-0": (WITCH, "[angry] Nothing. You burn my candle, and you bring me nothing."),
+    "list-1-1": (WITCH, "[mocking] One thing. One! Did nobody teach you to count?"),
+    "list-1-2": (WITCH, "[mocking] Two. That is half of what I asked for."),
+    "list-1-3": (WITCH, "[mocking] Three. Oh, you were so close, thief."),
+    "list-2": (WITCH, "[cruel] Then I take you instead."),
+    "welcome": (WITCH, "[pleased] All four. I knew you were a good thief."),
+    "wants": (WITCH, "Give them to me, and my sister must obey me. For ever."),
+    "begs": (MISTRESS, "[whispers] Burn them. Let me go."),
+    "forbids": (WITCH, "[shouting] Do not listen to her!"),
+    "mine": (WITCH, "[pleased] Good. Now she belongs to me."),
+    "come": (WITCH, "[cruel] Come, sister."),
+    "keep": (WITCH, "Keep the candle, thief."),
+    "what": (WITCH, "[alarmed] What are you doing?"),
+    "no": (WITCH, "[screaming] No! Not into the flame!"),
+    "sister": (WITCH, "[weeping] Sister… no…"),
+    "go": (MISTRESS, "[whispers] Go home, thief."),
+}

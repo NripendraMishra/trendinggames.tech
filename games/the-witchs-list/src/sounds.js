@@ -1,33 +1,48 @@
-// All that is heard, put together: the house (place-sounds.js), hands and feet (foley.js), the mistress (her-sounds.js), and here the candle and the scenes with the witch.
+// All that is heard, put together: the house (place-sounds.js), hands and feet (foley.js), the mistress (her-sounds.js), what is said (voices.js), and here the candle and the scenes with the witch.
 import { SOURCES } from './ambience.js';
 import { createFoley, FOLEY } from './foley.js';
 import { createHerSounds } from './her-sounds.js';
 import { createPlaceSounds, ENDLESS } from './place-sounds.js';
 import { createStudio } from './studio.js';
 import { NOISES } from './unease.js';
+import { createVoices, VOICES } from './voices.js';
 
-const FILES = { dress: 'her-dress', breath: 'her-breath-near', heart: 'heart', scream: 'scream', laugh: 'witch-laugh', ...Object.fromEntries([...FOLEY, ...ENDLESS, ...Object.values(NOISES).flat()].map((name) => [name, name])) };
+/** Name to file. */
+const FILES = {
+  dress: 'sounds/her-dress', breath: 'sounds/her-breath-near', heart: 'sounds/heart', scream: 'sounds/scream', laugh: 'sounds/witch-laugh',
+  ...Object.fromEntries([...FOLEY, ...ENDLESS, ...Object.values(NOISES).flat()].map((name) => [name, `sounds/${name}`])),
+  ...Object.fromEntries(VOICES.map((name) => [name, `voices/${name}`])),
+};
+const RATE = 44100; // of all files
 const LOUD = { sample: 0.6, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, slam: 2.2, mainDoor: 0.5, laugh: 0.9, bite: 0.8, near: 0.45, passes: 0.8, burns: 0.9, takes: 0.75 };
-const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86 }; // from far away: how loud, beside right here; dull: hertz, far and here
+const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86, stops: 0.12 }; // from far away: how loud, beside right here; dull: hertz, far and here; stops: seconds, when she speaks
 
-/** Returns { start(), pause(), setLoudness(share): of everything, 0 to 1, sample(): lets one hear how loud that is, while the game is paused too, slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(),
- * candle(what), all of foley.js, around(...) and noise(...): step and noise of place-sounds.js, happen(what), cry(thefts), step(dt, her): see her-sounds.js }. The browser allows no sound before the first click. */
+/** Returns { load(): gets all files, before they are needed, start(), pause(), setLoudness(share): of everything, 0 to 1, sample(): lets one hear how loud that is, while the game is paused too, slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(),
+ * candle(what), say(names, place, wait), hush() and mouth(): see voices.js, all of foley.js, around(...) and noise(...): step and noise of place-sounds.js, happen(what), cry(thefts), step(dt, her): see her-sounds.js }. The browser allows no sound before the first click. */
 export function createSounds() {
   let context = null;
   let out = null; // everything goes through it
   let loudness = 1;
-  let parts = null; // { studio, foley, places, her }, as soon as all files are here
+  let files = null; // promised: Map of name to sound
+  let parts = null; // { studio, foley, places, her, scenes, voices }, as soon as all files are here
   /** Nothing is heard of it before that. */
   const when = (name, what) => (...details) => parts?.[name][what](...details);
+
+  /** Before the first click nothing may be heard, but all can be made ready. */
+  function load() {
+    const reader = new OfflineAudioContext(1, 1, RATE);
+    const read = async ([name, file]) => [name, await reader.decodeAudioData(await (await fetch(`./${file}.mp3`)).arrayBuffer())];
+    return (files ??= Promise.all(Object.entries(FILES).map(read)).then((all) => new Map(all)));
+  }
 
   async function start() {
     if (context) return context.resume();
     context = new AudioContext();
     out = new GainNode(context, { gain: loudness });
     out.connect(context.destination);
-    const buffers = new Map(await Promise.all(Object.entries(FILES).map(async ([name, file]) => [name, await context.decodeAudioData(await (await fetch(`./sounds/${file}.mp3`)).arrayBuffer())])));
+    const buffers = await load();
     const studio = createStudio(context, out, buffers);
-    parts = { studio, foley: createFoley(studio), places: createPlaceSounds(studio, SOURCES), her: createHerSounds(context, out, buffers), scenes: createScenes(studio) };
+    parts = { studio, foley: createFoley(studio), places: createPlaceSounds(studio, SOURCES), her: createHerSounds(context, out, buffers), scenes: createScenes(studio), voices: createVoices(studio) };
   }
 
   function setLoudness(share) {
@@ -42,18 +57,25 @@ export function createSounds() {
     door.play().catch(() => {}); // no matter, it is only to try it
   }
 
+  function say(...words) {
+    parts?.scenes.stopLaughing();
+    parts?.voices.say(...words);
+  }
+
   return {
-    start, setLoudness, sample, pause: () => context?.suspend(),
+    load, start, setLoudness, say, sample, pause: () => context?.suspend(),
     ...Object.fromEntries(Object.entries({
       foley: ['foot', 'door', 'fellShut', 'nook', 'throwing', 'landed', 'took', 'find'], her: ['happen', 'cry', 'step'], places: ['noise'],
-      scenes: ['slam', 'mainDoor', 'laugh', 'face', 'bite', 'near', 'passes', 'burns', 'takes', 'candle'],
+      scenes: ['slam', 'mainDoor', 'laugh', 'face', 'bite', 'near', 'passes', 'burns', 'takes', 'candle'], voices: ['hush', 'mouth'],
     }).flatMap(([part, names]) => names.map((name) => [name, when(part, name)]))),
     around: when('places', 'step'),
   };
 }
 
 /** The candle, and what happens with the witch. */
-function createScenes({ play, hiss, ring, knock }) {
+function createScenes({ context, play, hiss, ring, knock }) {
+  let laughing = null; // how loud her last laugh is
+
   const CANDLE = {
     struck() {
       hiss({ seconds: 0.2, pitch: 3400, sharp: 0.9, loud: LOUD.strike, wait: 0.1, shape: (t) => (0.35 + 0.65 * Math.random() ** 3) * Math.sin(Math.PI * t) ** 0.6 });
@@ -77,8 +99,11 @@ function createScenes({ play, hiss, ring, knock }) {
 
   /** The witch laughs. near: 0 far away in the house to 1 before the thief's face, side: -1 left to 1. */
   function laugh({ near, side }) {
-    play('laugh', { pitch: LAUGH.deep + 0.14 * near, clear: LAUGH.dull[0] * (LAUGH.dull[1] / LAUGH.dull[0]) ** near, loud: LOUD.laugh * (LAUGH.far + (1 - LAUGH.far) * near ** 1.5), side });
+    laughing = play('laugh', { pitch: LAUGH.deep + 0.14 * near, clear: LAUGH.dull[0] * (LAUGH.dull[1] / LAUGH.dull[0]) ** near, loud: LOUD.laugh * (LAUGH.far + (1 - LAUGH.far) * near ** 1.5), side });
   }
+
+  /** She cannot do both at once. */
+  const stopLaughing = () => laughing?.setTargetAtTime(0, context.currentTime, LAUGH.stops);
 
   /** Her face comes out of the dark: a blow in the chest, and her laugh. */
   function face() {
@@ -121,5 +146,5 @@ function createScenes({ play, hiss, ring, knock }) {
     play('door-open-heavy', { loud: LOUD.mainDoor, wait: 0.3, pitch: 0.9 });
   }
 
-  return { slam, mainDoor, laugh, face, bite, near, passes, burns, takes, candle };
+  return { slam, mainDoor, laugh, stopLaughing, face, bite, near, passes, burns, takes, candle };
 }

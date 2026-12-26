@@ -3,11 +3,11 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) is built and waits for the owner's test, above all by ear; it is not committed.** After it 7B (voices): tell the exact cost and what is left, and wait for a yes, before the samples and again before the full run.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and is committed too. Now 7C (menu, hunt, deaths, endings, loudness of all; 0 credits).** All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
-Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (17 commits) and not live. Cost so far: 0 credits.
+Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, committed, **not pushed** (19 commits) and not live. Cost so far: 1,742 credits, all for the voices.
 
 | Step | What | State |
 |---|---|---|
@@ -28,9 +28,9 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 6A | save | passed, 3f906dc |
 | 6B | menu and pause | passed, 941109b |
 | 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2" | passed, 2ee9cee |
-| **7A** | **sounds of the house, steps by floor, doors, things, noises far away** | **built, waits for the test** |
-| 7B | voices of the witch and the mistress: 34 lines, 1,497 letters in English, ElevenLabs, only after a yes to the cost; else text only | |
-| 7C | menu, hunt, deaths, endings; loudness of all | |
+| 7A | sounds of the house, steps by floor, doors, things, noises far away | passed, abeb8b8 |
+| 7B | voices of the witch and the mistress: 34 recordings, English | passed |
+| **7C** | **menu, hunt, deaths, endings; loudness of all** | **being built** |
 | 8 | fear and difficulty, checked with bots | |
 | 9 | name and languages | |
 | 10 | phone | |
@@ -45,7 +45,7 @@ These parts are only stand-ins:
 
 | Now | Comes with |
 |---|---|
-| The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7B |
+| The witch's laugh is a girl's from Pixabay, made old by `art/witch_laugh.py`, not of the voice that speaks | 7C, if the owner minds |
 | Sounds of the hunt, the deaths and the endings: from She Moves in the Dark, or made by code; the menu is silent | 7C |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
@@ -118,7 +118,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 - A death cannot be skipped. A candle that is out never brings her: the time stands still.
 - A real player can come out with 1 to 3 things: the way to the key needs only the doll.
 
-**5C, built:** with all four things the first E at the main door opens it. The witch holds out her hand, the mistress whispers from behind "Burn them. Let me go.", and after 15 s the thief may answer (`night.phase` is `'bargain'`, `night.isAsked`; then `'ending'`).
+**5C, built:** with all four things the first E at the main door opens it. The witch holds out her hand, the mistress whispers from behind "Burn them. Let me go.", and after 16 s the thief may answer (`night.phase` is `'bargain'`, `night.isAsked`; then `'ending'`).
 
 - E gives (17 s): the things lie in her hand one by one, the mistress glides past the thief and follows her sister into the night. F burns (21 s): the things go up in the flame, the mistress comes past, the candle goes out, two screams; then she stands there alone: "Go home, thief."
 - Candle out: F strikes a match first, the second F burns. No matches: only giving is left.
@@ -132,7 +132,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # twenty checks: rules and bots. check-escape is the slow one
+npm run check                          # twenty-one checks: rules and bots. check-escape is the slow one
 npx vite build --outDir <temporary folder>
 ```
 
@@ -206,6 +206,17 @@ node art/measure_props.mjs
 - `night.step()` also tells `fellShut`: a door is heard when it is pushed and when it has closed. `creak` in `plan.js`: 'old' or 'heavy' doors.
 - The floor changes only what one hears: she hears a step on a carpet as far as one on wood. Whether a carpet should be safer is a question for step 8.
 - `~/Downloads/witchs-list-tools/hear.mjs <folder> [part of a name]` plays every sound into a wav file and tells how loud it is; the list is in `hear-calls.mjs`. `play-sounds.mjs` walks through the house and measures what the loudspeaker gets.
+
+**7B, built:** the witch is Ann Hawes, the mistress Autumn Veil (ElevenLabs library, eleven_v3; no voice of rate 2, the owner wants to save money).
+
+- `art/voice_lines.py`: every line as it is sent, named after its place in `words.js`. `art/speak.py` has them spoken (PAID; it sends nothing if there are more letters than agreed; what lies in `art/voices/` is not paid for again). `art/voices.py` makes `public/voices/` out of them (free): trimmed, equally loud, pauses cut to 0.38 s, and writes `src/voice-lengths.json`.
+- `src/voices.js` gives each voice its place: in the door, in the flame (thin, flickering), out of the dark, behind the thief, outside. Only one speaks at a time, and the witch's laugh fades when she speaks. `speak()` in `main.js` shows and says a line, `fallQuiet()` ends it. Her mouth moves with the loudness of her voice.
+- The scenes were stretched to fit: the opening takes 24 s (was 21), the bargain asks after 16 s (15.2), the death at the main door is 0.7 s longer.
+- All sounds are now loaded while the menu is shown, not after the first click, so that her first line is not lost.
+- `checks/check-voices.mjs`: the spoken words are those on the screen, each line can be heard to its end, her mouth moves as long. Change a line in `words.js` and this check tells it.
+- `~/Downloads/witchs-list-tools/play-voices.mjs opening|skip|candle|list [0-3]|burned|gave|flame` plays them in the page and measures them.
+
+**Checked for 7B:** all twenty-one checks, the build, play-voices with every part (all 34 were heard), play-opening run, play-save, play-again, play-menu, play-worse, play-after, play-sounds, without errors. The words of each recording were checked by speech recognition. How it sounds to an ear: only the owner can tell.
 
 **Checked for 7A:** all twenty checks (new: check-hearing), the build, and play-sounds, play-bag, play-opening, play-death list run, play-ending burned run, play-save, play-after, play-menu, play-worse, play-again, without errors; play-chain up to the upper floor (then Edge falls to 1 frame a second, as before). How it sounds to an ear: only the owner can tell.
 

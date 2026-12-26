@@ -10,8 +10,8 @@ export const clearness = ({ metres, isApart }) => (isApart ? Math.max(FAR.least,
 export const sideOf = (turn) => -0.75 * Math.sin(turn);
 
 /**
- * context: of the browser's sound, out: where all of it goes, buffers: Map of name to sound. Returns { context, bus (what goes through it echoes),
- * play(name, { loud, side, pitch, clear: hertz, wait, from, seconds }), hiss(...), ring(...), knock(...), echo(share) }.
+ * context: of the browser's sound, out: where all of it goes, buffers: Map of name to sound. Returns { context, out, bus (what goes through it echoes), buffers,
+ * play(name, { loud, side, pitch, clear: hertz, wait, from, seconds }): returns its loudness, hiss(...), ring(...), knock(...), echo(share) }.
  */
 export function createStudio(context, out, buffers) {
   const bus = new GainNode(context);
@@ -25,8 +25,10 @@ export function createStudio(context, out, buffers) {
   /** from, seconds: only a part of the recording. */
   function play(name, { loud, side = 0, pitch = 1, clear = 18000, wait = 0, from = 0, seconds }) {
     const source = new AudioBufferSourceNode(context, { buffer: buffers.get(name), playbackRate: pitch });
-    source.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: clear, Q: 0.4 })).connect(new GainNode(context, { gain: loud })).connect(new StereoPannerNode(context, { pan: side })).connect(bus);
+    const gain = new GainNode(context, { gain: loud });
+    source.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: clear, Q: 0.4 })).connect(gain).connect(new StereoPannerNode(context, { pan: side })).connect(bus);
     source.start(context.currentTime + wait, from, seconds);
+    return gain.gain;
   }
 
   /** Noise of one pitch. shape(t): how loud at each time, t from 0 to 1. */
@@ -54,7 +56,7 @@ export function createStudio(context, out, buffers) {
 
   const knock = (wait, pitch, loud) => hiss({ seconds: 0.08, pitch, sharp: 1.4, loud, wait, shape: (t) => (1 - t) ** 4 });
 
-  return { context, bus, buffers, play, hiss, ring, knock, echo };
+  return { context, out, bus, buffers, play, hiss, ring, knock, echo };
 }
 
 /** What comes back from the walls of an empty room: noise that dies away, another one for each ear. */
