@@ -3,15 +3,16 @@ import { clearness, fading, sideOf } from './studio.js';
 
 const STEPS = { files: { wood: 8, stone: 6, carpet: 8 }, slot: 0.5 }; // how many are in steps-<floor>.mp3, and seconds of each
 const FLOORS = { wood: 1, stone: 1.15, carpet: 0.6 }; // how loud each is
-const LOUD = { walk: 0.27, run: 0.62, clink: 0.12, open: 0.4, shut: 0.4, swings: 0.22, locked: 0.3, unlocked: 0.36, nook: 0.24, find: 0.42, took: 0.4, case: 0.3, landing: 0.45, throwing: 0.16, matches: 0.4, ring: 0.11 };
+const LOUD = { walk: 0.27, run: 0.62, clink: 0.12, open: 0.4, shut: 0.4, swings: 0.22, creeps: 0.55, locked: 0.3, unlocked: 0.36, nook: 0.24, find: 0.42, took: 0.4, case: 0.3, landing: 0.45, throwing: 0.16, matches: 0.4, ring: 0.11 };
 const HEAVIER = 0.7; // so much louder the feet are with a full bag
+const CREEPS = 0.5; // so slow and deep a door creaks that opens by itself
 const HALF = 3.5; // metres after which something is half as loud
 const HELD = ['diary', 'comb', 'doll']; // of the chain, with a recording of their own; all else there is a key, but for the ring
 export const FOLEY = ['steps-wood', 'steps-stone', 'steps-carpet', 'door-open', 'door-open-old', 'door-open-heavy', 'door-swings', 'door-shut', 'door-shut-heavy', 'locked', 'unlocked', 'wardrobe', 'under', 'clock-case', 'drawer', ...HELD, 'key',
   'coins', 'pocket_watch', 'goblet', 'candlestick', 'elephant', 'clock', 'jewel_box', 'lion', 'sack']; // the files it needs
 const between = (least, most) => least + Math.random() * (most - least);
 
-/** studio: see studio.js. Returns { foot(isRunning, fullness, floor), door(door, heard), fellShut(door, heard), nook(kind), throwing(), landed(thing, size, heard, floor), took(thing), find(what) }.
+/** studio: see studio.js. Returns { foot(isRunning, fullness, floor), door(door, heard), opensItself(door, heard), fellShut(door, heard), nook(kind), throwing(), landed(thing, size, heard, floor), took(thing), find(what) }.
  * heard: see hearing.js, floor: see floors.js, thing: see loot.js. */
 export function createFoley({ play, hiss, ring, knock }) {
   let lastStep = -1;
@@ -38,6 +39,9 @@ export function createFoley({ play, hiss, ring, knock }) {
     if (!isToOpen) return play('door-swings', { ...from(heard, LOUD.swings), pitch: voiceOf(plan) * (plan.creak === 'heavy' ? 0.7 : 1) });
     play(plan.creak ? `door-open-${plan.creak}` : 'door-open', { ...from(heard, LOUD.open), pitch: voiceOf(plan) });
   }
+
+  /** Nobody has pushed it. */
+  const opensItself = ({ plan }, heard) => play('door-open-old', { ...from(heard, LOUD.creeps), pitch: CREEPS * voiceOf(plan) });
 
   function fellShut({ plan }, heard) {
     play(plan.creak === 'heavy' ? 'door-shut-heavy' : 'door-shut', { ...from(heard, LOUD.shut), pitch: voiceOf(plan) });
@@ -77,5 +81,5 @@ export function createFoley({ play, hiss, ring, knock }) {
   /** what: a thing or a case of the chain (see finds.js), 'locked' or 'unlocked'. */
   const find = (what) => (FINDS[what] ? FINDS[what]() : play(HELD.includes(what) ? what : 'key', { loud: LOUD.find }));
 
-  return { foot, door, fellShut, nook, throwing, landed, took, find };
+  return { foot, door, opensItself, fellShut, nook, throwing, landed, took, find };
 }

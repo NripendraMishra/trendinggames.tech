@@ -13,7 +13,7 @@ const LEAN = 0.17; // radians, in a hunt
 const STOOPS = 0.17; // metres: before a hiding place, to look in
 const TRAIL = 0.17; // metres that the hem stays behind, at a metre a second
 const HEAD = { most: 0.95, tilt: 0.16, seconds: 11 }; // radians
-const RIM = { inTheLight: 0.05, inTheDark: 0.16 };
+const RIM = { inTheLight: 0.05, inTheDark: 0.16, ghost: 0.38 }; // ghost: she stands where no candle shines, and is seen only for a moment
 const VEIL = 0.9; // a hint of a face
 const REACH_FROM = 7; // metres: so near she stretches out her arms
 const SOFT = { head: 5, arms: 5, lean: 3, trail: 4 };
@@ -27,7 +27,7 @@ const LAMP = { colour: 0xcfe0ff, candela: 0.42, reach: 1.6, at: new Vector3(0.12
 
 const between = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)); // -PI to PI
 
-/** Returns { figure, face (a scene), step(dt, mistress, thief, isDark), scream(seconds), draw(renderer, camera) }. figure belongs into the house. mistress: see mistress.js, or in endings.js, with floor (out on the porch there is no room) and bows (radians that her head is bent). */
+/** Returns { figure, face (a scene), step(dt, mistress, thief, isDark), scream(seconds), draw(renderer, camera) }. figure belongs into the house. mistress: see mistress.js, or in endings.js, with floor (out on the porch there is no room) and bows (radians that her head is bent), or in scares.js, with isGhost. */
 export async function createMistressView() {
   const { scene: model } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/mistress.glb');
   const draught = createDraught();
@@ -52,7 +52,7 @@ export async function createMistressView() {
   let [time, reach, lean, stoop] = [0, 0, 0, 0];
   const back = new Vector3(); // how far the hem stays behind, as she sees it
 
-  function step(dt, { x, z, yaw, speed, mood, certainty, floor = floorAt(x, z), bows = 0 }, thief, isDark) {
+  function step(dt, { x, z, yaw, speed, mood, certainty, floor = floorAt(x, z), bows = 0, isGhost = false }, thief, isDark) {
     time += dt;
     const soft = (what) => 1 - Math.exp(-SOFT[what] * dt);
     const distance = Math.hypot(thief.x - x, thief.z - z);
@@ -76,7 +76,7 @@ export async function createMistressView() {
     draught.trail.value.copy(back);
     draught.time.value = time;
     draught.stir.value = speed / HER_PACE.hunts;
-    draught.rim.value = isDark ? RIM.inTheDark : RIM.inTheLight;
+    draught.rim.value = isGhost ? RIM.ghost : isDark ? RIM.inTheDark : RIM.inTheLight;
   }
 
   return { figure, face: face.scene, step, scream: face.scream, draw: face.draw };

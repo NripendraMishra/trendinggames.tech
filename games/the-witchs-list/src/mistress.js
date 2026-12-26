@@ -1,7 +1,7 @@
 // The mistress of the house: where she goes, what she hears and sees, when she hunts, and how she grows worse with every theft. Rules only, no picture.
 import { roomsWithin } from './locks.js';
 import { DOORS, DOORWAY, roomAt, ROOMS } from './plan.js';
-import { isBetween, solid } from './solids.js';
+import { isBetween, middleOf, solid } from './solids.js';
 import { RADIUS } from './walker.js';
 import { createWays } from './ways.js';
 
@@ -31,6 +31,7 @@ const KEENER = 1.4; // so much further she hears then, but not in a hunt: the bo
 const HASTE = 1.09; // so much faster she is then: 3 m/s in a hunt, a runner still gets away
 const SHUTS_AT = 1.3; // metres behind her: nearer than this the leaf would hit her
 const MILD = { share: [1, 0.7, 0.3, 0, 0], sure: 1.8, startled: 1.9, hunts: 0.88, bored: 200 }; // so that newcomers learn her: share: how mild she is, by thefts; at her mildest she needs so many times as long to be sure, stands so many seconds, hunts at such a part of her pace, and is bored after so many seconds
+const RESTS = { after: 40, near: 6, eases: 0.25, seconds: 40, rooms: 3, hears: 0.5 }; // when the thief has been afraid for so long (seconds that she hunted them or was so near, metres; each calm second takes a little of it away) she goes to one of the farthest rooms and stays there, and hears only half as far: without fear going down it cannot rise again
 const FEELS = 2; // seconds that the thief is out of hiding until she comes, wherever they are
 
 const SILLS = new Map(DOORS.map((plan) => [plan.id, solid(plan.x, plan.z, plan.across === 'x' ? 0.03 : DOORWAY.width / 2, plan.across === 'x' ? DOORWAY.width / 2 : 0.03)]));
@@ -63,6 +64,8 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   let hasLost = false; // the thief, just now: then she suspects the hiding places
   let thefts = 0;
   let calm = 0; // seconds until she feels where the thief is, if she does
+  let fear = 0; // of the thief, see RESTS
+  let isResting = false; // or on her way to it
   let passed = null; // the door she came through last, not in a hunt
 
   const does = (what) => thefts >= WORSE[what];
@@ -79,7 +82,8 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     here = roomAt(her.x, her.z);
     unseen = 0;
     hidden = knows = null;
-    hasLost = false;
+    hasLost = isResting = false;
+    fear = 0;
     passed = null;
     calm = seconds;
     stand(seconds);
@@ -109,6 +113,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     if (nook !== hidden) notice(nook);
     calm = nook ? FEELS : calm - dt;
     unseen = seen ? 0 : unseen + dt;
+    fear = Math.max(0, fear + (her.mood === 'hunts' || her.mood === 'startled' || distance < RESTS.near ? dt : -dt * RESTS.eases));
     her.certainty = Math.max(0, Math.min(1, her.certainty + (seen ? dt / sureAfter(distance, isLit) : -dt * FORGETS)));
     if (!nook && distance < CATCH && her.mood === 'hunts' && !isBetween(her, thief, EYES.height, solids)) return tell('caught');
     if (her.mood === 'hunts') return knows ? pullOut(dt) : chase(dt, thief, seen);
@@ -121,10 +126,14 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
       return tell('saw');
     }
     if (seen && her.certainty > SUSPECTS) return stare(dt, thief);
-    if (her.mood === 'roams' && go(dt, 'roams')) stand(STANDS.least + random() * (STANDS.most - STANDS.least));
+    if (her.mood === 'roams' && go(dt, 'roams')) pause();
     else if (her.mood === 'listens' && go(dt, 'listens')) search();
     else if (her.mood === 'suspects' && go(dt, 'roams')) peer(dt, thief);
     else if (her.mood === 'stands' || her.mood === 'searches') lookRound(dt, thief);
+  }
+
+  function pause() {
+    stand(isResting ? RESTS.seconds : STANDS.least + random() * (STANDS.most - STANDS.least));
   }
 
   function enter(room) {
@@ -167,12 +176,13 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
   /** Something was heard at a place; loud: metres it carries. */
   function hear(place, loud) {
     const distance = apart(her, place) * (isBetween(her, place, EYES.height, solids) ? WALLS : 1);
-    if (distance > loud * (does('hears') && her.mood !== 'hunts' ? KEENER : 1) || her.mood === 'startled') return;
+    if (distance > loud * (does('hears') && her.mood !== 'hunts' ? KEENER : 1) * (isResting ? RESTS.hears : 1) || her.mood === 'startled') return;
     if (her.mood === 'hunts') {
       if (unseen > 0) target = { x: place.x, z: place.z };
       return;
     }
     if (her.mood !== 'listens') tell('heard');
+    isResting = false;
     const wrong = () => (random() * 2 - 1) * MISHEARS * distance;
     goTo({ x: place.x + wrong(), z: place.z + wrong() }, 'listens');
   }
@@ -190,6 +200,7 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
 
   /** She knows that the thief is there. */
   function hunt(place) {
+    isResting = false;
     her.certainty = 1;
     unseen = 0;
     wait = PULLS;
@@ -244,12 +255,17 @@ export function createMistress({ walls, doors, nooks, random, tell }) {
     if ((wait -= dt) <= 0) goTo(somewhere(thief), 'roams');
   }
 
-  /** A free place in another room that is not locked; the longer she has not met the thief, the likelier in theirs, unless they are hidden. */
+  const far = ({ x, z }, thief) => apart({ x: middleOf(x), z: middleOf(z) }, thief);
+
+  /** A free place in another room that is not locked, far away when she goes to rest; else, the longer she has not met the thief, the likelier in theirs, unless they are hidden. */
   function somewhere(thief) {
     const open = roomsWithin(here.id, doors);
     const theirs = roomAt(thief.x, thief.z);
     const others = ROOMS.filter((room) => room !== here && open.has(room.id));
-    const room = theirs && !hidden && random() < Math.min(BORED.most, unseen / byThefts(MILD.bored, BORED.after)) ? theirs : others[Math.floor(random() * others.length)];
+    isResting = fear > RESTS.after && !does('hunts');
+    if (isResting) fear = 0;
+    if (isResting) others.sort((a, b) => far(b, thief) - far(a, thief)).splice(RESTS.rooms);
+    const room = !isResting && theirs && !hidden && random() < Math.min(BORED.most, unseen / byThefts(MILD.bored, BORED.after)) ? theirs : others[Math.floor(random() * others.length)];
     for (;;) {
       const place = { x: room.x[0] + random() * (room.x[1] - room.x[0]), z: room.z[0] + random() * (room.z[1] - room.z[0]) };
       if (ways.isFree(place.x, place.z)) return place;

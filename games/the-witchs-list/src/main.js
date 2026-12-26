@@ -63,7 +63,7 @@ scene.background = new Color(0x020203);
 
 const wishes = import.meta.env.DEV ? asked() : {};
 const isTrial = Object.keys(wishes).some((wish) => wish !== 'hasOpening'); // such a night is neither kept, nor does it go on with a real one, and it counts for no record
-const night = createNight({ hasOpening: true, ...wishes });
+const night = createNight({ hasOpening: true, scares: 1, ...wishes });
 const shelf = () => (isTrial ? null : localStorage);
 const save = createSave(shelf);
 const records = createRecords(shelf);
@@ -163,10 +163,10 @@ cards.menu();
 sounds.load();
 clearInterval(beforeFrames); // from here on the frames do it
 
-/** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?things=1: with all four things and the main key; ?opening=0: without it. */
+/** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?things=1: with all four things and the main key; ?opening=0: without it; ?scares=8: eight times as many small scares. */
 function asked() {
   const query = new URLSearchParams(location.search);
-  return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches'], ['isUnlocked', 'unlocked'], ['hasAll', 'things'], ['hasOpening', 'opening']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
+  return Object.fromEntries([['seconds', 'candle'], ['matches', 'matches'], ['isUnlocked', 'unlocked'], ['hasAll', 'things'], ['hasOpening', 'opening'], ['scares', 'scares']].filter(([, name]) => query.has(name)).map(([key, name]) => [key, Number(query.get(name))]));
 }
 
 /** Brings the rooms that one sees at the start. The others come while the player reads the card, and while they walk. */
@@ -251,6 +251,8 @@ const floorHere = ({ x, z } = thief) => underfoot(x, z, roomAt(x, z, night.room)
 const HAPPENS = {
   foot: (isRunning) => sounds.foot(isRunning, bag.fullness, floorHere()),
   door: (door) => sounds.door(door, hearingOf(door.plan, thief, doors)),
+  opensItself: (door) => sounds.opensItself(door, hearingOf(door.plan, thief, doors)),
+  vanishes: () => sounds.candle('flutters'),
   fellShut: (door) => sounds.fellShut(door, hearingOf(door.plan, thief, doors)),
   hide: ({ kind }) => sounds.nook(kind),
   candle: sounds.candle,
@@ -429,7 +431,7 @@ function draw(dt, body = thief, place = night.room) {
   held.step(dt, body, {
     dread: shown?.dread ?? (isCaught || shown ? 0 : Math.max(0, 1 - distanceToHer() / DREAD)),
     hidden: hiding.share,
-    blaze: shown?.blaze,
+    blaze: shown ? shown.blaze : night.flame - 1,
     taking: shown === opening ? { ...shown, from: eyes.camera.worldToLocal(witch.candle.clone()) } : null,
   });
   nook.step(isCaught ? {} : hiding);
@@ -437,10 +439,11 @@ function draw(dt, body = thief, place = night.room) {
   if (shown) shareFire(shown);
   if (isCaught) fire.strength *= CAUGHT.light;
   lights.step(dt, fire, night.isDead ? 'blind' : hiding.nook ? 'hidden' : 'inTheDark');
-  her.step(dt, shown?.her ?? mistress, body, !candle.isLit);
+  const figure = shown?.her ?? night.ghost ?? mistress;
+  her.step(dt, figure, body, !candle.isLit);
   gifts.step(shown, eyes.camera, witch.palm, eyes.camera.localToWorld(held.fire.place.clone()));
   seen = roomsInSight(body, place, doors, Math.abs(body.pitch) > LOOKING_DOWN ? Math.PI : eyes.halfWidth + 0.05);
-  her.figure.visible = shown ? Boolean(shown.her) : !isCaught && roomsRound(mistress.x, mistress.z, HER_SIZE).some(({ id }) => seen.has(id));
+  her.figure.visible = shown ? Boolean(shown.her) : !isCaught && roomsRound(figure.x, figure.z, HER_SIZE).some(({ id }) => seen.has(id));
   house.show(seen);
   house.openMainDoor(dt, shown?.door ?? 0);
   findsView.step();

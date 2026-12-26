@@ -17,7 +17,7 @@ const FILES = {
   ...Object.fromEntries(MUSIC.map((name) => [name, `music/${name}`])),
 };
 const RATE = 44100; // of all files
-const LOUD = { sample: 1, strike: 0.5, flare: 0.22, blow: 0.4, sizzle: 0.12, metal: 0.11, wood: 0.35, slam: 2.2, mainDoor: 0.5, laugh: 0.9, bite: 0.8, near: 0.45, passes: 0.8, burns: 0.9, takes: 0.75 };
+const LOUD = { sample: 1, strike: 0.5, flare: 0.22, blow: 0.4, gust: 0.7, sizzle: 0.12, metal: 0.11, wood: 0.35, slam: 2.2, mainDoor: 0.5, laugh: 0.9, bite: 0.8, near: 0.45, passes: 0.8, burns: 0.9, takes: 0.75 };
 const LAUGH = { far: 0.13, dull: [700, 9000], deep: 0.86, stops: 0.12 }; // from far away: how loud, beside right here; dull: hertz, far and here; stops: seconds, when she speaks
 
 /** Returns { load(): gets all files, before they are needed, start(), pause(), setLoudness(share): of everything, 0 to 1, sample(): lets one hear how loud that is, while the game is paused too, slam(), mainDoor(), laugh({ near, side }), face(), bite(), near(), passes(), burns(id), takes(),
@@ -73,7 +73,7 @@ export function createSounds() {
     music: (tension, thefts) => parts?.score.follow(tension, thefts, parts.voices.isSpeaking()),
     pause: () => context?.suspend(),
     ...Object.fromEntries(Object.entries({
-      foley: ['foot', 'door', 'fellShut', 'nook', 'throwing', 'landed', 'took', 'find'], her: ['happen', 'cry', 'step'], places: ['noise'],
+      foley: ['foot', 'door', 'opensItself', 'fellShut', 'nook', 'throwing', 'landed', 'took', 'find'], her: ['happen', 'cry', 'step'], places: ['noise'],
       scenes: ['slam', 'mainDoor', 'laugh', 'face', 'bite', 'near', 'passes', 'burns', 'takes', 'candle'], voices: ['hush', 'mouth'], score: ['scene', 'endScene'],
     }).flatMap(([part, names]) => names.map((name) => [name, when(part, name)]))),
     around: when('places', 'step'),
@@ -91,9 +91,10 @@ function createScenes({ context, play, hiss, ring, knock }) {
     },
     caught: () => hiss({ seconds: 0.35, pitch: 420, sharp: 0.6, loud: LOUD.flare, shape: (t) => Math.sin(Math.PI * t) ** 2 }),
     blown: () => hiss({ seconds: 0.38, pitch: 950, sharp: 0.45, loud: LOUD.blow, shape: (t) => Math.min(1, t * 6) * (1 - t) ** 1.5 }),
+    flutters: () => hiss({ seconds: 1, pitch: 240, sharp: 0.45, loud: LOUD.gust, shape: (t) => Math.min(1, t * 9) * (1 - t) ** 2 }), // a cold draught
     gone: () => hiss({ seconds: 1.1, pitch: 5200, sharp: 0.7, loud: LOUD.sizzle, shape: (t) => (1 - t) ** 2 * (0.5 + 0.5 * Math.random()) }),
   };
-  /** what: as candle.js tells it. */
+  /** what: as candle.js tells it, or 'flutters'. */
   const candle = (what) => CANDLE[what]?.();
 
   /** The main door falls shut behind the thief. */

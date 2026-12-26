@@ -2,7 +2,7 @@
 // They only use what a player can know: they hear her when she is near, and the music tells when she hunts.
 import { roomsWithin } from '../src/locks.js';
 import { createNight } from '../src/night.js';
-import { DOORS, PASSAGES, roomOf, ROOMS } from '../src/plan.js';
+import { DOORS, floorAt, PASSAGES, roomOf, ROOMS } from '../src/plan.js';
 import { isBetween } from '../src/solids.js';
 import { EYES, RADIUS } from '../src/walker.js';
 import { createWays } from '../src/ways.js';
@@ -47,13 +47,13 @@ const PLACES = Object.fromEntries(ROUTE.map((id) => {
   return [id, places];
 }));
 
-/** Plays one night to its end. Returns { end: 'out', 'mistress', 'candle' or 'late', seconds, candle, matches, worth, weight, legs: { id: seconds }, caught: [{ at, next, room, thefts, how, after (seconds since she began to hunt), from (metres she was away then) }], hunts, hides, first (seconds until she was near), calms: [seconds without her near], near: share of the time, dark: share }. */
+/** Plays one night to its end. Returns { end: 'out', 'mistress', 'candle' or 'late', seconds, candle, matches, worth, weight, legs: { id: seconds }, caught: [{ at, next, room, thefts, how, after (seconds since she began to hunt), from (metres she was away then) }], hunts, hides, first (seconds until she was near), calms: [seconds without her near], near: share of the time, dark: share, scares: see scareAt }. */
 export function playNight(name, seed, wishes = {}) {
   const kind = KINDS[name];
   const random = dice(seed * 7 + 3);
   const night = createNight(wishes, dice(seed));
   const { thief, mistress, hiding, doors, chain, candle, bag } = night;
-  const story = { end: 'late', seconds: 0, legs: {}, caught: [], hunts: 0, lost: 0, hides: 0, first: null, calms: [], near: 0, dark: 0 };
+  const story = { end: 'late', seconds: 0, legs: {}, caught: [], hunts: 0, lost: 0, hides: 0, first: null, calms: [], near: 0, dark: 0, scares: [] };
   const chance = (share) => random() < share;
   const visited = new Set(['hall']);
   const sweeps = {}; // looks round, by room
@@ -223,8 +223,16 @@ export function playNight(name, seed, wishes = {}) {
     return goOn();
   }
 
+  /** place: the ghost or the door, see scares.js. metres: from her, aside: radians from where they look, climb: metres. */
+  function scareAt(what, place) {
+    const at = place.plan ?? place;
+    const turn = towards(thief, at) - thief.yaw;
+    return { what, door: (place.plan ?? place.passage).id, metres: distance(), aside: Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), climb: Math.abs(floorAt(at.x, at.z) - floorAt(thief.x, thief.z)) };
+  }
+
   function note(what, detail) {
-    if (what === 'saw' || what === 'felt') {
+    if (['appears', 'vanishes', 'opensItself'].includes(what)) story.scares.push(scareAt(what, detail));
+    else if (what === 'saw' || what === 'felt') {
       story.hunts += 1;
       hunted = { since: story.seconds, from: distance() };
       more = story.seconds - left < LEARNS.within ? Math.min(LEARNS.most, more + LEARNS.by) : 0;

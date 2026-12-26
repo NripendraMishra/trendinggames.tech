@@ -8,7 +8,7 @@ import { mean, percent } from './wanderer.mjs';
 const SIDE_BY_SIDE = 10;
 
 if (isMainThread) await measure(Number(process.argv[2] ?? 60), process.argv[3]?.split(',') ?? Object.keys(KINDS));
-else parentPort.postMessage(workerData.map(([kind, seed]) => playNight(kind, seed)));
+else parentPort.postMessage(workerData.map(([kind, seed]) => playNight(kind, seed, { scares: 1 })));
 
 async function measure(count, kinds) {
   const played = await playAll(import.meta.url, kinds.flatMap((kind) => Array.from({ length: count }, (_, i) => [kind, 101 + i * 13])), SIDE_BY_SIDE);

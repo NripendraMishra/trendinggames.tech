@@ -15,6 +15,7 @@ import { nooksOfHouse } from './nooks.js';
 import { createOpening } from './opening.js';
 import { DOORS, MAIN_DOOR, roomAt, START } from './plan.js';
 import { doorInReach, findInReach, nookInReach } from './reach.js';
+import { createScares } from './scares.js';
 import { isBetween, solidsOfHouse } from './solids.js';
 import { createWalker, PACE, RADIUS } from './walker.js';
 
@@ -32,18 +33,18 @@ const READS = 1.5; // seconds: so long after the warning at the main door a hand
 const DEADLY = ['mistress', 'candle', 'list']; // ends
 
 /**
- * wishes: see candle.js, hasOpening: every night begins with it (see opening.js), and for tests isUnlocked: no door is locked, and hasAll: they have the four things and the key of the main door. Returns { phase: 'opening', 'free', 'caught', 'dying', 'bargain' (all four things, and the witch wants them), 'ending' or 'over', opening, scene (what plays by itself: the opening, the witch who comes for the thief, see deaths.js, the bargain and what comes of it, see endings.js, or null), since (seconds of being caught), times (caught so far), doors,
+ * wishes: see candle.js, hasOpening: every night begins with it (see opening.js), scares: how often the house frightens the thief in the calm, 1 is as usual (see scares.js; without it never), and for tests isUnlocked: no door is locked, and hasAll: they have the four things and the key of the main door. Returns { phase: 'opening', 'free', 'caught', 'dying', 'bargain' (all four things, and the witch wants them), 'ending' or 'over', opening, scene (what plays by itself: the opening, the witch who comes for the thief, see deaths.js, the bargain and what comes of it, see endings.js, or null), since (seconds of being caught), times (caught so far), doors,
  * walls, nooks, finds, lying (valuables, matches and lost bags that one can take, see loot.js), flying (what was thrown and has not come
  * down yet: [{ thing, flight (see flight.js), since }]), bag (see bag.js), thief, candle, chain, mistress, hiding (see hiding.js), room, reach (the door in reach), nook (the hiding place in
  * reach), find (the thing in reach, one of finds or lying), end (how it ends: 'mistress' has kept the thief, the witch has them because of the 'candle' or the 'list', the thief 'gave' her the things or 'burned' them, or '' as long as it goes on), isDead,
  * isAsked (the witch waits for the answer),
  * isWarned (the witch waits outside, they have been told, and the hand would open the main door all the same),
- * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), resume(state): goes on with a night that was kept, step(dt, controls) }.
+ * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), ghost and flame (see scares.js), begin(), resume(state): goes on with a night that was kept, step(dt, controls) }.
  * state: { has, opened, unlocked (names of locks), candle: { secondsLeft, matches }, times, lying, bag }, all of it plain.
  * The score is the worth of the bag of whoever gets out.
  * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door, just pushed), 'fellShut' (door), 'hide' (nook, on the way in or out), 'candle' (see
  * there), 'line', 'taken', 'slam' (see opening.js), 'begun' (did they hear the opening to its end?), 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have: the warning),
- * 'dying' (how), 'bargain', 'asked' (now they may answer), what deaths.js and endings.js tell but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
+ * 'dying' (how), 'bargain', 'asked' (now they may answer), what deaths.js and endings.js tell but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'appears', 'vanishes', 'opensItself' (see scares.js), 'caught' (nook, when she pulled them
  * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'resumed' (id of what is next), 'keep' (state: from here one can go on another day), 'forget' (there is nothing to go on with any more), 'over'.
  */
 export function createNight(wishes = {}, random = Math.random) {
@@ -61,7 +62,8 @@ export function createNight(wishes = {}, random = Math.random) {
   const tell = (what, detail) => happened.push([what, detail]);
   const tellOfCandle = (what) => { if (what) tell('candle', what); };
   const mistress = createMistress({ walls, doors, nooks, random, tell });
-  const night = { phase: 'free', opening, scene: null, since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, end: '', get isDead() { return DEADLY.includes(night.end); }, isWarned: false, isAsked: false, foundIn: null, isApart: true, begin, resume, step };
+  const scares = createScares({ walls, doors, random, often: wishes.scares });
+  const night = { phase: 'free', opening, scene: null, since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, end: '', get isDead() { return DEADLY.includes(night.end); }, isWarned: false, isAsked: false, foundIn: null, isApart: true, get ghost() { return night.phase === 'free' ? scares.ghost : null; }, get flame() { return night.phase === 'free' ? scares.flame : 1; }, begin, resume, step };
   let greeting = null; // what is told as soon as the thief is free
   let hasLostBag = false; // the last time she caught them
   let untouched = 0; // seconds since the last key during the bargain
@@ -93,6 +95,7 @@ export function createNight(wishes = {}, random = Math.random) {
     chain.renew(has, opened);
     bag.empty();
     bag.put(things);
+    scares.renew();
     for (const door of doors) {
       door.renew();
       if (wishes.isUnlocked || unlocked.includes(door.plan.lock)) door.unlock();
@@ -118,6 +121,7 @@ export function createNight(wishes = {}, random = Math.random) {
 
   function wake(seconds) {
     hiding.reset();
+    scares.clear();
     thief.standAt(START);
     mistress.standAt(HER_PLACE, seconds);
     warning = null;
@@ -176,13 +180,18 @@ export function createNight(wishes = {}, random = Math.random) {
     mistress.step(dt, thief, candle.state === 'lit' || candle.state === 'striking', hiding.isHidden ? hiding.nook : null);
     night.isApart = isBetween(mistress, thief, 1.45, solids);
     const caught = happened.find(([what]) => what === 'caught');
-    if (!caught) return;
+    if (!caught) return frighten(dt);
     night.foundIn = caught[1] ?? null;
     night.phase = 'caught';
     night.times += 1;
     if (night.times === TIMES) return tell('forget'); // and she keeps the bag with them
     loseBag();
     tell('keep', state()); // now, and not only when they wake up: nobody gets out of it by closing the page
+  }
+
+  function frighten(dt) {
+    if (hiding.nook) scares.clear();
+    else happened.push(...scares.step(dt, { thief, room: night.room, isLit: candle.isLit, mistress }));
   }
 
   /** What the hand would do now: only one of the three. */
