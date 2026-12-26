@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. The name "The Witch's List" was checked on the web and kept by the owner (2026-12-27): no game or film of that name found, only a series of novels by Andrew Cairns.
 
-**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Step 10 (phone), plan passed 2026-12-27: 10A lighter pictures and speed (PASSED 2026-12-27 and committed, cf39c1e, not pushed), 10B fingers and buttons (PASSED 2026-12-27 and committed, not pushed), 10C small screen, words, full screen (PASSED 2026-12-27 and committed, not pushed); step 10 is done, see section 5d. Step 11 (the page on the site), plan and title passed 2026-12-27: 11A the page PASSED 2026-12-27, 11B cover and clip PASSED 2026-12-27 and committed (not pushed), 11C links on the site (begun); see section 5e. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
+**Now: step 7 (sounds), plan passed. 7A (house, steps, things) PASSED 2026-12-26 and committed (abeb8b8, not pushed). 7B (voices) PASSED 2026-12-26 and committed (5b1fab8, not pushed). 7C (music, loudness of all; 0 credits) PASSED 2026-12-26 and committed (not pushed); step 7 is done.** Plan of step 8 passed 2026-12-26: 8A measure whole nights, 8B difficulty (out: newcomer 10 to 20%, careful 40 to 50%, who knows the way 70 to 80%; a full bag must be dangerous; steps on a carpet quieter), 8C fear. 8A PASSED and committed (5f9d7c6, not pushed). 8B PASSED and committed (aef7884, not pushed). 8C PASSED 2026-12-27 and committed (not pushed); step 8 is done, numbers in section 5b. Step 9, plan passed 2026-12-27: 9A name (done), 9B the words in Hinglish and Spanish (passed in chat), 9C into the game (PASSED 2026-12-27 and committed, not pushed); step 9 is done, see section 5c. Step 10 (phone), plan passed 2026-12-27: 10A lighter pictures and speed (PASSED 2026-12-27 and committed, cf39c1e, not pushed), 10B fingers and buttons (PASSED 2026-12-27 and committed, not pushed), 10C small screen, words, full screen (PASSED 2026-12-27 and committed, not pushed); step 10 is done, see section 5d. Step 11 (the page on the site), plan and title passed 2026-12-27: 11A the page PASSED 2026-12-27, 11B cover and clip PASSED 2026-12-27 and committed (not pushed), 11C links on the site PASSED 2026-12-27 and committed (not pushed), step 11 is done; see section 5e. The voices stay English. 0 credits. All 34 recordings are paid (1,742 credits in all, about 27,520 left). A line spoken anew costs its letters again and needs a yes of its own.
 
 ## 1. Where we are
 
@@ -38,7 +38,7 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 10 | phone: lighter pictures, fingers, small screen | passed |
 | 11A | the page on the site: title, text, data | passed |
 | 11B | cover (the witch) and clip for the homepage | passed |
-| **11C** | **links: homepage, horror page, llms.txt, `/es/`** | **begun** |
+| 11C | links: homepage, horror page, llms.txt, `/es/` | passed |
 | 12 | live, only when the owner says so | |
 
 ## 2. What can be played now
@@ -192,9 +192,14 @@ Out after 8C (rests and scares, chance about 6 in 100): careful 53% (47 before),
 
 - Main words, from the research of 2026-12-27: "haunted house" and "thief horror game", for no free browser game about a thief in a haunted house was found. Granny only as an honest comparison in the text, never in the title.
 - The text lies under the game and slides over it. During a night the page does not scroll (`html:has(#card[hidden])` in `index.html`); a night always begins at the top (`setPlaying()` in `src/main.js`); while the text covers the picture nothing is drawn (`isCovered()`).
-- **Only stand-ins until 11B and 11C:** `site/img/the-witchs-list.jpg` is a frame of the bargain scene, and the homepage card stands among the puzzles, because the build stops without both. The clip `site/video/the-witchs-list.mp4` is missing.
+
 **11B, passed.** The owner chose the witch with her candle (`covers/cover-A.jpg`, now in `site/img/`); cover B, the mistress screaming, stays unused in the tools folder. The clip `site/video/the-witchs-list.mp4` is made (7.5 s, silent). The sign for a phone held upright now shows the game's name.
 - Made with `cover.mjs` (poses in `poses.mjs`) and `make-cover.py`; `clip.mjs` and `make-clip.py`. All pictures come from the game; 0 credits.
+
+**11C, passed.** The homepage has a new line "Horror games" after the multiplayer games, with this game and She Moves in the Dark, both big; the puzzles are now eight equal cards. The horror page has the game in its list and table and two new parts, "Haunted house horror games" and "Horror games like Granny". `/es/` and `llms.txt` name it too. The title on the cover is a little smaller than in `cover-A.jpg`, for a homepage card cuts off the sides (`covers/cover-A-site.jpg`).
+
+- Checks: `links.mjs <site-dist>` (every link, picture and clip leads to a file; the data for search engines is sound), `shelves.mjs <width> <path> <name> <selector>` (picture, full rows; in Git Bash with `MSYS_NO_PATHCONV=1`).
+- `/pt/`, `/id/` and `/about/` do not name the game: they were not in the plan.
 - Tools: `serve-site.mjs <site-dist> 5201`, then `play-page.mjs computer|phone|upright`; pictures `shots/g-*.jpg`.
 
 ## 5a. Step 5: the witch
