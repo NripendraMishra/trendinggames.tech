@@ -1,6 +1,6 @@
 # GamePix page: The Witch's List
 
-No draft yet. Upload: `gamepix-dist/the-witchs-list.zip`, the whole game in English, Hinglish and Spanish (the build is still to be made).
+Sent for review on 2026-12-27, after the play test on computer and phone. Page: https://my.gamepix.com/games/the-witch-s-list (game id 3ST98W). Uploaded: `gamepix-dist/the-witchs-list.zip`, the whole game in English, Hinglish and Spanish.
 
 ## Info and assets
 
