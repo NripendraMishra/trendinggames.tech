@@ -36,12 +36,13 @@ const DEADLY = ['mistress', 'candle', 'list']; // ends
  * reach), find (the thing in reach, one of finds or lying), end (how it ends: 'mistress' has kept the thief, the witch has them because of the 'candle' or the 'list', the thief 'gave' her the things or 'burned' them, or '' as long as it goes on), isDead,
  * isAsked (the witch waits for the answer),
  * isWarned (the witch waits outside, they have been told, and the hand would open the main door all the same),
- * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), step(dt, controls) }.
+ * foundIn (the nook she pulled them out of the last time, or null), isApart (a wall between the two), begin(), resume(state): goes on with a night that was kept, step(dt, controls) }.
+ * state: { has, opened, unlocked (names of locks), candle: { secondsLeft, matches }, times, lying, bag }, all of it plain.
  * The score is the worth of the bag of whoever gets out.
  * step returns what happened: [name, detail] each: 'foot' (runs?), 'door' (door), 'hide' (nook, on the way in or out), 'candle' (see
  * there), 'line', 'taken', 'slam' (see opening.js), 'begun' (did they hear the opening to its end?), 'opened' (id of a case), 'found' (id), 'took' (one of lying), 'threw' (a thing), 'landed' (the same), 'locked' (name of the lock), 'unlocked' (door), 'refused' (how many of the four they have: the warning),
  * 'dying' (how), 'bargain', 'asked' (now they may answer), what deaths.js and endings.js tell but for the candle, 'whisper' (id of what is next), 'worse' (how many of the four are gone now), 'heard', 'saw', 'felt', 'lost', 'caught' (nook, when she pulled them
- * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'over'.
+ * out of one), 'woke' ({ hasLostKey: she took the key of the main door from them, hasLostBag }), 'resumed' (id of what is next), 'keep' (state: from here one can go on another day), 'forget' (there is nothing to go on with any more), 'over'.
  */
 export function createNight(wishes = {}, random = Math.random) {
   const doors = DOORS.map(createDoor);
@@ -58,31 +59,60 @@ export function createNight(wishes = {}, random = Math.random) {
   const tell = (what, detail) => happened.push([what, detail]);
   const tellOfCandle = (what) => { if (what) tell('candle', what); };
   const mistress = createMistress({ walls, doors, nooks, random, tell });
-  const night = { phase: 'free', opening, scene: null, since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, end: '', get isDead() { return DEADLY.includes(night.end); }, isWarned: false, isAsked: false, foundIn: null, isApart: true, begin, step };
-  let isNew = true;
+  const night = { phase: 'free', opening, scene: null, since: 0, times: 0, doors, walls, nooks, finds, lying: [], flying: [], bag, thief, candle, chain, mistress, hiding, room: null, reach: null, nook: null, find: null, end: '', get isDead() { return DEADLY.includes(night.end); }, isWarned: false, isAsked: false, foundIn: null, isApart: true, begin, resume, step };
+  let greeting = null; // what is told as soon as the thief is free
   let hasLostBag = false; // the last time she caught them
   let untouched = 0; // seconds since the last key during the bargain
   let warning = null; // at the main door: { wanted: how many things they had, seconds: since then }
   begin();
 
   function begin() {
-    candle.renew();
-    chain.renew();
-    bag.empty();
+    setUp({ has: wishes.hasAll ? [...WANTED, 'main-key'] : [], times: 0, lying: layOut(random) });
     mistress.provoke(0);
-    for (const door of doors) {
-      door.renew();
-      if (wishes.isUnlocked) door.unlock();
-    }
-    if (wishes.hasAll) for (const id of [...WANTED, 'main-key']) chain.has.add(id);
-    Object.assign(night, { times: 0, end: '', lying: layOut(random), flying: [] });
-    isNew = true;
+    greeting = ['begun', false];
     wake(WAITS.first);
     if (!wishes.hasOpening) return;
     Object.assign(night, { phase: 'opening', scene: opening });
     opening.renew();
     Object.assign(thief, opening.eyes);
   }
+
+  /** They wake up in the hall, as if she had caught them, and so without the key of the main door: it would be the short way out. */
+  function resume(state) {
+    setUp(state);
+    chain.lose('main-key');
+    mistress.provoke(chain.wanted);
+    greeting = ['resumed', chain.next];
+    wake(waitsNow());
+  }
+
+  function setUp({ has, opened, unlocked = [], candle: left, times, lying, bag: things = [] }) {
+    candle.renew(left);
+    chain.renew(has, opened);
+    bag.empty();
+    bag.put(things);
+    for (const door of doors) {
+      door.renew();
+      if (wishes.isUnlocked || unlocked.includes(door.plan.lock)) door.unlock();
+    }
+    Object.assign(night, { times, end: '', lying, flying: [], foundIn: null });
+  }
+
+  /** What resume() needs. What is still in the air has come down by then. */
+  function state() {
+    const landed = night.flying.map(({ thing, flight }) => dropTo({ ...thing }, flight.end ?? placeOfThief()));
+    return structuredClone({
+      has: [...chain.has],
+      opened: chain.opened,
+      unlocked: doors.filter(({ plan, isLocked }) => plan.lock && !isLocked).map(({ plan }) => plan.lock),
+      candle: { secondsLeft: candle.secondsLeft, matches: candle.matches },
+      times: night.times,
+      lying: [...night.lying, ...landed],
+      bag: bag.things,
+    });
+  }
+
+  const waitsNow = () => (chain.wanted < WANTED.length ? WAITS.later : WAITS.worst);
 
   function wake(seconds) {
     hiding.reset();
@@ -109,16 +139,15 @@ export function createNight(wishes = {}, random = Math.random) {
     Object.assign(thief, opening.eyes);
     if (!opening.isOver) return;
     Object.assign(night, { phase: 'free', scene: null });
-    start(!skip);
-  }
-
-  function start(hasHeard) {
-    isNew = false;
-    tell('begun', hasHeard);
+    greeting = null;
+    tell('begun', !skip);
   }
 
   function live(dt, controls) {
-    if (isNew) start(false);
+    if (greeting) {
+      tell(...greeting);
+      greeting = null;
+    }
     const solids = [...walls, ...doors.map((door) => door.leaf())];
     if (hiding.nook) stayHidden(dt, controls);
     else walk(dt, controls, solids);
@@ -146,6 +175,8 @@ export function createNight(wishes = {}, random = Math.random) {
     night.phase = 'caught';
     night.times += 1;
     loseBag();
+    if (night.times === TIMES) tell('forget');
+    else tell('keep', state()); // now, and not only when they wake up: nobody gets out of it by closing the page
   }
 
   /** What the hand would do now: only one of the three. */
@@ -185,6 +216,7 @@ export function createNight(wishes = {}, random = Math.random) {
   function beTaken(how) {
     enter('dying', createDeath(how, thief), how);
     tell('dying', how);
+    tell('forget');
   }
 
   function enter(phase, scene, end = '') {
@@ -203,6 +235,7 @@ export function createNight(wishes = {}, random = Math.random) {
     Object.assign(thief, scene.eyes ?? { yaw, pitch }, { speed: 0 });
     if (!scene.isOver) return;
     night.phase = 'over';
+    if (!night.isDead) tell('forget'); // else it is told already: nobody gets out of their death by closing the page
     tell('over');
   }
 
@@ -253,6 +286,7 @@ export function createNight(wishes = {}, random = Math.random) {
   function worsen() {
     mistress.provoke(chain.wanted);
     tell('worse', chain.wanted);
+    tell('keep', state());
   }
 
   /** With all four things. The candle does not get shorter while she waits. */
@@ -339,8 +373,9 @@ export function createNight(wishes = {}, random = Math.random) {
     }
     candle.shorten(PRICE);
     const hasLostKey = chain.lose('main-key'); // else being caught would be the short way out: they wake up right before the main door
-    wake(chain.wanted < WANTED.length ? WAITS.later : WAITS.worst);
+    wake(waitsNow());
     tell('woke', { hasLostKey, hasLostBag });
+    tell('keep', state());
   }
 
   return night;

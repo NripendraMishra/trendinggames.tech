@@ -3,7 +3,7 @@
 Read this first in the new session, then `docs/WITCHS_LIST_DESIGN.md` (the design note, passed by the owner: story, house, clues, rules, steps).
 This file holds what is built, how to work on it, and what is still open. "The Witch's List" is a working name, not checked yet.
 
-**Now: Step 5C (the two endings) is passed and committed, and with it step 5 is done.** Next is step 6 (menu, save, pause, result): show its plan first, and wait for the owner's yes.
+**Now: Step 6A (the night is kept) is built and waits for the owner's test; it is not committed.** The plan of step 6 is approved: 6A save, 6B menu and pause, 6C result, one at a time, each with its own test.
 
 ## 1. Where we are
 
@@ -24,8 +24,10 @@ Game folder `games/the-witchs-list`, dev port 5330. All of it is on `main`, comm
 | 4B | bag, noise by weight, throwing away, score | passed, 9907896 |
 | 5A | the witch's look, the main door that opens, the opening | passed, 6aa5bf6 |
 | 5B | both deaths by the witch, three last cards | passed, 025471f |
-| 5C | two endings | passed |
-| 6 | menu, save, pause, result | |
+| 5C | two endings | passed, 6738382 |
+| **6A** | **save** | **built, waits for the test** |
+| 6B | menu and pause: Continue, New night (asks before a kept night is lost), sound, speed of the mouse, keys; Esc: go on, list, sound, mouse, back to the menu | |
+| 6C | result: which end, how many of the four, the bag and its worth, times caught, candle left; best score kept, "Endings found: 1 of 2"; New night, Menu | |
 | 7 | sounds | |
 | 8 | fear and difficulty, checked with bots | |
 | 9 | name and languages | |
@@ -42,8 +44,8 @@ These parts are only stand-ins:
 | Now | Comes with |
 |---|---|
 | The witch's words are text only; her laugh is a girl's from Pixabay, made old by `art/witch_laugh.py` | 7 |
-| The score is one line on the last card; the best one is not kept | 6 |
-| Nothing is saved | 6 |
+| The score is one line on the last card; the best one is not kept | 6C |
+| "New night" beside "Continue" throws the kept night away without asking | 6B |
 | Sounds: from She Moves in the Dark, or made by code | 7 |
 | English only; the writing on the child's wall is a picture, so it needs one for each language | 9 |
 
@@ -130,7 +132,7 @@ After a catch she leaves the thief alone for 14 s, with all four things taken on
 ```
 cd games/the-witchs-list
 npx vite --port 5330 --strictPort      # http://localhost:5330/
-npm run check                          # sixteen checks: rules and bots. check-escape is the slow one
+npm run check                          # seventeen checks: rules and bots. check-escape is the slow one
 npx vite build --outDir <temporary folder>
 ```
 
@@ -150,6 +152,7 @@ In the page, `window.game` gives the tests everything.
 | `play-death.mjs candle 0` or `list <0-3>`, then `<seconds ...>` or `run` | how the witch kills, as pictures `shots/d-*.jpg` or by the clock with frame times |
 | `play-ending.mjs gave` or `burned`, then `run`, `run out` (candle out) or `<seconds ...>`; `asks <seconds ...>` | the two endings, as pictures `shots/e-*.jpg` or by the clock |
 | `sheet.py <out.jpg> <pictures ...>` | puts pictures of `shots/` on one sheet |
+| `play-save.mjs` | takes the diary, loads the page again, goes on, is caught, loads again; new night; death. Pictures `shots/s-*.jpg` |
 | `play-after.mjs` | pause while she comes, and the opening after a death |
 | `play-loot.mjs` | takes every kind of valuable, pictures `shots/l-*.jpg` |
 | `play-bag.mjs` | throws things, is caught, finds the bag again, gets out; pictures `shots/b-*.jpg` |
@@ -178,6 +181,10 @@ node art/measure_props.mjs
 - `shrink_models.mjs` refuses models with vertex colours: remove them in Blender.
 
 ## 8. What is known, and what is not
+
+**6A, built:** `src/night.js` tells `keep` (the state) after every theft and as soon as she has caught the thief, and `forget` when they die or it is over; `src/save.js` puts it into localStorage, one night only, and refuses what is damaged or of another `VERSION` (raise it when places in the house move). `night.resume(state)` wakes them in the hall like after being caught: burning candle, no key of the main door (else it would be the short way out), she stands far away and is as angry as before, and the witch says what is next. **Decided by the owner: death takes the kept night away.** What was found since the last theft is not kept. Nights with test addresses other than `?opening=0` are never kept. `checks/check-save.mjs` goes on from every kept night to the end; `play-save.mjs` does it in the page with reloads.
+
+**Checked for 6A:** all seventeen checks, the build, play-save, play-again, play-worse, play-ending gave run and play-after, without errors.
 
 **Checked for 5C:** all sixteen checks and the build; both endings in the page by the clock, with the candle burning and out, without errors; alone on the machine 15 ms a frame, the slowest 39 ms. `checks/guide.mjs` is the bot that knows the way; it plays from the first clue to both ends, without the mistress.
 

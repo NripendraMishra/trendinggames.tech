@@ -32,6 +32,11 @@
       #card[hidden] { display: none; }
       #card h1 { margin: 0; font-size: min(76px, 11vw); font-weight: normal; line-height: 1.1; }
       #card p { margin: 0; font-size: 22px; }
+      #choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+      #choices[hidden] { display: none; }
+      #choices button { min-width: 190px; padding: 12px 26px; font: inherit; font-size: 22px; color: inherit; background: rgb(20 17 13 / 0.8); border: 1px solid rgb(233 220 192 / 0.4); border-radius: 4px; cursor: pointer; }
+      #choices button:is(:hover, :focus-visible) { background: rgb(74 58 34 / 0.9); border-color: #e9dcc0; }
+      #saved { position: fixed; left: 28px; top: 22px; opacity: 0; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
       .is-dead h1 { color: #b0402c; }
       .is-over p { max-width: 32em; text-wrap: balance; }
       .is-over small { display: block; margin-top: 26px; font-size: 18px; opacity: 0.75; }
@@ -52,8 +57,9 @@
     <div id="matches" role="img"></div>
     <div id="bag"></div>
     <div id="dark"></div>
+    <div id="saved" role="status"></div>
     <div id="said" role="status"></div>
-    <div id="card"><h1></h1><ul id="list"></ul><div id="keys-found"></div><p></p><dl id="keys"></dl></div>
+    <div id="card"><h1></h1><ul id="list"></ul><div id="keys-found"></div><p></p><div id="choices" hidden></div><dl id="keys"></dl></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

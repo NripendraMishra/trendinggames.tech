@@ -3,13 +3,14 @@
 export const WANTED = ['diary', 'comb', 'doll', 'ring']; // the witch's list
 const ORDER = ['library-key', 'diary', 'comb', 'attic-key', 'doll', 'ring', 'main-key', 'exit'];
 const SEWN_IN = { doll: 'cellar-key' };
+export const IDS = [...ORDER.filter((id) => id !== 'exit'), ...Object.values(SEWN_IN)]; // all that one can have
 const OPENS = 0.9; // seconds that a case needs
 const WIDE_ENOUGH = 0.6; // share of it, from which on one can reach into it
 const PATIENCE = 120; // seconds without a step forward until she whispers
 
 /**
- * Returns { has (Set of ids), next (the id of what comes now), wanted (how many of the four are found), hasKey(lock), openShare(case, 0 to 1),
- * canUse(find), use(find), lose(id), step(dt, isLit), renew() }; find: see finds.js.
+ * Returns { has (Set of ids), opened (ids of the open cases), next (the id of what comes now), wanted (how many of the four are found), hasKey(lock), openShare(case, 0 to 1),
+ * canUse(find), use(find), lose(id), step(dt, isLit), renew(has, opened): for a new night, or with what they had }; find: see finds.js.
  * use returns what happened: ['opened', id], ['found', id], ['locked', 'main'], ['refused', wanted] or ['out'].
  * step returns the id that she whispers about, or ''. She speaks out of the flame: no flame, no whisper.
  */
@@ -20,6 +21,7 @@ export function createChain() {
 
   const chain = {
     has,
+    get opened() { return [...cases.keys()]; },
     get next() { return ORDER.find((id) => !has.has(id)); },
     get wanted() { return WANTED.filter((id) => has.has(id)).length; },
     hasKey: (lock) => has.has(`${lock}-key`),
@@ -59,9 +61,11 @@ export function createChain() {
     return chain.next;
   }
 
-  function renew() {
+  function renew(ids = [], opened = []) {
     has.clear();
     cases.clear();
+    for (const id of ids) has.add(id);
+    for (const id of opened) cases.set(id, 1);
     idle = 0;
   }
 

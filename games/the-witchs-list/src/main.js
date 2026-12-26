@@ -16,6 +16,7 @@ import { createNight } from './night.js';
 import { createNookView } from './nook-view.js';
 import { createQuality } from './quality.js';
 import { floorAt, roomAt, roomOf, ROOMS, roomsRound, START } from './plan.js';
+import { createSave } from './save.js';
 import { createScreen } from './screen.js';
 import { roomsInSight } from './sight.js';
 import { gapAround, shareOfWay } from './solids.js';
@@ -48,29 +49,45 @@ renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
 scene.background = new Color(0x020203);
 
-const night = createNight({ hasOpening: true, ...(import.meta.env.DEV ? asked() : {}) });
+const wishes = import.meta.env.DEV ? asked() : {};
+const isTrial = Object.keys(wishes).some((wish) => wish !== 'hasOpening'); // such a night is neither kept, nor does it go on with a real one
+const night = createNight({ hasOpening: true, ...wishes });
+const save = createSave(() => (isTrial ? null : localStorage));
 const { opening, doors, walls, thief, candle, chain, mistress, hiding, bag } = night;
 const eyes = createEyes();
 const lights = createLights(renderer, scene);
 const sounds = createSounds();
 const input = createInput(canvas, START.yaw, setPlaying);
-const screen = createScreen(input.start);
+const screen = createScreen(input.start, startAnew);
 const fire = { place: new Vector3(), strength: 1, reach: 1, dimmed: 1 }; // the light of candle or match, in the house
 let isPlaying = false;
 let seen = new Set(); // the rooms in sight
 let nearby = null; // see nearby.js
 const quality = createQuality(resize);
+const kept = save.kept();
+if (kept) night.resume(kept);
+screen.list(chain.has);
 
 function setPlaying(isOn) {
   isPlaying = isOn;
   screen.setPlaying(isOn);
-  if (isOn && night.phase === 'over') {
-    night.begin();
-    input.look(START.yaw);
-    screen.dark(false);
-  }
+  if (isOn && night.phase === 'over') beginNight();
   if (isOn) sounds.start();
   else sounds.pause();
+}
+
+function beginNight() {
+  night.begin();
+  input.look(START.yaw);
+  screen.dark(false);
+}
+
+/** Instead of the night that was kept. */
+function startAnew() {
+  save.forget();
+  beginNight();
+  screen.list(chain.has);
+  input.start();
 }
 
 function resize() {
@@ -95,7 +112,7 @@ scene.add(house.group, her.figure, witch.figure, nook.group, loot.group, gifts.g
 const findsView = createFindsView(night.finds, chain, house);
 warmUp();
 quality.settle(secondsAFrame);
-screen.ready();
+screen.ready(kept && WORDS.kept(chain.wanted, Math.floor(candle.secondsLeft / 60)));
 clearInterval(beforeFrames); // from here on the frames do it
 
 /** For tests: ?candle=60&matches=2 is a candle of 60 seconds and two matches; ?unlocked=1: no door is locked; ?things=1: with all four things and the main key; ?opening=0: without it. */
@@ -209,6 +226,15 @@ const HAPPENS = {
     screen.list(chain.has);
     screen.say(hasHeard ? WORDS.begunShort : WORDS.begun, 'witch');
   },
+  resumed(next) {
+    input.look(START.yaw);
+    screen.list(chain.has);
+    screen.say(WORDS.whisper[next], 'witch');
+  },
+  keep(state) {
+    if (save.keep(state) && night.phase === 'free') screen.saved(); // not while she screams
+  },
+  forget: () => save.forget(),
   opened: sounds.find,
   found(id) {
     const { room } = night.finds.find((one) => one.id === id);

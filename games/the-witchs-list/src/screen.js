@@ -2,11 +2,13 @@
 import { WORDS } from './words.js';
 
 const READING = { least: 6000, letter: 85 }; // milliseconds that a line stays, the longer the longer
+const SAVED = 3000; // milliseconds
 
-/** onPlay: the player clicked the card. Returns { loading(share), ready(), stuck(), setPlaying(isPlaying), hint(text), matches(count), bag({ weight, worth, things }),
+/** onPlay: the player clicked the card, or wants to go on with the night that was kept; onNewNight: they want a new one instead.
+ * Returns { loading(share), ready(kept): what is told of the kept night, if there is one, stuck(), saved(): tells for a moment that it was, setPlaying(isPlaying), hint(text), matches(count), bag({ weight, worth, things }),
  * dark(isDark), say(text, speaker): 'witch', 'mistress' or nobody, add(text): a line of the witch below what was said just now, list(ids of the things and keys that they have), over({ title, text, isDead }): the last card,
  * scene(isOn, isAsked): one only looks on, so all that is for playing is hidden; isAsked: but now the witch wants an answer. */
-export function createScreen(onPlay) {
+export function createScreen(onPlay, onNewNight) {
   const card = document.getElementById('card');
   const line = card.querySelector('p');
   const hintLine = document.getElementById('hint');
@@ -18,13 +20,28 @@ export function createScreen(onPlay) {
   const keysFound = document.getElementById('keys-found');
   const lines = Object.entries(WORDS.list).map(([id, text]) => [id, element('li', text)]);
   bagLine.append(element('div', ''));
+  const choices = document.getElementById('choices');
+  const savedLine = document.getElementById('saved');
   let isReady = false;
   let silence = 0;
   const title = card.querySelector('h1');
   title.textContent = WORDS.title;
   document.getElementById('keys').append(...WORDS.keys.flatMap(([key, what]) => [element('dt', key), element('dd', what)]));
   list.append(...lines.map(([, line]) => line));
-  card.addEventListener('click', () => isReady && onPlay());
+  card.addEventListener('click', () => isReady && choices.hidden && onPlay());
+  choices.append(choice(WORDS.resume, onPlay), choice(WORDS.newNight, onNewNight));
+  savedLine.textContent = WORDS.saved;
+
+  function choice(text, onChoice) {
+    const button = element('button', text);
+    button.addEventListener('click', (event) => {
+      event.stopPropagation(); // the card below it takes clicks too
+      choices.hidden = true;
+      line.textContent = WORDS.play;
+      onChoice();
+    });
+    return button;
+  }
 
   function say(text, speaker = '') {
     said.textContent = text;
@@ -41,9 +58,14 @@ export function createScreen(onPlay) {
   return {
     loading: (share) => { line.textContent = `${WORDS.loading} ${Math.round(share * 100)}%`; },
     stuck: () => { line.textContent = WORDS.stuck; },
-    ready() {
+    ready(kept) {
       isReady = true;
-      line.textContent = WORDS.play;
+      choices.hidden = !kept;
+      line.textContent = kept || WORDS.play;
+    },
+    saved() {
+      savedLine.getAnimations().forEach((one) => one.cancel());
+      savedLine.animate([{ opacity: 0 }, { opacity: 0.85, offset: 0.1 }, { opacity: 0.85, offset: 0.7 }, { opacity: 0 }], SAVED);
     },
     setPlaying(isPlaying) {
       card.hidden = isPlaying;

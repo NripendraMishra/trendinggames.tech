@@ -54,10 +54,10 @@ export function createCandle({ seconds = FULL.seconds, matches = FULL.matches } 
     candle.state = 'lit';
   }
 
-  /** For a new night. */
-  function renew() {
-    left = seconds;
-    Object.assign(candle, { state: 'lit', matches, striking: 0 });
+  /** For a new night, or with what was left of it. It burns. */
+  function renew(kept = { secondsLeft: seconds, matches }) {
+    left = kept.secondsLeft;
+    Object.assign(candle, { state: 'lit', matches: kept.matches, striking: 0 });
   }
 
   /** Returns what happened: 'caught', 'gone' or ''. */
