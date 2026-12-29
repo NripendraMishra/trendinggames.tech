@@ -257,6 +257,9 @@ const ON_ITCH = {
   '/basti-se-bhaago/horror/': `${ITCH}/basti-se-bhaago`,
   '/midnight-wicket/': `${ITCH}/midnight-wicket`,
   '/tractor-haul/horror/': `${ITCH}/tractor-haul-horror`,
+  '/basti-se-bhaago-2/en/': `${ITCH}/basti-se-bhaago-2`,
+  '/she-moves-in-the-dark/': `${ITCH}/she-moves-in-the-dark`,
+  '/the-witchs-list/': `${ITCH}/the-witchs-list`,
 };
 /** Every language of a game, its own page first: [page]. A game in one language: []. */
 const languagesOf = (g) => (LANGUAGE_PAGES[gameOf(g)] ? [gameOf(g), ...pagesIn(gameOf(g))] : []);

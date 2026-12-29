@@ -72,7 +72,8 @@ The horror version of a game has the same rules and levels as the classic one; o
 - Publisher: TrendingGames.tech (`kraftsmenimpact@gmail.com`)
 - [Full game reference for LLMs](https://trendinggames.tech/llms-full.txt): complete rules, controls, and FAQs for every game.
 - [XML Sitemap](https://trendinggames.tech/sitemap.xml): canonical list of all indexable URLs.
-- [itch.io — Kraftsmen Impact](https://kraftsmen-impact.itch.io/): the same studio's page on itch.io, with [Basti Se Bhaago Horror](https://kraftsmen-impact.itch.io/basti-se-bhaago), [Midnight Wicket](https://kraftsmen-impact.itch.io/midnight-wicket) and [Tractor Haul Horror](https://kraftsmen-impact.itch.io/tractor-haul-horror).
+- [itch.io — Kraftsmen Impact](https://kraftsmen-impact.itch.io/): the same studio's page on itch.io, with [Basti Se Bhaago Horror](https://kraftsmen-impact.itch.io/basti-se-bhaago), [Midnight Wicket](https://kraftsmen-impact.itch.io/midnight-wicket), [Tractor Haul Horror](https://kraftsmen-impact.itch.io/tractor-haul-horror), and the first part of [Basti Se Bhaago 2](https://kraftsmen-impact.itch.io/basti-se-bhaago-2) (2 levels), [She Moves in the Dark](https://kraftsmen-impact.itch.io/she-moves-in-the-dark) (2 of 5 nights) and [The Witch's List](https://kraftsmen-impact.itch.io/the-witchs-list). The full versions of these three are free on TrendingGames.tech.
+- [YouTube — Xplorer Chaos](https://www.youtube.com/@XplorerChaos): gameplay videos of our games.
 - [About](https://trendinggames.tech/about/)
 - [Privacy](https://trendinggames.tech/privacy/)
 - [Contact](https://trendinggames.tech/contact/)
