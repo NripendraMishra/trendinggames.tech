@@ -43,7 +43,7 @@
       #card[hidden] { display: none; }
       #card.is-menu { background: rgb(3 3 4 / 0.62); }
       #card.is-lost { background: #050505; } /* the browser draws a mark of its own there */
-      #card h1 { margin: 0; font-size: min(76px, 11vw, 12vh); font-weight: normal; line-height: 1.1; }
+      #card h2 { margin: 0; font-size: min(76px, 11vw, 12vh); font-weight: normal; line-height: 1.1; }
       #card p { margin: 0; max-width: 32em; font-size: 22px; text-wrap: balance; }
       #card p:empty { display: none; }
       #card[inert] { opacity: 0.6; }
@@ -58,10 +58,10 @@
       #languages button:is(:hover, :focus-visible) { opacity: 1; background: rgb(74 58 34 / 0.6); }
       #languages button[aria-pressed="true"] { border-color: rgb(233 220 192 / 0.5); opacity: 1; }
       #saved { position: fixed; left: 28px; top: 22px; opacity: 0; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
-      .is-dead h1 { color: #b0402c; }
+      .is-dead h2 { color: #b0402c; }
       #card:not(.is-over) :is(#score, #result), #score:empty { display: none; }
       #card.is-over { gap: min(26px, 3vh); }
-      #card.is-over h1 { font-size: min(76px, 11vw, 10.5vh); }
+      #card.is-over h2 { font-size: min(76px, 11vw, 10.5vh); }
       #card.is-over p { max-width: 40em; }
       #score { font-size: 34px; line-height: 1.2; }
       #score strong { margin-left: 0.8em; font-weight: normal; color: #f0c25a; }
@@ -130,7 +130,7 @@
       @media (max-height: 500px) and (orientation: landscape) {
         #said { font-size: 19px; }
         #card { gap: 9px 28px; padding: 10px calc(18px + env(safe-area-inset-right)) 10px calc(18px + env(safe-area-inset-left)); font-size: clamp(15px, 4.4vh, 18px); line-height: 1.3; }
-        #card h1, #card.is-over h1 { font-size: min(44px, 11vh); }
+        #card h2, #card.is-over h2 { font-size: min(44px, 11vh); }
         #card p, #list { font-size: 1.06em; }
         #choices { gap: 10px; }
         #choices :is(button, a) { min-width: 120px; min-height: 42px; padding: 6px 16px; font-size: 17px; }
@@ -182,7 +182,7 @@
       <button type="button" id="give-part" hidden></button>
       <button type="button" id="burn-part" hidden></button>
     </div>
-    <div id="card"><h1></h1><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl><dl id="touches"></dl></div></div>
+    <div id="card"><h2></h2><p></p><div id="score"></div><dl id="result"></dl><div id="choices"></div><div id="more"><div id="found"><ul id="list"></ul><div id="keys-found"></div></div><dl id="keys"></dl><dl id="touches"></dl></div></div>
     <div id="turn-phone"><strong>The Witch's List</strong><i></i><p></p></div>
     <script type="module" src="/src/main.js"></script>
   </body>

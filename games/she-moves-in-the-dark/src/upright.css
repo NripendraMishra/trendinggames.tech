@@ -19,8 +19,8 @@
   [data-held='either-way'] #fine { position: static; width: 100%; min-height: 56px; font-size: 19px; }
 
   [data-held='either-way'] #card { grid-template-columns: 100%; gap: 20px; padding: 24px 20px; }
-  [data-held='either-way'] #card h1 { font-size: 40px; }
-  [data-held='either-way'] #card.menu h1 { font-size: min(54px, 14vw); }
+  [data-held='either-way'] #card h2 { font-size: 40px; }
+  [data-held='either-way'] #card.menu h2 { font-size: min(54px, 14vw); }
   [data-held='either-way'] #choices { flex-direction: column; width: min(300px, 100%); }
   [data-held='either-way'] #choices > * { min-height: 54px; }
   [data-held='either-way'] #nights { display: grid; grid-template-columns: 1fr 1fr; width: min(320px, 100%); }

@@ -31,7 +31,7 @@
   #burn-part { right: 5%; }
 
   #card { grid-template-columns: 100%; gap: 20px; padding: 24px 20px; touch-action: pan-y; }
-  #card h1, #card.is-over h1 { font-size: min(54px, 13vw); }
+  #card h2, #card.is-over h2 { font-size: min(54px, 13vw); }
   #card p { font-size: 20px; }
   #choices { flex-direction: column; gap: 12px; width: min(300px, 100%); }
   #choices :is(button, a) { min-height: 56px; }

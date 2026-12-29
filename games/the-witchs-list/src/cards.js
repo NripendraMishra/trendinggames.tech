@@ -9,7 +9,7 @@ import { TITLE, WORDS } from './words.js';
  */
 export function createCards({ play, playAnew, opened, tellNight, fullGameUrl, settingsBar, languageBar }) {
   const card = document.getElementById('card');
-  const title = card.querySelector('h1');
+  const title = card.querySelector('h2');
   const line = card.querySelector('p');
   const [choices, list, keysFound, keys, touches, more, score, result] = ['choices', 'list', 'keys-found', 'keys', 'touches', 'more', 'score', 'result'].map((id) => document.getElementById(id));
   let isLost = false;
